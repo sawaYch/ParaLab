@@ -1914,25 +1914,57 @@ function rxCount(io, v) {
   io.rx += v.length;
 }
 /** Web Serial transport (Chrome, Edge). */
-async function serialOpen(port) {
+async function serialOpen(port, { raw = false } = {}) {
+  const usb = raw ? port.getInfo?.() : null;
+  const paraLink = usb?.usbVendorId === 0x303a && usb.usbProductId === 0x0002;
   await port.open({ baudRate: BAUD, bufferSize: 1 << 16 });
+  if (paraLink) {
+    // ParaLink gates its UART-to-USB direction on the CDC DTR bit.
+    try { await port.setSignals({ dataTerminalReady: true }); }
+    catch (error) {
+      try { await port.close(); } catch {}
+      throw error;
+    }
+  }
   const writer = port.writable.getWriter();
-  const io = { onData: null, closed: false, rx: 0, rxHead: '' };
+  const io = { onData: null, closed: false, rx: 0, rxHead: '', dtrAsserted: paraLink };
   let reader = null, stop = false;
-  (async () => {
-    // a buffer overrun, framing or parity error ends the reader but not the port: take a new one (1.5.6)
+  const reading = (async () => {
+    // Existing tools can recover from framing errors. A raw relay fails if bytes may have been lost.
     while (!stop && port.readable) {
       reader = port.readable.getReader();
-      try { for (;;) { const { value, done } = await reader.read(); if (done) break; if (value) rxCount(io, value); if (value && io.onData) io.onData(value); } }
-      catch (e) { io.errors = (io.errors || 0) + 1; }
-      try { reader.releaseLock(); } catch (e) {}
-      if (stop) break;
+      try {
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          if (value) {
+            if (!raw) rxCount(io, value);
+            io.onData?.(value);
+          }
+        }
+      } catch (error) {
+        io.errors = (io.errors || 0) + 1;
+        if (raw) io.readError = error?.name;
+      } finally {
+        reader.releaseLock();
+        reader = null;
+      }
+      if (raw) break;
     }
     io.closed = true;
     if (!stop) io.onClose?.();
   })();
-  io.write = (d) => writer.write(d);
-  io.close = async () => { stop = true; try { await reader.cancel(); } catch (e) {} try { reader.releaseLock(); } catch (e) {} try { writer.releaseLock(); } catch (e) {} try { await port.close(); } catch (e) {} };
+  io.write = d => writer.write(d);
+  io.close = async () => {
+    stop = true;
+    try { await reader?.cancel(); } catch {}
+    await reading;
+    if (raw) {
+      try { await writer.abort(); } catch {}
+    }
+    try { writer.releaseLock(); } catch {}
+    try { await port.close(); } catch {}
+  };
   return io;
 }
 

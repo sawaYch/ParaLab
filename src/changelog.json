@@ -1,6 +1,41 @@
 {
   "releases": [
     {
+      "version": "0.2.165",
+      "changes": [
+        {
+          "kind": "feature",
+          "text": {
+            "en": "Remote Connection pairs two Paradise consoles by code or invitation link for native activities such as Playdate and Gifts. Pairing codes can be copied and pasted. An invitation link joins automatically when the authorized USB adapter can be identified.",
+            "zh-Hant": "新增「遠端連線」分頁，可用限時配對碼或邀請連結配對，再於裝置上選擇玩耍、交換道具等連線項目。配對碼可一鍵複製並貼上。若可辨識已授權的 USB 轉接器，開啟邀請連結便會自動加入。",
+            "zh-Hans": "新增「远程连接」页面，可用限时配对码或邀请链接配对，再在设备上选择玩耍、交换道具等连接项目。配对码可一键复制并粘贴。若可识别已授权的 USB 转接器，打开邀请链接便会自动加入。",
+            "ja": "リモート通信を追加。期限付きコードまたは招待リンクで接続し、本体で「あそぶ」や「アイテムこうかん」などを選べます。ペアリングコードはコピーと貼り付けができます。認証済みの USB アダプターを特定できる場合は、招待リンクを開くと自動で参加します。",
+            "ko": "원격 연결을 추가했습니다. 유효 기간이 있는 코드나 초대 링크로 연결한 뒤 기기에서 놀기나 아이템 교환을 선택할 수 있습니다. 페어링 코드를 복사해 붙여넣을 수 있습니다. 권한이 부여된 USB 어댑터를 식별할 수 있으면 초대 링크를 열 때 자동으로 참가합니다.",
+            "fr": "La connexion à distance relie deux Paradise par code temporaire ou lien d’invitation. Choisissez ensuite S’amuser, Cadeaux ou une autre activité sur les appareils. Le code d’association peut être copié et collé. Le lien d’invitation permet de rejoindre automatiquement la salle si l’adaptateur USB autorisé peut être identifié.",
+            "de": "Die Fernverbindung koppelt zwei Paradise-Geräte per befristetem Code oder Einladungslink. Playdate und Geschenketausch werden am Gerät ausgewählt. Der Kopplungscode lässt sich kopieren und einfügen. Wenn der autorisierte USB-Adapter eindeutig erkannt wird, führt der Einladungslink automatisch in den Raum.",
+            "es": "La conexión remota vincula dos Paradise por código temporal o enlace de invitación. Después se puede elegir Cita jugar, Regalos u otra actividad en los dispositivos. El código de emparejamiento se puede copiar y pegar. El enlace de invitación permite unirse automáticamente cuando se identifica el adaptador USB autorizado.",
+            "it": "La connessione remota collega due Paradise con un codice a scadenza o un link di invito. Scegli Divertirsi, Regali o un’altra attività sui dispositivi. Il codice di abbinamento si può copiare e incollare. Il link di invito consente di entrare automaticamente quando è possibile identificare l’adattatore USB autorizzato.",
+            "pt": "A ligação à distância emparelha dois Paradise por código temporário ou ligação de convite. Depois, escolhe-se Diversão, Presentes ou outra atividade nos dispositivos. O código de emparelhamento pode ser copiado e colado. A ligação de convite permite entrar automaticamente quando é possível identificar o adaptador USB autorizado."
+          }
+        },
+        {
+          "kind": "improvement",
+          "text": {
+            "en": "Remote Connection shows when the daily relay quota resets and restores a waiting room after a reload.",
+            "zh-Hant": "遠端連線會顯示每日中繼額度的重設時間。重新整理後可回到等待中的房間。",
+            "zh-Hans": "远程连接会显示每日中继额度的重置时间。刷新后可回到等待中的房间。",
+            "ja": "リモート通信では中継サービスの1日分の利用枠がリセットされる時刻が表示されます。再読み込み後は待機中のルームに戻れます。",
+            "ko": "원격 연결에 일일 중계 할당량 초기화 시간이 표시됩니다. 새로고침 후 대기 중인 방으로 돌아갈 수 있습니다.",
+            "fr": "La connexion à distance affiche l’heure de réinitialisation du quota journalier du relais. Une salle en attente peut être reprise après rechargement de la page.",
+            "de": "Die Fernverbindung zeigt, wann das tägliche Relay-Kontingent zurückgesetzt wird. Ein wartender Raum kann nach dem Neuladen wieder geöffnet werden.",
+            "es": "La conexión remota indica cuándo se restablece la cuota diaria del servidor. Tras recargar la página, puedes volver a una sala en espera.",
+            "it": "La connessione remota mostra quando si ripristina la quota giornaliera del relay. Dopo aver ricaricato la pagina, puoi rientrare in una stanza in attesa.",
+            "pt": "A ligação à distância mostra quando a quota diária do servidor é reposta. Após recarregar a página, é possível regressar a uma sala em espera."
+          }
+        }
+      ]
+    },
+    {
       "version": "0.2.141",
       "changes": [
         {

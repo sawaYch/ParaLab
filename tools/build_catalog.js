@@ -6,6 +6,21 @@ const core = require('../src/core.js');
 const { forTransfer, thumbnail } = require('../src/lab_items.js');
 const gifts = require('../src/gift_catalog.json');
 
+function labSources(root) {
+  const directory = path.join(root, 'assets', 'lab-items');
+  const catalog = JSON.parse(fs.readFileSync(path.join(directory, 'catalog.json'), 'utf8'));
+  return catalog.map(({ filename }) => [filename, fs.readFileSync(path.join(directory, filename))]);
+}
+
+function labItemIds(root) {
+  const ids = new Set();
+  for (const [, bytes] of labSources(root)) {
+    const item = forTransfer(bytes, core, { labels: false });
+    if (item) ids.add(item.id);
+  }
+  return Array.from(ids).sort((a, b) => a - b);
+}
+
 function pngChunk(type, payload) {
   const data = Buffer.concat([Buffer.from(type), payload]);
   const size = Buffer.alloc(4), checksum = Buffer.alloc(4);
@@ -47,9 +62,7 @@ function buildCatalog(root, webDirectory) {
   const assets = new Map(), payloads = {};
   const items = [], images = [], seen = new Set();
   const directory = path.join(root, 'assets', 'lab-items');
-  const catalog = JSON.parse(fs.readFileSync(path.join(directory, 'catalog.json'), 'utf8'));
-  for (const { filename } of catalog) {
-    const bytes = fs.readFileSync(path.join(directory, filename));
+  for (const [filename, bytes] of labSources(root)) {
     const key = createHash('sha256').update(bytes).digest('hex');
     if (seen.has(key)) continue;
     const item = forTransfer(bytes, core);
@@ -105,4 +118,4 @@ function buildCatalog(root, webDirectory) {
   return { config: { base: './' + webDirectory + '/', giftAtlas: gift.atlas }, assets };
 }
 
-module.exports = { buildCatalog };
+module.exports = { buildCatalog, labItemIds };

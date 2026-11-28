@@ -57,6 +57,145 @@
   const w16 = (b, o, v) => { b[o] = v & 255; b[o + 1] = v >> 8 & 255; };
   const w32 = (b, o, v) => { b[o] = v & 255; b[o + 1] = v >> 8 & 255; b[o + 2] = v >> 16 & 255; b[o + 3] = v >>> 24; };
 
+  async function decodeChunk(chunk, key) {
+    const plain = await crypt(chunk.subarray(0, 4), key, chunk.subarray(4));
+    const index = plain[8], data = plain.subarray(12);
+    const valid = plain[4] === 0x54 && plain[5] === 0x43 && plain[6] === 0x50 &&
+      plain[9] === 255 - index && crc16(data) === u16(plain, 10);
+    return { valid, firstMagicByte: plain[4], sid: u32(plain, 0), type: plain[7], index, data };
+  }
+
+  // A passive observer follows the commands in both directions. It considers a
+  // chunk delivered only when the receiving device acknowledges it.
+  function createInspector({ key, onPacket, onActivity, onHandshake, onError }) {
+    const input = [];
+    const lines = ['', ''];
+    const frame = new Uint8Array(0x1010);
+    let queuedBytes = 0, running = false, stopped = false;
+    let packet, sessionId = null, sessionType = 0;
+
+    function command(side, line) {
+      const words = line?.trim().split(/\s+/);
+      if (!words) return;
+      if (words[0] === 'PKT' && words.length === 2 && /^\d{1,7}$/.test(words[1])) {
+        const length = Number(words[1]);
+        if (length > 0x100000 || (packet && side !== packet.side)) return;
+        const attempts = packet?.phase === 'begin' && packet.length === length ? packet.attempts + 1 : 1;
+        packet = { side, length, phase: 'begin', index: 0, used: 0, attempts };
+        return;
+      }
+      if (!packet) return;
+      if (words[0] === 'CAN') {
+        if (packet.side === side && packet.phase === 'begin' && packet.length === 2 && packet.attempts > 1)
+          onHandshake?.(side, packet.attempts);
+        packet = null;
+        return;
+      }
+      if (side === packet.side) return;
+      if (words[0] === 'ACK' && packet.phase === 'begin') {
+        if (packet.length === 2) onHandshake?.(packet.side, 0);
+        packet.phase = 'chunk';
+        return;
+      }
+      if (packet.phase !== 'reply') return;
+      if (words[0] === 'NAK' || words[0] === 'ENQ') {
+        const index = words[0] === 'NAK' ? packet.index : Number(words[1]);
+        if (!Number.isInteger(index) || index < 0 || index > packet.index) { packet = null; return; }
+        packet.index = index;
+        if (!index) { packet.kind = undefined; packet.payload = undefined; }
+        packet.phase = 'chunk';
+        return;
+      }
+      if (words[0] !== 'ACK') return;
+      const chunk = packet.candidate;
+      if (!chunk) { packet = null; return; }
+      const startsSession = !!(chunk.type & 0x10);
+      const kind = (chunk.type & 15) || (startsSession ? 0 : sessionType);
+      if (!packet.index) {
+        packet.kind = kind;
+        if (kind || startsSession) onActivity?.(kind, startsSession);
+        if (!startsSession && ((kind === 1 && packet.length === PACKET_SIZE) ||
+            (kind === 2 && packet.length === 2) || (kind === 3 && packet.length === 0x4000))) {
+          packet.payload = new Uint8Array(packet.length);
+        }
+      }
+      packet.payload?.set(chunk.data, packet.index * 0x1000);
+      if (++packet.index * 0x1000 < packet.length) {
+        packet.phase = 'chunk';
+        return;
+      }
+      if (startsSession) {
+        sessionId = chunk.sid;
+        sessionType = kind;
+      } else if (kind) {
+        sessionType = kind;
+      }
+      // The final 20-byte Playdate chunk contains rom_type at offset 2.
+      const romType = !startsSession && packet.kind === 1 && packet.length === PACKET_SIZE ? u16(chunk.data, 2) : undefined;
+      onPacket({ side: packet.side, kind: packet.kind, length: packet.length, payload: packet.payload, romType });
+      packet = null;
+    }
+
+    async function consume(side, bytes) {
+      for (let offset = 0; offset < bytes.length;) {
+        if (packet?.side === side && packet.phase === 'chunk') {
+          const size = 16 + Math.min(0x1000, packet.length - packet.index * 0x1000);
+          const length = Math.min(size - packet.used, bytes.length - offset);
+          frame.set(bytes.subarray(offset, offset + length), packet.used);
+          packet.used += length;
+          offset += length;
+          if (packet.used !== size) continue;
+          const chunk = await decodeChunk(frame.subarray(0, size), key);
+          if (stopped) return;
+          packet.candidate = chunk.valid && chunk.index === packet.index &&
+            (sessionId === null || chunk.type & 0x10 || chunk.sid === sessionId) &&
+            (!packet.index || ((chunk.type & 15) || sessionType) === packet.kind) ? chunk : null;
+          packet.used = 0;
+          packet.phase = 'reply';
+          continue;
+        }
+        const byte = bytes[offset++];
+        if (byte === 10) {
+          command(side, lines[side]);
+          lines[side] = '';
+        } else if (byte !== 13 && byte !== 0 && lines[side] !== null) {
+          lines[side] = byte >= 32 && byte <= 126 && lines[side].length < 24 ?
+            lines[side] + String.fromCharCode(byte) : null;
+        }
+      }
+    }
+
+    function abandon() {
+      stopped = true;
+      input.length = 0;
+      packet = null;
+      onError?.();
+    }
+
+    async function drain() {
+      try {
+        while (input.length && !stopped) {
+          const { side, bytes } = input.shift();
+          queuedBytes -= bytes.length;
+          await consume(side, bytes);
+        }
+      } catch { abandon(); }
+      finally { running = false; }
+    }
+
+    function feed(side, bytes) {
+      if (stopped) return;
+      if (queuedBytes + bytes.length > 128 * 1024 || input.length >= 4096) return abandon();
+      input.push({ side, bytes });
+      queuedBytes += bytes.length;
+      if (!running) {
+        running = true;
+        setTimeout(drain, 0);
+      }
+    }
+    return { feed };
+  }
+
   /* the link key: 32 characters, as text or as the bytes of the key file */
   function parseKey(x) {
     let s = typeof x === 'string' ? x : new TextDecoder('latin1').decode(x);
@@ -320,32 +459,30 @@
     }
 
     async function giftPacket(data, type) {
-      if (st.phase === 'gift-session' && (type & 0x10)) {
+      if (st.phase === 'gift-session' && (type & 0x10) && data.length === 2) {
         st.phase = 'gift-hello';
         log('start', {});
         return;
       }
-      if (st.phase === 'gift-result' && !(type & 0x10)) {
-        st.result = data.length >= 2 ? u16(data, 0) : null;
-        finish();
+      if (type & 0x10) return;
+      if (st.phase === 'gift-select' && data.length === 2) {
+        st.result = u16(data, 0);
+        st.phase = 'gift-confirm';
         return;
       }
-      if (st.phase !== 'gift-hello' || type & 0x10) return;
+      if (st.phase !== 'gift-hello' || (data.length !== 4 && data.length !== 0)) return;
       st.phase = 'send';
       await releaseDelay(100);
       await sendPacket(Uint8Array.of(1, 0, 0, 0), 2);
-      await releaseDelay(100);
-      await echoRound();
+      st.phase = 'gift-select';
+      log('select', {});
+    }
+
+    async function sendReturnGift() {
       await releaseDelay(100);
       await sendPacket(transfer.gift, 2);
-      st.phase = 'gift-result';
       log('sent', {});
-      await releaseDelay(100);
-      if (st.phase !== 'gift-result' || st.stopped) return;
-      await echoRound();
-      if (st.phase !== 'gift-result' || st.stopped) return;
-      clearTimeout(transferTimeout);
-      transferTimeout = setTimeout(finish, 12000);
+      finish();
     }
 
     async function startRelease() {
@@ -371,10 +508,14 @@
     }
 
     async function chunk(c) {
-      const n = c.subarray(0, 4), p = await crypt(n, key, c.subarray(4));
-      const sid = u32(p, 0), type = p[7], idx = p[8], crc = p[10] | p[11] << 8, d = p.subarray(12);
-      const ok = p[4] === 0x54 && p[5] === 0x43 && p[6] === 0x50 && p[9] === 255 - idx && crc16(d) === crc && (!st.sid || (type & 0x10) || sid === st.sid);
-      if (!ok) { need = c.length; await line('NAK'); if (!st.badKey && p[4] !== 0x54) { st.badKey = true; log('error', { text: 'key' }); } return; }
+      const decoded = await decodeChunk(c, key);
+      if (!decoded.valid || (st.sid && !(decoded.type & 0x10) && decoded.sid !== st.sid)) {
+        need = c.length;
+        await line('NAK');
+        if (!st.badKey && decoded.firstMagicByte !== 0x54) { st.badKey = true; log('error', { text: 'key' }); }
+        return;
+      }
+      const { sid, type, index: idx, data: d } = decoded;
       if (idx !== rx.idx) { need = c.length; await line('ENQ ' + rx.idx); return; }
       if (!release && (type & 0x10)) st.sid = sid;
       rx.data.set(d, rx.off); rx.off += d.length; rx.idx++;
@@ -418,7 +559,13 @@
       }
       if (w[0] === 'CAN') { fail(new Error('cancelled by the connected device')); return; }
       if (w[0] === 'ECHO') {
-        if (w[1] === 'REQ') await line('ECHO REP');
+        if (w[1] === 'REQ') {
+          await line('ECHO REP');
+          if (transfer?.gift && st.phase === 'gift-confirm') {
+            st.phase = 'send';
+            void sendReturnGift().catch(fail);
+          }
+        }
         if (w[1] === 'REP') heartbeat?.();
         return;
       }
@@ -873,7 +1020,7 @@
 
   const api = {
     ED, GHOST_SIZE, PACKET_SIZE, SPECIAL_FOOD_PAYLOAD, createVisitor, createLabRelease, buildLabRelease,
-    checkSpecialFood, buildSpecialFood, createSpecialFood, createGift, createLabItem, parseKey, crypt, crc16,
+    checkSpecialFood, buildSpecialFood, createSpecialFood, createGift, createLabItem, createInspector, parseKey, crypt, crc16,
     collectRomVisitors, buildRomGhost, writeRomGhostPlanet, setPlanetNameAndChecksum, verifyGhost, prepareUnlockGhost,
     PLAYDATE_FIELDS, playdateFields, writePlaydateFields,
     ghostAppearanceOptions, romEyes, editGhostAppearance,

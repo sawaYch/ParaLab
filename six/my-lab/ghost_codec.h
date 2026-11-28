@@ -164,8 +164,8 @@ static unsigned ghost_encode_part(struct GhostWindow *window, const struct Ghost
 
 /* Stream just one TCP window. The outgoing ghost in native flash is read-only.
  * An unmodified ghost uses the game's normal transfer callback. */
-static int ghost_convert(const uint8_t *source, uint8_t *out, unsigned offset, unsigned length,
-                         unsigned species, uint8_t *page_count)
+static int ghost_convert_window(const uint8_t *source, uint8_t *out, unsigned offset, unsigned length,
+                                unsigned species, uint8_t *page_count, int lab_invite)
 {
     if (offset >= LAB_GHOST_SIZE || length > LAB_GHOST_SIZE - offset) return GHOST_INVALID;
     if (*page_count && offset >= (unsigned)*page_count * 4096) {
@@ -189,7 +189,7 @@ static int ghost_convert(const uint8_t *source, uint8_t *out, unsigned offset, u
         if (!ghost_part(&parts[i])) return GHOST_INVALID;
         changed |= parts[i].tagged;
     }
-    for (unsigned at = LAB_POSES; !changed && at < LAB_SPRITES; at += LAB_LAYER_BYTES)
+    for (unsigned at = LAB_POSES; lab_invite && !changed && at < LAB_SPRITES; at += LAB_LAYER_BYTES)
         changed = ghost_layer_id(source + at, (at - LAB_POSES) / LAB_POSE_BYTES) != ghost_u16(source + at);
     if (!changed) return GHOST_NATIVE;
 
@@ -204,7 +204,8 @@ static int ghost_convert(const uint8_t *source, uint8_t *out, unsigned offset, u
     uint32_t sum = window.sum;
     ghost_write(&window, 0x180, source + 0x180, LAB_POSES - 0x180, 0);
     window.sum = sum;
-    for (unsigned at = LAB_POSES; at < LAB_SPRITES; at += LAB_LAYER_BYTES) {
+    if (!lab_invite) ghost_write(&window, LAB_POSES, source + LAB_POSES, LAB_SPRITES - LAB_POSES, 0);
+    for (unsigned at = LAB_POSES; lab_invite && at < LAB_SPRITES; at += LAB_LAYER_BYTES) {
         unsigned id = ghost_layer_id(source + at, (at - LAB_POSES) / LAB_POSE_BYTES);
         uint8_t index[] = {id, id >> 8};
         ghost_write(&window, at, index, sizeof(index), 0);
@@ -230,6 +231,12 @@ static int ghost_convert(const uint8_t *source, uint8_t *out, unsigned offset, u
         ghost_word(&window, 4, 0u - sum);
     }
     return GHOST_CONVERTED;
+}
+
+static inline int ghost_convert(const uint8_t *source, uint8_t *out, unsigned offset, unsigned length,
+                                unsigned species, uint8_t *page_count)
+{
+    return ghost_convert_window(source, out, offset, length, species, page_count, 1);
 }
 
 #endif

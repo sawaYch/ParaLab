@@ -146,7 +146,19 @@ for (const [field, planet] of [[7, 'cosmic'], [9, 'tamagotchi']]) {
   const names = fs.readFileSync(path.join(foodDirectory, `food-names-${planet}.arc2`));
   foodArchives[field] = Buffer.from(arc2Build([foodData, foodArt, names])).toString('base64');
 }
+const relaySetting = process.env.PARALAB_PLAYDATE_RELAY_URL?.trim();
+let playdateRelay = '';
+if (web && relaySetting) {
+  const url = new URL(relaySetting);
+  const local = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
+  if ((url.protocol !== 'https:' && !(local && url.protocol === 'http:')) ||
+      url.username || url.password || url.pathname !== '/' || url.search || url.hash) {
+    throw new Error('PARALAB_PLAYDATE_RELAY_URL must be an HTTPS origin or an HTTP loopback origin');
+  }
+  playdateRelay = url.origin;
+}
 const app = fs.readFileSync(__dirname + '/src/app.js', 'utf8')
+  .replace('__PLAYDATE_RELAY_URL__', () => JSON.stringify(playdateRelay))
   .replace('/*__CHANGELOG__*/ []', () => JSON.stringify(require('./src/changelog.json').releases).replaceAll('<', '\\u003c'))
   .replace('/*__LINK_SCRIPT__*/', () => linkScript)
   .replace('/*__GUIDE_FRAMES__*/ {}', () => JSON.stringify(guideFrames))
@@ -242,6 +254,9 @@ for (const [name, source] of [['paradise_resident_banks.js', residentBanks], ['p
   if (source.includes('</script')) throw new Error(name + ' contains a script end tag');
   new (require('vm').Script)(source, { filename: name });
 }
+const remotePlaydate = fs.readFileSync(path.join(__dirname, 'src/remote_playdate.js'), 'utf8');
+new (require('vm').Script)(remotePlaydate, { filename: 'remote_playdate.js' });
+html = html.replace('__REMOTE_PLAYDATE__', () => remotePlaydate);
 const visit = fs.readFileSync(__dirname + '/src/visit.js', 'utf8');
 if (visit.includes('</script')) throw new Error('script end tag inside source');
 new (require('vm').Script)(visit, { filename: 'visit.js' });

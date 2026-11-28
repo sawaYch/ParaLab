@@ -533,6 +533,7 @@ function applyLang() {
     visRender();
   }
   visPeerLabels();
+  renderRemotePlaydatePeerLabels();
   visPlaybackLabel('visPeer');
   visPlaybackLabel('visVisitor');
   visAppearanceLabels();
@@ -5819,6 +5820,10 @@ function showDestination(view, newRom = false) {
     history.replaceState(history.state, '', location.pathname + location.search);
   if (view !== 'device' && location.hash === '#device')
     history.replaceState(history.state, '', location.pathname + location.search);
+  if (view === 'remote' && location.hash !== '#remote-connection')
+    history.replaceState(history.state, '', location.pathname + location.search + '#remote-connection');
+  if (view !== 'remote' && location.hash === '#remote-connection')
+    history.replaceState(history.state, '', location.pathname + location.search);
   rememberNavigation({ view });
   $('linkPage').hidden = view !== 'link';
   $('changelogPage').hidden = view !== 'changelog';
@@ -5828,13 +5833,15 @@ function showDestination(view, newRom = false) {
     for (const button of document.querySelectorAll('.demo-toggle[aria-pressed="true"]')) setDemoPlayback(button, false);
   }
   $('device').hidden = view !== 'device';
+  $('remoteConnection').hidden = view !== 'remote';
   $('labCodesPage').hidden = view !== 'codes';
   $('saveEditor').hidden = view !== 'save-editor';
-  for (const [key, id] of Object.entries({workspace:'btnWorkspace', guide:'btnHelp', link:'btnLink', changelog:'btnChangelog', device:'btnDevice', 'save-editor':'btnSaveEditor', codes:'btnLabCodes'})) {
+  for (const [key, id] of Object.entries({workspace:'btnWorkspace', guide:'btnHelp', link:'btnLink', changelog:'btnChangelog', device:'btnDevice', remote:'btnRemote', 'save-editor':'btnSaveEditor', codes:'btnLabCodes'})) {
     if (key === view) $(id).setAttribute('aria-current', 'page');
     else $(id).removeAttribute('aria-current');
   }
   if (view === 'device') devRender();
+  if (view === 'remote') renderRemotePlaydate();
   if (view === 'codes') renderLabCodeReference();
   if (view === 'changelog') renderChangelog();
   if (view === 'save-editor') refreshSaveEditor();
@@ -5983,13 +5990,29 @@ for (const link of document.querySelectorAll('[data-view-link]')) {
 }
 $('btnWorkspace').onclick = () => showDestination('workspace');
 $('btnDevice').onclick = $('launchDevice').onclick = () => showDestination('device');
+$('btnRemote').onclick = () => showDestination('remote');
 $('btnHelp').onclick = $('launchGuide').onclick = () => showDestination('guide');
+let linkUpdating = false;
 /*__LINK_SCRIPT__*/
+const runLinkUpdate = $('linkConnect').onclick;
+$('linkConnect').onclick = async event => {
+  if (linkUpdating || remotePlaydate.session) return;
+  linkUpdating = true;
+  renderRemotePlaydate();
+  try { await runLinkUpdate(event); }
+  finally {
+    linkUpdating = false;
+    visRender();
+  }
+};
 $('btnLink').onclick = () => showDestination('link');
 $('btnChangelog').onclick = () => showDestination('changelog');
 window.addEventListener('hashchange', () => {
-  if (location.hash === '#changelog') showDestination('changelog');
+  const invite = window.ParaLabPlaydate.inviteFromPage(location, history);
+  if (invite) acceptRemotePlaydateInvite(invite);
+  else if (location.hash === '#changelog') showDestination('changelog');
   else if (location.hash === '#device') showDestination('device');
+  else if (location.hash === '#remote-connection') showDestination('remote');
 });
 $('btnLabCodes').onclick = () => showDestination('codes');
 $('btnSaveEditor').onclick = () => showDestination('save-editor');
@@ -6503,7 +6526,7 @@ function visCharacterParameters(prefix, view, playdate, hasPlanet) {
     );
     addNames(VIS_SCREENSHOT + 0x10, 'visPlanetNameSlot');
   }
-  if (playdate && prefix === 'visPeer') {
+  if (playdate && (prefix === 'visPeer' || prefix === 'remotePlaydatePeer')) {
     const data = visView(playdate), base = VIS.GHOST_SIZE;
     rows.push(
       ['visDeviceUid', visHex(data.getUint32(base + 4, true), 8)],
@@ -6534,7 +6557,7 @@ function visCharacterLabels(prefix, bytes, name, playdate, planet, romType = pla
     info.push(prefix === 'visVisitor' ? t('visSourceDevice') + ' — ' + device : device);
   }
   info.push(t('visCharacterInfo', {
-    chara: visHex(view.getUint16(0x0c, true)), stage: view.getUint16(0xfc, true),
+    chara: visHex(view.getUint16(prefix === 'remotePlaydatePeer' ? 0x10a : 0x0c, true)), stage: view.getUint16(0xfc, true),
   }));
   const fromRom = prefix === 'visVisitor' && VS.baseVisitor?.fromRom;
   const sourceRom = fromRom ? activeRom() : null;
@@ -6991,20 +7014,817 @@ function adapterHint(element, tab) {
   element.replaceChildren();
   if (!tab) return;
   const link = document.createElement('a');
-  link.href = '#' + tab.id;
+  const remote = tab.id === 'btnRemote';
+  link.href = remote ? '#remote-connection' : '#' + tab.id;
   link.textContent = tab.textContent;
   link.onclick = event => {
     event.preventDefault();
+    if (remote) {
+      showDestination('remote');
+      $('remoteConnectionTitle').focus();
+      return;
+    }
     showDeviceTab(tab);
     if (tab.getAttribute('aria-selected') === 'true') visibleDeviceTabControl(tab).focus();
   };
   const [before, after] = t('The adapter is in use. Open {tab} to end the connection.').split('{tab}');
   element.append(before, link, after);
 }
+const initialRemoteInvite = window.ParaLabPlaydate.invite;
+const remotePlaydate = {
+  relay: __PLAYDATE_RELAY_URL__,
+  invite: null,
+  checkedInvite: null,
+  session: null,
+  status: '',
+  trace: null,
+  findings: null,
+};
+const remoteLoopback = ['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname);
+const remoteUartDebug = remoteLoopback && new URLSearchParams(location.search).get('debug') === 'uart';
+$('remotePlaydateTrace').hidden = !remoteUartDebug;
+const remotePreviewStorage = 'paralab-relay-preview';
+const remoteWaitingStorage = 'paralab-waiting-room';
+
+function saveRemoteWaitingRoom(room) {
+  try {
+    if (room) sessionStorage.setItem(remoteWaitingStorage, JSON.stringify(room));
+    else sessionStorage.removeItem(remoteWaitingStorage);
+  } catch {}
+}
+
+function loadRemoteWaitingRoom(relay) {
+  try {
+    const room = JSON.parse(sessionStorage.getItem(remoteWaitingStorage));
+    if (room?.relay === relay && room.expires > Date.now() && room.room && room.host) return room;
+  } catch {}
+  saveRemoteWaitingRoom(null);
+  return null;
+}
+let remotePreviewKey = '';
+try { if (remoteLoopback) remotePreviewKey = sessionStorage.getItem(remotePreviewStorage) || ''; } catch {}
+delete window.ParaLabPlaydate.invite;
+const remotePlaydateNav = $('btnRemote');
+const remoteActivity = { 1: 'Playdate', 2: 'Gifts', 3: 'Download', 4: 'Minigame', 15: 'Factory Test' };
+const remoteStatus = {
+  opening: 'Opening the USB adapter…',
+  connecting: 'Connecting to the relay…',
+  verifying: 'Complete verification to create a room.',
+  challenge: 'Verification could not be completed. Try creating a room again.',
+  waiting: 'Waiting for the other player.',
+  ready: 'Both players are ready. Choose the same connection activity on both devices, then follow the device prompts.',
+  lost: 'Remote connection ended. Create or join a room to try again.',
+  adapter: 'The USB adapter disconnected or reported a serial error.',
+  port: 'Could not open the USB adapter. Check its connection and close other serial tools.',
+  unauthorized: 'That pairing code or link is invalid or has expired. Ask for a new one.',
+  occupied: 'This room is full.',
+  buffer: 'The relay buffer filled up. Try a room on a faster connection.',
+  expired: 'The room expired. Create or join a new room.',
+  setup: 'The relay setup is incomplete.',
+  preview: 'Enter the private preview key to use this relay from localhost.',
+  unavailable: 'The relay is unavailable or has reached its free quota.',
+  limit: 'The relay reached a connection or usage limit. Try again later.',
+  quota: 'The relay has reached its daily usage budget.',
+  quotaReset: 'The relay has reached its daily usage budget. The quota resets at {time}.',
+  quotaBusy: 'The relay is reserving capacity for current connections. Try again shortly.',
+  quotaStale: 'The relay is checking available capacity. Try again shortly.',
+  unconfigured: 'Remote Connection is unavailable because this build has no relay address.',
+  idle: 'Create a room or enter the pairing code from the other player.',
+  invited: 'You have an invitation. Select Join Room to choose your USB adapter.',
+  left: 'You left the room.',
+};
+
+const remoteCode = $('remotePlaydateCode');
+const remoteCodeDivider = document.createElement('span');
+remoteCodeDivider.className = 'remote-code-divider';
+remoteCodeDivider.textContent = '–';
+remoteCodeDivider.setAttribute('aria-hidden', 'true');
+const remoteCodeFields = Array.from({ length: 10 }, (_, index) => {
+  const field = document.createElement('input');
+  field.type = 'text';
+  field.autocomplete = index ? 'off' : 'one-time-code';
+  field.autocapitalize = 'characters';
+  field.spellcheck = false;
+  field.addEventListener('focus', () => field.select());
+  field.addEventListener('input', event => { if (!event.isComposing) enterRemoteCode(field.value, index); });
+  field.addEventListener('compositionend', () => enterRemoteCode(field.value, index));
+  field.addEventListener('paste', event => {
+    if (field.readOnly) return;
+    event.preventDefault();
+    enterRemoteCode(event.clipboardData.getData('text'), index);
+  });
+  field.addEventListener('keydown', event => {
+    if (event.isComposing) return;
+    if (event.key === 'Backspace' && !field.value && !field.readOnly && index > 0) {
+      event.preventDefault();
+      remoteCodeFields[index - 1].value = '';
+      remoteCodeFields[0].setCustomValidity('');
+      remoteCodeFields[index - 1].focus();
+    }
+    const next = index + (event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowRight' ? 1 : 0);
+    if (next !== index && remoteCodeFields[next] && !remoteCodeFields[next].hidden) {
+      event.preventDefault();
+      remoteCodeFields[next].focus();
+    }
+  });
+  remoteCode.append(field);
+  return field;
+});
+let remoteCodeLength = 8;
+
+function renderRemoteCodeFields() {
+  const label = t('Pairing Code');
+  remoteCodeFields.forEach((field, index) => {
+    field.hidden = index >= remoteCodeLength;
+    field.setAttribute('aria-label', label + ' ' + (index + 1) + '/' + remoteCodeLength);
+  });
+  const afterDivider = remoteCodeFields[remoteCodeLength / 2];
+  if (remoteCodeDivider.nextElementSibling !== afterDivider) afterDivider.before(remoteCodeDivider);
+}
+
+function normalizeRemoteCode(value) {
+  return value.normalize('NFKC').toUpperCase().replace(/[\s\u2010-\u2015-]/g, '');
+}
+function validRemoteCode(code) {
+  return /^[3479ACDEFHJKMNPQRTUVWXY]{8}$/.test(code) ||
+    /^[0-9A-HJKMNP-TV-Z]{10}$/.test(code.replaceAll('O', '0').replace(/[IL]/g, '1'));
+}
+function formatRemoteCode(code) {
+  const half = code.length / 2;
+  return code.slice(0, half) + '-' + code.slice(half);
+}
+function writeRemoteCode(value) {
+  const code = normalizeRemoteCode(value);
+  remoteCodeLength = code.length > 8 ? 10 : 8;
+  remoteCodeFields.forEach((field, index) => { field.value = code[index] || ''; });
+  remoteCodeFields[0].setCustomValidity('');
+  renderRemoteCodeFields();
+}
+function enterRemoteCode(value, index) {
+  const code = normalizeRemoteCode(value);
+  remoteCodeFields[0].setCustomValidity('');
+  if ([8, 10].includes(code.length)) {
+    writeRemoteCode(code);
+    remoteCodeFields[remoteCodeLength - 1].focus();
+    return;
+  }
+  if (index + code.length > remoteCodeLength) {
+    remoteCodeLength = 10;
+    renderRemoteCodeFields();
+  }
+  const count = Math.min(code.length, remoteCodeLength - index);
+  if (!count) remoteCodeFields[index].value = '';
+  for (let i = 0; i < count; i++) remoteCodeFields[index + i].value = code[i];
+  if (count && index + count < remoteCodeLength) remoteCodeFields[index + count].focus();
+}
+
+function remotePlaydateBusy() {
+  return dv.opening || dv.run || !!dv.io || VS.opening || !!VS.io || linkUpdating;
+}
+
+function renderRemotePlaydate() {
+  const { session, relay, invite, status } = remotePlaydate;
+  const invited = !!(invite?.token || invite?.code);
+  const unavailable = !relay || !navigator.serial || !window.isSecureContext;
+  const busy = remotePlaydateBusy();
+  $('remotePlaydateActions').hidden = !!session;
+  $('remotePlaydateCreate').classList.toggle('primary', !invited);
+  $('remotePlaydateJoin').classList.toggle('primary', invited);
+  $('remotePlaydateCodeLabel').hidden = !!invite?.token && !invite.code;
+  renderRemoteCodeFields();
+  for (const field of remoteCodeFields) {
+    field.readOnly = invited;
+    field.disabled = unavailable || busy;
+  }
+  $('remotePlaydateCreate').disabled = $('remotePlaydateJoin').disabled = unavailable || busy;
+  $('remotePlaydateLeave').hidden = !session;
+  $('remotePlaydateLeave').disabled = !!session?.stopping;
+  $('remotePlaydatePreview').hidden = !remoteLoopback || status !== 'preview' || !!session;
+  const message = !relay ? 'unconfigured' : status || (invited ? 'invited' : invite ? 'unauthorized' : 'idle');
+  let label = relay && (!navigator.serial || !window.isSecureContext) ? t('devNoSerial') :
+    t(remoteStatus[message]);
+  if (message === 'quota' && remotePlaydate.resetAt) {
+    const time = new Date(remotePlaydate.resetAt).toLocaleString(document.documentElement.lang || undefined, {
+      dateStyle: 'medium', timeStyle: 'short',
+    });
+    label = t(remoteStatus.quotaReset, { time });
+  }
+  const output = $('remotePlaydateStatus');
+  output.parentElement.dataset.state = message;
+  if (output.textContent !== label) output.textContent = label;
+  $('remoteRoomsTitle').textContent = t(status === 'ready' ? 'Connection Status' : 'Room');
+  $('remotePlaydateDevices').hidden = !session?.bridge;
+  renderRemotePlaydateEditions();
+  const owner = dv.opening || dv.run || dv.io ? $('deviceTabUart') :
+    VS.mode ? $(({ playdate: 'deviceTabPlaydate', lab: 'deviceTabLab', food: 'deviceTabFood', ...GAME_TRANSFER_TABS })[VS.mode]) : null;
+  adapterHint($('remotePlaydateUartHint'), busy && owner);
+  if (linkUpdating) {
+    $('remotePlaydateUartHint').hidden = false;
+    $('remotePlaydateUartHint').textContent = t('The USB firmware updater is using the adapter.');
+  }
+  const handshakeHint = $('remotePlaydateHandshakeHint');
+  const handshakeSide = remotePlaydate.findings?.handshakeSide;
+  handshakeHint.hidden = handshakeSide === undefined;
+  handshakeHint.textContent = handshakeSide === undefined ? '' : t(handshakeSide === 0
+    ? 'The other device did not acknowledge the first packet. Check its connection screen and UART adapter.'
+    : 'This device did not acknowledge the first packet. Check its connection screen and UART adapter.');
+  const input = $('remotePlaydateInviteUrl');
+  if (input.value !== (session?.inviteUrl || '')) input.value = session?.inviteUrl || '';
+  $('remotePlaydateInvite').hidden = !input.value;
+  const visibleCode = input.value ? session.code : '';
+  const codeOutput = $('remotePlaydateInviteCode');
+  if (codeOutput.textContent !== visibleCode) codeOutput.textContent = visibleCode;
+  const copyCode = $('remotePlaydateCopyCode');
+  copyCode.title = t('Copy Pairing Code');
+  copyCode.setAttribute('aria-label', copyCode.title + ' ' + visibleCode);
+  copyCode.toggleAttribute('data-copied', session?.copied === 'Pairing code copied.');
+  $('remotePlaydatePairing').textContent = session?.inviteUrl ?
+    t('Expires at {time}.', { time: new Intl.DateTimeFormat(locale(), {
+      hour: 'numeric', minute: '2-digit', second: '2-digit',
+    }).format(session.expires) }) : '';
+  $('remotePlaydateCopyStatus').textContent = session?.copied ? t(session.copied) : '';
+  renderRemotePlaydateStats();
+  renderRemotePlaydateTrace();
+  renderRemotePlaydateFindings();
+  if (!session && invited && !unavailable && !busy && !$('remoteConnection').hidden &&
+      remotePlaydate.checkedInvite !== invite) {
+    remotePlaydate.checkedInvite = invite;
+    void autoJoinRemotePlaydate(invite);
+  }
+}
+
+function renderRemotePlaydateEditions() {
+  const editions = remotePlaydate.findings?.editions;
+  for (const [side, id] of ['remotePlaydateLocalEdition', 'remotePlaydatePeerEdition'].entries()) {
+    const edition = editions?.[side];
+    const output = $(id);
+    const name = edition ? I18n.edition(edition) : t('Edition not detected yet');
+    if (output.textContent === name && output.firstElementChild?.dataset.edition === edition) continue;
+    output.textContent = name;
+    if (edition) markEdition(output, name, edition);
+  }
+}
+
+function renderRemotePlaydateFindings() {
+  const { findings } = remotePlaydate;
+  const kind = findings?.activity;
+  $('remotePlaydateFindings').hidden = !kind;
+  if (!kind) return;
+  $('remotePlaydateActivities').textContent = remoteActivity[kind] ? t(remoteActivity[kind]) :
+    t('Protocol type {type}', { type: visHex(kind, 1) });
+  const items = $('remotePlaydateItems');
+  items.hidden = !findings.items.size;
+  items.replaceChildren(...Array.from(findings.items.values(), ({ side, id, item, mail }) => {
+    const entry = document.createElement('li');
+    const icon = document.createElement('span'), content = document.createElement('div');
+    const row = GIFT_BY_ID.get(id)?.row;
+    const edition = findings.editions[side] || '';
+    icon.className = 'lab-item-icon';
+    icon.setAttribute('aria-hidden', 'true');
+    if (item) labItemThumbnail(icon, item);
+    else if (id) renderGiftIcon(icon, id);
+    if (item || id) entry.append(icon);
+    entry.append(content);
+    const from = t(side === 0 ? 'Local device' : 'Other device');
+    const name = item ? itemDisplayName(item) : id ? giftDisplayName(row, edition) : t('No gift given');
+    const label = t(item ? 'Lab Item #{id}' : 'Gift #{id}', { id });
+    const description = document.createElement('strong');
+    description.textContent = from + ' · ' + label + (name ? ' · ' + name : '');
+    content.append(description);
+    if (item) {
+      const catalog = deviceCatalogs.lab.data;
+      const known = catalog?.items.some(candidate => candidate.id === id);
+      const detail = document.createElement('p');
+      detail.textContent = t(known ? 'In the Lab Item catalog' : catalog ? 'Missing from the Lab Item catalog' : 'Lab Item catalog not available');
+      if (mail) detail.append(' · ' + t(mail));
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'btn small';
+      button.textContent = t('Export ARC2');
+      button.onclick = () => download(item.bytes, 'lab-item-' + id + '.arc2');
+      content.append(detail, button);
+    } else if (row && id) {
+      const facts = document.createElement('dl');
+      fillReferenceFacts(facts, giftPriceFacts(row, edition));
+      content.append(facts);
+    }
+    return entry;
+  }));
+}
+
+function noteRemotePlaydateActivity(session, kind, start = false) {
+  const { findings, trace } = session;
+  if (remotePlaydate.findings !== findings || (!start && kind === findings.activity)) return;
+  findings.activity = kind;
+  findings.items.clear();
+  findings.peer = null;
+  visStopAnimation('remotePlaydatePeer');
+  $('remotePlaydatePeer').hidden = true;
+  if (kind) trace.add('ACTIVITY', undefined, remoteActivity[kind] || visHex(kind, 1));
+  renderRemotePlaydateFindings();
+}
+
+function renderRemotePlaydatePeerLabels() {
+  const peer = remotePlaydate.findings?.peer;
+  const prefix = 'remotePlaydatePeer';
+  if (!peer?.rendered) return;
+  visCharacterLabels(prefix, peer.bytes, null, peer.bytes, peer.planet);
+  visPlaybackLabel(prefix);
+}
+
+function inspectRemotePlaydatePacket(session, { side, kind, payload, romType }) {
+  const { findings, trace } = session;
+  if (!kind || remotePlaydate.findings !== findings) return;
+  if (romType !== undefined) {
+    const edition = Object.keys(VIS.ED).find(key => VIS.ED[key] === romType);
+    if (edition && findings.editions[side] !== edition) {
+      findings.editions[side] = edition;
+      trace.add('DEVICE EDITION', undefined, (side === 0 ? 'local' : 'peer') + ' ' + edition);
+      renderRemotePlaydateEditions();
+    }
+  }
+  noteRemotePlaydateActivity(session, kind);
+  if (kind === 1) {
+    if (side !== 1 || !payload) return;
+    if (!VIS.verifyGhost(payload.subarray(0, VIS.GHOST_SIZE))) {
+      trace.add('PLAYDATE PREVIEW', undefined, 'Invalid character checksum or sprite table');
+      return;
+    }
+    const peer = findings.peer = { bytes: payload };
+    // The preview must never delay the UART write path.
+    window.requestIdleCallback(() => {
+      if (remotePlaydate.findings !== findings || findings.peer !== peer) return;
+      peer.planet = visPlanetImage(payload);
+      visCharacterImages('remotePlaydatePeer', payload, peer.planet);
+      peer.rendered = true;
+      renderRemotePlaydatePeerLabels();
+      $('remotePlaydatePeer').hidden = false;
+    });
+    return;
+  }
+  if (!payload || findings.items.size >= 32) return;
+  const item = kind === 3 ? LI.forTransfer(payload, C) : null;
+  if (kind === 3 && !item) {
+    trace.add('DOWNLOAD', undefined, 'No valid Lab Item ARC2');
+    return;
+  }
+  const id = item ? item.id : payload[0] | payload[1] << 8;
+  const key = kind + ':' + side + ':' + id;
+  if (findings.items.has(key)) return;
+  const discovery = { side, id, item };
+  findings.items.set(key, discovery);
+  trace.add(item ? 'LAB ITEM' : 'GIFT', undefined, '#' + id + (side === 0 ? ' from local device' : ' from other device'));
+  renderRemotePlaydateFindings();
+  void Promise.resolve(loadDeviceCatalog(item ? 'lab' : 'gift')).then(async () => {
+    if (remotePlaydate.findings !== findings) return;
+    renderRemotePlaydateFindings();
+    const catalog = deviceCatalogs.lab.data;
+    if (!item || side !== 1 || !catalog || catalog.items.some(candidate => candidate.id === id)) return;
+    const result = await session.reportDiscovery(item.bytes).catch(() => 'unavailable');
+    trace.add('ARC2 REPORT', undefined, '#' + id + ' ' + result);
+    discovery.mail = {
+      sent: 'ARC2 emailed',
+      duplicate: 'ARC2 already emailed',
+      limit: 'ARC2 mail limit reached',
+      known: '',
+    }[result] ?? 'ARC2 email unavailable';
+    if (remotePlaydate.findings === findings) {
+      renderRemotePlaydateFindings();
+      renderRemotePlaydateTrace();
+    }
+  });
+}
+
+let renderedRemoteTrace, renderedRemoteTraceRevision;
+function renderRemotePlaydateTrace() {
+  if (!remoteUartDebug) return;
+  const { trace } = remotePlaydate;
+  $('remotePlaydateTraceCopy').disabled = $('remotePlaydateTraceDownload').disabled = !trace;
+  if (!$('remotePlaydateTrace').open) return;
+  const output = $('remotePlaydateTraceOutput');
+  if (!trace) {
+    output.textContent = t('No UART events yet.');
+    return;
+  }
+  if (renderedRemoteTrace === trace && renderedRemoteTraceRevision === trace.revision) return;
+  const follow = renderedRemoteTrace !== trace || output.scrollHeight - output.scrollTop - output.clientHeight < 4;
+  renderedRemoteTrace = trace;
+  renderedRemoteTraceRevision = trace.revision;
+  output.textContent = trace.format(100, 64);
+  if (follow) output.scrollTop = output.scrollHeight;
+}
+
+function formatRemoteBytes(bytes) {
+  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+  let unit = 0;
+  while (bytes >= 1000 && unit < units.length - 1) {
+    bytes /= 1000;
+    unit++;
+  }
+  return formatNumber(bytes, unit ? 2 : 0) + ' ' + units[unit];
+}
+
+function renderRemotePlaydateStats() {
+  const { session } = remotePlaydate;
+  const stats = session?.bridge?.stats;
+  const output = $('remotePlaydateStats');
+  output.hidden = !stats;
+  if (!stats) {
+    output.textContent = '';
+    output.removeAttribute('title');
+    return;
+  }
+  const counts = { txFrames: formatNumber(stats.sentFrames), rxFrames: formatNumber(stats.receivedFrames), rtt: session.rtt ?? '–' };
+  const summary = t('UART sent {tx} in {txFrames} frames and received {rx} in {rxFrames} frames. Relay RTT {rtt} ms.', {
+    ...counts, tx: formatRemoteBytes(stats.sentBytes), rx: formatRemoteBytes(stats.receivedBytes),
+  });
+  output.title = t('UART sent {tx} bytes in {txFrames} frames and received {rx} bytes in {rxFrames} frames. Relay RTT {rtt} ms.', {
+    ...counts, tx: formatNumber(stats.sentBytes), rx: formatNumber(stats.receivedBytes),
+  });
+  if (output.textContent !== summary) output.textContent = summary;
+}
+
+async function stopRemotePlaydate(status, { resetAt, navigating = false } = {}) {
+  const session = remotePlaydate.session;
+  if (!session || session.stopping) return;
+  session.stopping = true;
+  remotePlaydate.resetAt = Number.isSafeInteger(resetAt) && resetAt > 0 && resetAt <= 8.64e15 ? resetAt : undefined;
+  if (session.code && !navigating && ['left', 'unauthorized', 'expired'].includes(status)) saveRemoteWaitingRoom(null);
+  if (status === 'preview') {
+    remotePreviewKey = '';
+    try { sessionStorage.removeItem(remotePreviewStorage); } catch {}
+  }
+  session.abort.abort();
+  clearTimeout(session.timeout);
+  clearInterval(session.heartbeat);
+  clearInterval(session.statsTimer);
+  session.trace.add('SESSION END', undefined, status);
+  session.bridge?.stop();
+  session.bridge = null;
+  remotePlaydate.findings = null;
+  visStopAnimation('remotePlaydatePeer');
+  $('remotePlaydatePeer').hidden = true;
+  session.inviteUrl = '';
+  if (session.socket && session.socket.readyState < WebSocket.CLOSING) session.socket.close(navigating ? 4010 : 1000);
+  if (status === 'unauthorized') remotePlaydate.invite = null;
+  remotePlaydate.status = status;
+  renderRemotePlaydate();
+  try { await session.opening; } catch {}
+  try { await session.io?.close(); }
+  finally {
+    remotePlaydate.session = null;
+    visRender();
+  }
+}
+
+function relayFetch(url, signal, options) {
+  const headers = new Headers(options?.headers);
+  if (remotePreviewKey) headers.set('X-ParaLab-Preview-Key', remotePreviewKey);
+  return fetch(url, {
+    ...options, headers, signal: AbortSignal.any([signal, AbortSignal.timeout(8000)]),
+    cache: 'no-store', credentials: 'omit', redirect: 'error',
+  });
+}
+
+async function relayStatus(url, signal, options) {
+  const result = await relayFetch(url, signal, options);
+  if (!result.ok) {
+    if ([403, 429, 503].includes(result.status)) {
+      const detail = await result.json().catch(() => null);
+      if (['setup', 'challenge', 'preview', 'quota', 'quotaBusy', 'quotaStale'].includes(detail?.code)) {
+        throw Object.assign(new Error(detail.code), { resetAt: detail.resetAt });
+      }
+    }
+    const status = result.status === 404 && url.toString().endsWith('/v1/join') ? 'unauthorized' :
+      { 409: 'occupied', 429: 'limit' }[result.status] || 'unavailable';
+    throw new Error(status);
+  }
+  return result;
+}
+
+let remoteVerificationScript;
+function loadRemoteVerification() {
+  remoteVerificationScript ||= new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+    script.async = true;
+    script.onload = () => window.turnstile?.render ? resolve(window.turnstile) : reject(new Error('challenge'));
+    script.onerror = () => reject(new Error('challenge'));
+    document.head.append(script);
+  }).catch(error => {
+    remoteVerificationScript = null;
+    throw error;
+  });
+  return remoteVerificationScript;
+}
+
+async function verifyRemoteRoom(relay, signal) {
+  const config = await relayStatus(relay + '/v1/rooms/config', signal);
+  const { siteKey, localTest } = await config.json();
+  if (!siteKey) throw new Error('setup');
+  if (localTest && remoteLoopback && ['127.0.0.1', 'localhost', '[::1]'].includes(new URL(relay).hostname))
+    return 'paralab-browser-' + crypto.randomUUID();
+
+  remotePlaydate.status = 'verifying';
+  renderRemotePlaydate();
+  const container = $('remotePlaydateChallenge');
+  let widget, timer, cancel;
+  try {
+    return await new Promise((resolve, reject) => {
+      const fail = () => reject(new Error('challenge'));
+      cancel = fail;
+      if (signal.aborted) return fail();
+      signal.addEventListener('abort', cancel, { once: true });
+      timer = setTimeout(fail, 120000);
+      void loadRemoteVerification().then(api => {
+        if (signal.aborted || timer === undefined) return;
+        container.hidden = false;
+        widget = api.render(container, {
+          sitekey: siteKey, action: container.dataset.action,
+          size: container.clientWidth < 300 ? 'compact' : 'flexible', retry: 'never', 'response-field': false,
+          callback: resolve, 'expired-callback': fail, 'error-callback': fail, 'timeout-callback': fail,
+        });
+      }).catch(fail);
+    });
+  } finally {
+    clearTimeout(timer);
+    timer = undefined;
+    signal.removeEventListener('abort', cancel);
+    if (widget !== undefined) window.turnstile.remove(widget);
+    container.hidden = true;
+    container.replaceChildren();
+  }
+}
+
+function connectRemotePlaydate(session, room, token) {
+  const url = new URL('/v1/rooms/' + room, remotePlaydate.relay);
+  session.reportDiscovery = async bytes => {
+    const result = await relayFetch(url.href + '/discoveries', session.abort.signal, {
+      method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/octet-stream' },
+      body: bytes,
+    });
+    const { code } = await result.json();
+    return ['sent', 'duplicate', 'limit', 'known', 'setup', 'unavailable'].includes(code) ? code : 'unavailable';
+  };
+  const socketUrl = new URL(url);
+  socketUrl.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
+  const socket = session.socket = new WebSocket(socketUrl);
+  const codec = window.ParaLabPlaydate.supportedCodec();
+  socket.binaryType = 'arraybuffer';
+  const fail = (status, resetAt) => { if (remotePlaydate.session === session) void stopRemotePlaydate(status, { resetAt }); };
+  session.timeout = setTimeout(() => fail('unavailable'), 12000);
+  socket.onopen = () => {
+    socket.onopen = null;
+    if (!session.stopping) {
+      session.trace.add('WS OPEN');
+      try { socket.send(JSON.stringify({ type: 'auth', token, codec, preview: remotePreviewKey || undefined })); } catch { fail('lost'); }
+    }
+  };
+  socket.onclose = async event => {
+    if (session.stopping) return;
+    session.trace.add('WS CLOSE', undefined, String(event.code));
+    const message = { 4001: 'unauthorized', 4002: 'occupied', 4003: 'lost', 4004: 'buffer', 4005: 'expired', 4006: 'limit', 4007: 'preview', 4008: 'quota', 4009: 'quotaBusy', 4011: 'quotaStale' }[event.code];
+    if (message || session.authorized) return fail(message || 'lost');
+    // The upgrade status is unavailable through WebSocket. A credential-free probe can report limits.
+    try { await relayStatus(url, session.abort.signal); fail('unavailable'); }
+    catch (error) { fail(['limit', 'setup', 'preview'].includes(error.message) ? error.message : 'unavailable'); }
+  };
+  socket.onerror = () => { if (!session.stopping) session.trace.add('WS ERROR'); };
+  const ping = () => {
+    if (socket.readyState !== WebSocket.OPEN) return fail('lost');
+    if (session.ping !== undefined) {
+      if (performance.now() - session.ping >= 45000) {
+        session.trace.add('WS HEARTBEAT TIMEOUT');
+        fail('lost');
+      }
+      return;
+    }
+    session.ping = Math.round(performance.now());
+    try { socket.send(JSON.stringify({ type: 'ping', id: session.ping })); } catch { fail('lost'); }
+  };
+  socket.onmessage = event => {
+    if (session.stopping) return;
+    if (typeof event.data !== 'string') {
+      if (session.bridge) session.bridge.receive(event.data);
+      else fail('unavailable');
+      return;
+    }
+    let control;
+    try { control = JSON.parse(event.data); } catch { fail('unavailable'); return; }
+    if (['quota', 'quotaBusy', 'quotaStale'].includes(control.type)) return fail(control.type, control.resetAt);
+    if (control.type === 'pong' && control.id === session.ping) {
+      session.rtt = Math.round(performance.now() - session.ping);
+      session.trace.add('RELAY RTT', undefined, session.rtt + ' ms');
+      session.ping = undefined;
+    } else if (control.type === 'waiting' || control.type === 'ready') {
+      session.trace.add(control.type === 'waiting' ? 'ROOM WAITING' : 'ROOM READY');
+      if (!session.authorized) {
+        session.authorized = true;
+        clearTimeout(session.timeout);
+        if (session.code && control.type === 'waiting') {
+          const invite = new URL(location.href);
+          invite.search = '';
+          invite.hash = new URLSearchParams({ playdate: session.code });
+          session.inviteUrl = invite.href;
+        }
+        ping();
+        session.heartbeat = setInterval(ping, 15000);
+      }
+      remotePlaydate.status = control.type;
+      if (control.type === 'ready' && !session.bridge) {
+        if (session.code) saveRemoteWaitingRoom(null);
+        session.inviteUrl = '';
+        remotePlaydate.invite = null;
+        writeRemoteCode('');
+        const agreed = control.codec === codec ? codec : undefined;
+        if (agreed) session.trace.add('RELAY CODEC', undefined, agreed);
+        session.bridge = window.ParaLabPlaydate.bridge(socket, session.io, fail, undefined, session.trace, agreed);
+        session.io.onData = session.bridge.feed;
+      }
+    }
+    renderRemotePlaydate();
+  };
+}
+
+function acceptRemotePlaydateInvite(invite) {
+  if (!remotePlaydate.session) {
+    remotePlaydate.invite = invite;
+    remotePlaydate.status = '';
+    writeRemoteCode(invite.code || '');
+  }
+  showDestination('remote');
+}
+
+async function autoJoinRemotePlaydate(invite) {
+  let ports;
+  try {
+    // Web Serial requires a user gesture to show the picker for new or ambiguous adapters.
+    ports = selectedDevicePort ? [selectedDevicePort] : await navigator.serial.getPorts();
+  } catch {
+    return;
+  }
+  if (remotePlaydate.invite !== invite) return;
+  if (remotePlaydateBusy() || $('remoteConnection').hidden) {
+    remotePlaydate.checkedInvite = null;
+    return;
+  }
+  if (ports.length === 1) void startRemotePlaydate(true, ports[0]);
+}
+
+async function startRemotePlaydate(join, authorizedPort) {
+  if (remotePlaydate.session || remotePlaydateBusy() || !remotePlaydate.relay || !navigator.serial) return;
+  const { invite, relay } = remotePlaydate;
+  const code = join && !invite?.token ? normalizeRemoteCode(remoteCodeFields.slice(0, remoteCodeLength).map(field => field.value).join('')) : '';
+  if (join && !invite?.token && (code.length !== remoteCodeLength || !validRemoteCode(code))) {
+    remoteCodeFields[0].setCustomValidity(t('Enter a valid pairing code.'));
+    remoteCodeFields[0].reportValidity();
+    return;
+  }
+  const preview = $('remotePlaydatePreviewKey');
+  if (!preview.parentElement.hidden) {
+    if (!preview.reportValidity()) return;
+    remotePreviewKey = preview.value;
+    preview.value = '';
+    try { sessionStorage.setItem(remotePreviewStorage, remotePreviewKey); } catch {}
+  }
+  if (!join) remotePlaydate.invite = null;
+  visStopAnimation('remotePlaydatePeer');
+  $('remotePlaydatePeer').hidden = true;
+  const findings = remotePlaydate.findings = { items: new Map(), editions: [] };
+  const inspector = VIS.createInspector({
+    key: visKey(),
+    onActivity: (kind, start) => noteRemotePlaydateActivity(session, kind, start),
+    onPacket: packet => inspectRemotePlaydatePacket(session, packet),
+    onHandshake(side, attempts) {
+      if (remotePlaydate.findings !== findings) return;
+      if (attempts) trace.add('UART HANDSHAKE TIMEOUT', undefined, (side === 0 ? 'other device' : 'local device') + ' did not acknowledge ' + attempts + ' attempts');
+      else if (findings.handshakeSide === undefined) return;
+      findings.handshakeSide = attempts ? side : undefined;
+      renderRemotePlaydate();
+    },
+    onError: () => trace.add('ACTIVITY INSPECTION PAUSED'),
+  });
+  const trace = remotePlaydate.trace = window.ParaLabPlaydate.createTrace(inspector.feed, remoteUartDebug);
+  trace.add('USB OPEN REQUEST', undefined, join ? 'guest' : 'host');
+  renderedRemoteTrace = null;
+  $('remotePlaydateTraceOutput').textContent = '';
+  $('remotePlaydateTraceStatus').textContent = '';
+  const session = remotePlaydate.session = { abort: new AbortController(), trace, findings };
+  session.statsTimer = setInterval(() => {
+    renderRemotePlaydateStats();
+    renderRemotePlaydateTrace();
+  }, 1000);
+  remotePlaydate.status = 'opening';
+  visRender();
+  try {
+    session.opening = (async () => {
+      const port = authorizedPort || await getDevicePort();
+      if (session.stopping) return;
+      session.io = await openDevicePort(port, { raw: true });
+      if (session.stopping) return;
+      trace.add('USB OPEN', undefined, session.io.dtrAsserted ? 'ParaLink DTR asserted' : '');
+      session.io.onData = bytes => trace.add('UART READ BEFORE READY', bytes);
+    })();
+    await session.opening;
+  } catch (error) {
+    if (!session.stopping) trace.add('USB OPEN ERROR', undefined, error?.name);
+    if (!session.stopping) void stopRemotePlaydate('port');
+    return;
+  }
+  if (session.stopping) return;
+  session.io.onClose = () => {
+    if (session.stopping) return;
+    trace.add('USB STREAM ENDED', undefined, session.io.readError);
+    void stopRemotePlaydate('adapter');
+  };
+  if (session.io.closed) return session.io.onClose();
+  remotePlaydate.status = 'connecting';
+  renderRemotePlaydate();
+  try {
+    if (join && invite?.token) connectRemotePlaydate(session, invite.room, invite.token);
+    else if (join) {
+      const result = await relayStatus(relay + '/v1/join', session.abort.signal, { method: 'POST', body: code });
+      const { room, guest } = await result.json();
+      if (!session.stopping) connectRemotePlaydate(session, room, guest);
+    } else {
+      let waitingRoom = loadRemoteWaitingRoom(relay);
+      if (!waitingRoom) {
+        const token = await verifyRemoteRoom(relay, session.abort.signal);
+        remotePlaydate.status = 'connecting';
+        renderRemotePlaydate();
+        const result = await relayStatus(relay + '/v1/rooms', session.abort.signal, { method: 'POST', body: token });
+        waitingRoom = await result.json();
+        if (session.stopping) return;
+        const { room, host, code, expires } = waitingRoom;
+        saveRemoteWaitingRoom({ relay, room, host, code, expires });
+      }
+      const { room, host, code, expires } = waitingRoom;
+      session.code = formatRemoteCode(code);
+      session.expires = expires;
+      if (!session.stopping) connectRemotePlaydate(session, room, host);
+    }
+  } catch (error) {
+    if (!session.stopping) void stopRemotePlaydate(Object.hasOwn(remoteStatus, error.message) ? error.message : 'unavailable', error);
+  }
+}
+
+$('remotePlaydateCreate').onclick = () => void startRemotePlaydate(false);
+$('remotePlaydateJoinForm').onsubmit = event => {
+  event.preventDefault();
+  void startRemotePlaydate(true);
+};
+$('remotePlaydateLeave').onclick = () => void stopRemotePlaydate('left');
+$('remotePlaydateTrace').ontoggle = renderRemotePlaydateTrace;
+$('remotePlaydateTraceCopy').onclick = async () => {
+  const { trace } = remotePlaydate;
+  if (!remoteUartDebug || !trace) return;
+  let message;
+  try {
+    await navigator.clipboard.writeText(trace.format());
+    message = 'UART log copied.';
+  } catch {
+    message = 'Copy failed. Download the UART log.';
+  }
+  if (remotePlaydate.trace === trace) $('remotePlaydateTraceStatus').textContent = t(message);
+};
+$('remotePlaydateTraceDownload').onclick = () => {
+  const { trace } = remotePlaydate;
+  if (remoteUartDebug && trace) download(trace.format(), 'paralab-uart.log', 'text/plain;charset=utf-8');
+};
+async function copyRemotePlaydateInvite(copyCode) {
+  const session = remotePlaydate.session;
+  if (!session?.inviteUrl) return;
+  let message;
+  try {
+    await navigator.clipboard.writeText(copyCode ? session.code : session.inviteUrl);
+    message = copyCode ? 'Pairing code copied.' : 'Invite link copied.';
+  } catch {
+    if (remotePlaydate.session !== session || !session.inviteUrl) return;
+    if (copyCode) {
+      const selection = window.getSelection();
+      const range = document.createRange();
+      range.selectNodeContents($('remotePlaydateInviteCode'));
+      selection.removeAllRanges();
+      selection.addRange(range);
+    } else {
+      const input = $('remotePlaydateInviteUrl');
+      input.focus();
+      input.select();
+    }
+    message = copyCode ? 'Select and copy the pairing code.' : 'Select and copy the invite link.';
+  }
+  if (remotePlaydate.session !== session || !session.inviteUrl) return;
+  session.copied = message;
+  renderRemotePlaydate();
+}
+$('remotePlaydateCopyCode').onclick = () => void copyRemotePlaydateInvite(true);
+$('remotePlaydateCopy').onclick = () => void copyRemotePlaydateInvite(false);
+window.addEventListener('pagehide', () => void stopRemotePlaydate('left', { navigating: true }));
+
 function visRender() {
   const locked = VS.opening || !!VS.io;
   const playdate = VS.mode === 'playdate', lab = VS.mode === 'lab', food = VS.mode === 'food';
-  const uartBusy = dv.opening || dv.run || !!dv.io;
+  const uartBusy = dv.opening || dv.run || !!dv.io || !!remotePlaydate.session;
   const activeTab = deviceTabs.find(tab => tab.getAttribute('aria-selected') === 'true');
   const tabs = { playdate: 'deviceTabPlaydate', lab: 'deviceTabLab', food: 'deviceTabFood', ...GAME_TRANSFER_TABS };
   const activeMode = Object.keys(tabs).find(mode => tabs[mode] === activeTab.id);
@@ -7014,15 +7834,17 @@ function visRender() {
   const hint = $(GAME_TRANSFER_TABS[activeMode] ? activeMode + 'ConnectionHint' :
     activeMode === 'food' ? 'foodConnectionHint' : 'visConnectionHint'), uartHint = $('uartConnectionHint');
   const owner = VS.mode ? $(tabs[VS.mode]) : null;
-  adapterHint(hint, uartBusy ? $('deviceTabUart') : otherMode ? owner : null);
+  adapterHint(hint, remotePlaydate.session ? remotePlaydateNav : uartBusy ? $('deviceTabUart') : otherMode ? owner : null);
   if (activeMode && !navigator.serial) {
     hint.hidden = false;
     hint.textContent = t('devNoSerial');
   }
-  adapterHint(uartHint, VS.io && owner);
+  adapterHint(uartHint, remotePlaydate.session ? remotePlaydateNav : VS.io && owner);
+  renderRemotePlaydate();
+  $('linkConnect').disabled = !navigator.serial || !window.isSecureContext || linkUpdating || !!remotePlaydate.session;
   $('btnConn').textContent = saveReadAfterConnect ? t('Connect and Read Save') :
     dv.d || dv.reconnecting ? t("Reconnect") : t('devConnect');
-  $('btnConn').disabled = !navigator.serial || !hasFlashApp || dv.run || dv.opening || locked;
+  $('btnConn').disabled = !navigator.serial || !hasFlashApp || dv.run || dv.opening || locked || !!remotePlaydate.session;
   $('btnVis').textContent = t(playdate ? 'visStop' : 'visStart');
   $('btnVis').disabled = !navigator.serial || uartBusy || VS.opening || (!!VS.io && !playdate) || (!VS.io && !!$('visGhost').value && !VS.visitor);
   const adult = VS.visitor && visView(VS.visitor.bytes).getUint16(0xfc, true) === 5;
@@ -7141,6 +7963,7 @@ function startGameTransfer(io, mode, { targetEdition, catalogId, edited, ...tran
       ...transfer, key: visKey(), send: bytes => io.write(bytes),
       log(event, info) {
         if (event === 'start' && mode === 'gift') visStat(t("Gift exchange started. Follow the device prompts."), mode);
+        if (event === 'select' && mode === 'gift') visStat(t('Choose and confirm a gift on your device, then press B to start the exchange.'), mode);
         if (event === 'progress' && mode === 'item' && VS.io === io && !VS.opening) {
           transferProgress('item', info.done, info.total, t("Lab Item transfer"));
           visStat(t("Sending Lab Item…"), mode);
@@ -7170,9 +7993,9 @@ function getDevicePort() {
   return selectedDevicePort || navigator.serial.requestPort();
 }
 
-async function openDevicePort(port) {
+async function openDevicePort(port, options) {
   try {
-    const io = await FL.serialOpen(port);
+    const io = await FL.serialOpen(port, options);
     selectedDevicePort = port;
     return io;
   } catch (error) {
@@ -7182,7 +8005,7 @@ async function openDevicePort(port) {
 }
 
 async function changeTransferPort() {
-  if (VS.io || VS.opening || dv.io || dv.run || dv.opening) return;
+  if (VS.io || VS.opening || dv.io || dv.run || dv.opening || remotePlaydate.session) return;
   VS.opening = true;
   visRender();
   try { selectedDevicePort = await navigator.serial.requestPort(); }
@@ -7204,7 +8027,7 @@ async function visOpen(mode, transfer, playdateOptions = null) {
     return;
   }
   if (!navigator.serial) { visStat(t('devNoSerial'), mode); return; }
-  if (dv.opening || dv.run || dv.io) return;
+  if (dv.opening || dv.run || dv.io || remotePlaydate.session) return;
   const ghost = VS.visitor?.bytes;
   if (playdateOptions?.breed && (!ghost || !VIS.verifyGhost(ghost))) return;
   visStat('', mode);
@@ -7458,34 +8281,42 @@ function renderGiftIcon(icon, id) {
   icon.append(image);
 }
 
-function giftName(row, requested, fallback = true) {
+function giftName(row, requested, fallback = true, edition = $('giftEdition').value) {
   if (!row) return '';
   const [id, name, , , names, , variants] = row;
-  const edition = $('giftEdition').value;
   const rom = state.ctx && !state.clean && romEditionKey(state.ctx.editionId) === edition && state.ctx.rom;
   const item = rom && romItemCatalog(rom).get(id);
   return (item && RL.text(rom, item.text, requested, { fallback: false })) ||
     RL.name(variants?.[edition]?.[0] || names, requested, { fallback }) || (fallback ? name : '');
 }
-function giftTaiwanName(row) {
-  const source = giftName(row, 'zh-Hans', false);
+function giftTaiwanName(row, edition) {
+  const source = giftName(row, 'zh-Hans', false, edition);
   if (!source) return '';
   // Only use the curated catalog name when it describes the same source name.
   return RL.taiwanText(source === row[4]?.[7] && row[3] ? row[3] : source);
 }
-function giftDisplayName(row) {
-  return (traditionalGameText() && giftTaiwanName(row)) || giftName(row, gameLocale());
+function giftDisplayName(row, edition) {
+  return (traditionalGameText() && giftTaiwanName(row, edition)) || giftName(row, gameLocale(), true, edition);
+}
+function giftPriceFacts(row, edition) {
+  const prices = row[6]?.[edition]?.[1] || row[5];
+  const price = value => value === 65535 ? t('Unavailable') : formatNumber(value) + ' G';
+  const facts = [['Buy Price', price(prices[0])], ['Sell Price', price(prices[1])]];
+  const effects = row[7]?.[edition] ?? row[7]?.default ?? row[7];
+  if (effects?.[0]) facts.push(['Hunger', '+' + formatNumber(effects[0])]);
+  if (effects?.[1]) facts.push(['Happiness', '+' + formatNumber(effects[1])]);
+  return facts;
 }
 function renderGiftDetails() {
   $('giftDetails').hidden = !giftChoice;
   $('giftSelection').textContent = giftChoice ? giftDisplayName(giftChoice) + ' · #' + giftChoice[0] : t("No gift selected");
   if (!giftChoice) return;
   const [id, , group] = giftChoice;
-  const prices = giftChoice[6]?.[$('giftEdition').value]?.[1] || giftChoice[5];
   const editions = VIS_ED.filter(key => GIFT_EDITIONS[key]?.includes(group)).map(key => I18n.edition(key));
   const facts = $('giftFacts');
   facts.replaceChildren();
-  const entries = [['Item ID', id + ' · ' + visHex(id)], ['Buy Price', prices[0] === 65535 ? t('Unavailable') : prices[0] + ' G'], ['Sell Price', prices[1] === 65535 ? t('Unavailable') : prices[1] + ' G'], ['Available For', editions.join(listSeparator())]];
+  const entries = [['Item ID', id + ' · ' + visHex(id)], ...giftPriceFacts(giftChoice, $('giftEdition').value),
+    ['Available For', editions.join(listSeparator())]];
   const code = COLLECTION_REFERENCE.shopCodes[id];
   const codeEditions = COLLECTION_REFERENCE.shopEditions?.[id];
   if (code && (!codeEditions || codeEditions.includes($('giftEdition').value))) entries.push(['Shop Code', code],
@@ -7928,7 +8759,7 @@ async function reviewGameTransfer(mode) {
     visStat(t(check ? 'Transfer cancelled. Check the device before sending again.' : 'Transfer cancelled.'), mode);
     return;
   }
-  if (VS.io || VS.opening || dv.io || dv.opening || dv.run || dv.stash) return;
+  if (VS.io || VS.opening || dv.io || dv.opening || dv.run || dv.stash || remotePlaydate.session) return;
   const editionSelect = $(mode + 'Edition');
   const edition = editionSelect.selectedOptions[0]?.textContent;
   const targetEdition = editionSelect.value;
@@ -8102,7 +8933,7 @@ $('btnItemExport').onclick = () => {
 
 const PL_HINT = true;
 $('btnConn').onclick = async () => {
-  if (VS.opening || VS.io || dv.opening || dv.run) return;
+  if (VS.opening || VS.io || dv.opening || dv.run || remotePlaydate.session) return;
   dv.opening = true;
   devRender();
   let port;
@@ -8116,6 +8947,7 @@ $('btnConn').onclick = async () => {
   }
 };
 async function connectDevice(port, validate, minimumRevision) {
+  if (remotePlaydate.session) return;
   // A reconnect must not wait for a lock acknowledgement from the old transport.
   const previousIO = dv.io;
   dv.io = null; dv.d = null; dv.loaded = false;
@@ -9790,9 +10622,11 @@ async function restoreNavigation() {
     if (guideDemoLink) showDestination('guide');
     else if (location.hash === '#changelog') showDestination('changelog');
     else if (location.hash === '#device') showDestination('device');
-    else if (['workspace', 'guide', 'link', 'changelog', 'device', 'codes', 'save-editor'].includes(navigation.view)) showDestination(navigation.view);
+    else if (location.hash === '#remote-connection') showDestination('remote');
+    else if (['workspace', 'guide', 'link', 'changelog', 'device', 'remote', 'codes', 'save-editor'].includes(navigation.view)) showDestination(navigation.view);
     restoreTab(uartToolTabs, navigation.uart);
-    restoreTab(deviceTabs, navigation.device);
+    if (initialRemoteInvite) acceptRemotePlaydateInvite(initialRemoteInvite);
+    else restoreTab(deviceTabs, navigation.device);
     if (navigation.file instanceof File && await loadRom(navigation.file, true)) {
       if (myLabRom) restoreTab(myLabTabs, navigation.lab);
       else restoreTab(paradiseTabs, navigation.paradise);

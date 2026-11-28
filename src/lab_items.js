@@ -138,7 +138,7 @@ function spriteEntries(pack, core) {
   return core.packSplit(pack);
 }
 
-function parse(bytes, core) {
+function parse(bytes, core, { labels: readLabels = true } = {}) {
   if (bytes.length !== SIZE) return null;
   const parsed = archive(bytes, core);
   if (parsed?.ents.length !== 3) return null;
@@ -149,7 +149,7 @@ function parse(bytes, core) {
   if (strings?.ents.length !== 9) return null;
   const entries = spriteEntries(bytes.subarray(sprites.offset, sprites.offset + sprites.ulen), core);
   if (!entries) return null;
-  const names = readNames(bytes, core);
+  const names = readLabels ? readNames(bytes, core) : [];
   return {
     names, name: names[1],
     buy: b.getUint16(BUY, true), sell: b.getUint16(SELL, true),
@@ -157,8 +157,8 @@ function parse(bytes, core) {
   };
 }
 
-function forTransfer(bytes, core) {
-  const item = parse(bytes, core);
+function forTransfer(bytes, core, options) {
+  const item = parse(bytes, core, options);
   if (!item) return null;
   const b = view(bytes), base = 64, length = u32(b, 28);
   const words = u32(b, base + 0x4c);

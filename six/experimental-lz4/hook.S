@@ -103,3 +103,18 @@ tama_record_source:
     blo source_length
 #endif
     b 1b
+
+.section .text.playdate, "ax", %progbits
+.thumb_func
+.global playdate_entry
+playdate_entry:
+    b.w playdate_send
+    .ascii "PLPD"
+
+/* Replay the unmodified native callback prologue after the entry hook. */
+.thumb_func
+.global native_play_callback
+native_play_callback:
+    push {r7, lr}
+    sub sp, #40
+    b.w playdate_resume

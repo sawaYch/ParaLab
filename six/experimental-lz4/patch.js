@@ -22,18 +22,21 @@ const PROGRAM = 0x108000;
 const PAGE = 0x1000;
 const VERSION_OFFSET = 0x3C;
 const VERSION = Uint8Array.of(80, 76, 90, 50); // PLZ2
+const PLAYDATE_ENTRY = PROGRAM + 0x100;
+const PLAYDATE_MARK = hex('504c5044'); // PLPD
+const PLAYDATE_PROLOGUE = hex('80b58ab08df8250008919df825000146');
 const OLDER_ENTRY = 'f0b581b00d46b1f1c04f0446';
 const OLDER_DISPATCH = '45f65841c1f600012a780868';
 const PROFILES = {
-  gen1: { code: '__LEGACY_LZ4_GEN1_B64__', first: 0xB083B5F0, profileId: 1, sites: [
+  gen1: { code: '__LEGACY_LZ4_GEN1_B64__', first: 0xB083B5F0, profileId: 1, playdate: 0x87420, sites: [
     [0x7B284, OLDER_ENTRY, PROGRAM],
     [0x7B2B4, OLDER_DISPATCH, PROGRAM + 0x40],
   ] },
-  jade: { code: '__LEGACY_LZ4_JADE_B64__', first: 0xB083B5F0, profileId: 2, sites: [
+  jade: { code: '__LEGACY_LZ4_JADE_B64__', first: 0xB083B5F0, profileId: 2, playdate: 0x8B87C, sites: [
     [0x7F11C, OLDER_ENTRY, PROGRAM],
     [0x7F14C, OLDER_DISPATCH, PROGRAM + 0x40],
   ] },
-  gen3: { code: '__LEGACY_LZ4_B64__', first: 0x41F0E92D, sites: [
+  gen3: { code: '__LEGACY_LZ4_B64__', first: 0x41F0E92D, playdate: 0x9E7B0, sites: [
     [0x8C9F4, '2de9f04182b0b1f1c04f0446', PROGRAM],
     [0x8CA22, '45f61852c1f6000210680b78', PROGRAM + 0x40],
   ] },
@@ -61,11 +64,23 @@ function isInstalled(rom) {
     (!profile.profileId || read32(rom, PROGRAM + 0x38) === profile.profileId);
 }
 
+function hasPlaydateHook(rom, profile) {
+  const at = profile.playdate;
+  return same(rom.subarray(at, at + 4), branch(at, PLAYDATE_ENTRY));
+}
+
+function checkPlaydate(rom, profile) {
+  const at = profile.playdate;
+  if (!hasPlaydateHook(rom, profile) && !same(rom.subarray(at, at + PLAYDATE_PROLOGUE.length), PLAYDATE_PROLOGUE))
+    throw new Error('native Playdate sender does not match the known firmware');
+}
+
 function checkHelper(helper, profile) {
   const tag = C.LEGACY_LZ4_TAG;
   if (!helper || helper.length < 0x60 || helper.length > PAGE || !profile || read32(helper, 0) !== profile.first ||
       (profile.profileId && read32(helper, 0x38) !== profile.profileId) ||
       !same(helper.subarray(VERSION_OFFSET, VERSION_OFFSET + VERSION.length), VERSION) ||
+      !same(helper.subarray(0x104, 0x108), PLAYDATE_MARK) ||
       !helper.some((_, i) => same(helper.subarray(i, i + tag.length), tag))) {
     throw new Error('expected the compiled LZ4 helper for this firmware');
   }
@@ -82,6 +97,7 @@ function checkFirmware(rom, helper, stub) {
     }
   }
   checkHelper(helper, profile);
+  checkPlaydate(rom, profile);
   const menu = stub && F.feldFind(rom, stub);
   const reserved = menu ? [...F.slotRanges(menu), [menu.off, menu.off + 0x10000], [menu.stubOff, menu.stubOff + PAGE]] : [];
   if (F.languagePatchPages(rom).includes(PROGRAM) || reserved.some(([a, b]) => PROGRAM < b && PROGRAM + PAGE > a) ||
@@ -92,14 +108,19 @@ function checkFirmware(rom, helper, stub) {
 }
 
 function refresh(rom, helper) {
-  checkHelper(helper, PROFILES[codecKind(rom)]);
+  const profile = PROFILES[codecKind(rom)];
+  checkHelper(helper, profile);
   if (!isInstalled(rom)) throw new Error('legacy LZ4 hook is missing');
-  if (same(rom.subarray(PROGRAM, PROGRAM + helper.length), helper)) return rom;
-  if (!rom.subarray(PROGRAM + 0x400, PROGRAM + PAGE).every(byte => byte === 255))
+  checkPlaydate(rom, profile);
+  const current = same(rom.subarray(PROGRAM, PROGRAM + helper.length), helper);
+  if (current && hasPlaydateHook(rom, profile)) return rom;
+  const previousExtent = same(rom.subarray(PLAYDATE_ENTRY + 4, PLAYDATE_ENTRY + 8), PLAYDATE_MARK) ? helper.length : 0x400;
+  if (!current && !rom.subarray(PROGRAM + previousExtent, PROGRAM + PAGE).every(byte => byte === 255))
     throw new Error('unexpected data in the legacy LZ4 helper page');
   const out = new Uint8Array(rom);
   out.fill(255, PROGRAM, PROGRAM + PAGE);
   out.set(helper, PROGRAM);
+  out.set(branch(profile.playdate, PLAYDATE_ENTRY), profile.playdate);
   return out;
 }
 
@@ -115,7 +136,8 @@ function embedded(rom) {
 function updateNeeded(rom) {
   if (!isInstalled(rom)) return false;
   const helper = embedded(rom);
-  return !!helper && !same(rom.subarray(PROGRAM, PROGRAM + helper.length), helper);
+  return !!helper && (!same(rom.subarray(PROGRAM, PROGRAM + helper.length), helper) ||
+    !hasPlaydateHook(rom, PROFILES[codecKind(rom)]));
 }
 
 function wrapSprite(entry, compact = false) {
@@ -222,6 +244,7 @@ function patch(rom, helper, indices, compact = false, stub) {
   }
   image.set(helper, PROGRAM);
   for (const [site, , destination] of profile.sites) image.set(branch(site, destination), site);
+  image.set(branch(profile.playdate, PLAYDATE_ENTRY), profile.playdate);
   C.verifyRom(image, changed.map(item => item.sprite));
   return { rom: image, changed, reclaimed, entries };
 }

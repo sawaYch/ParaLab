@@ -85,6 +85,7 @@ To update an existing v0.1.89 port, open its exported ROM in ParaLab v0.2.1 or l
 | 📦 **Downloaded Lab Items** | Use **Read Lab Items** to preview, edit, or export items. Choose **Add from Lab Item Catalog…** to install selected items directly through a connected Flash Tool. |
 | 🕒 **Device Clock** | Read the device time in Flash Tool. With a writable Flash Tool, set a date and time manually or sync to the computer’s local time, then return to the game. |
 | 🤝 **Playdate** | Choose a ROM character, import a character file, or reuse a visitor saved in your browser. Use the hidden-character presets to track visits from different editions. Select an adult visitor to try a breeding Playdate. |
+| **Remote Connection** | Link two Paradise consoles over the internet with a short-lived code or invitation link, then choose an activity on the consoles. Requires a configured relay and a USB–UART adapter at each end. |
 | 🎁 **Send Gift · Send Lab Item** | Browse gifts by Paradise edition or preview Lab Items and edit their prices before sending. |
 
 **Quick Read ROM** compares the connected flash with the original 16 MB ROM open in Workspace. It transfers only differing 4 KiB sectors and saves a complete `.bin` backup, including the device's current saves. Paradise editions can share a base. Native My Lab and My Lab on Paradise each require their own matching firmware family.
@@ -92,9 +93,17 @@ To update an existing v0.1.89 port, open its exported ROM in ParaLab v0.2.1 or l
 > [!IMPORTANT]
 > For UART ROM or save operations, check the adapter pins before connecting. Back up your ROM and saves before writing, and keep the device powered throughout the write.
 
+### Remote Connection
+
+1. Connect each Paradise to its own computer through a USB–UART adapter. Keep both devices in the game and open **Remote Connection** from the top navigation in desktop Chrome.
+2. One player selects **Create Room**, completes the verification if prompted, and copies the pairing code or invitation link to share it. The other player can type or paste the code and select **Join Room**. An invitation link joins automatically when Chrome has a single authorized USB–UART adapter or an adapter has already been selected. If Chrome needs an adapter selection, use **Join Room** to open the picker.
+3. Wait for both players to be ready. Choose the same native connection activity on both devices, such as Playdate or Gifts, and follow the device prompts. Use **Leave Room** to release the adapter when finished.
+
+The pairing code and invitation expire after 10 minutes. A full room accepts two players. After pairing, the room closes when either player disconnects. If you reload while waiting, choose **Create Room** to restore the room in the same tab. The page shows the next reset time when the relay reaches its daily usage budget. Remote Connection requires a web build with a relay address. Local device tools remain available when the relay is unavailable.
+
 ### Send a Gift
 
-Choose a gift for your Paradise edition. Gift Details lists the Shop Code and purchase information for supported items. To exchange a gift, open **Connect → Gift** on your device and press **B**. Select **Send Gift**, choose your USB-UART adapter, and follow the device prompts.
+Choose a gift for your Paradise edition. Gift Details lists the Shop Code and purchase information for supported items. Select **Send Gift** and choose your USB–UART adapter. On Paradise, open **Connect → Gift** and press **B** to connect. Choose and confirm the gift from your device, then press **B** at the final connection prompt to complete the exchange.
 
 ### Edit or Send a Lab Item
 

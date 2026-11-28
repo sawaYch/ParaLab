@@ -280,6 +280,7 @@ __STUDIO_LAYOUT__
     <nav class="destinations" aria-label="Main navigation">
       <button class="rom-action" id="btnWorkspace" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10l9-7 9 7M5 9v11h14V9M10 20v-6h4v6"/></svg><span></span></button>
       <button id="btnDevice" data-t="device"></button>
+      <button id="btnRemote" type="button" data-t="Remote Connection"></button>
       <button id="btnSaveEditor" data-t="Save Editor">Save Editor</button>
       <button id="btnLabCodes" data-t="Lab & Shop Codes">Lab &amp; Shop Codes</button>
       <button id="btnHelp">Guide</button>
@@ -1322,6 +1323,132 @@ __ANALYTICS_CARD__
     </section>
   </section>
 
+  <section id="remoteConnection" class="remote-page" aria-labelledby="remoteConnectionTitle" hidden>
+    <header class="launch remote-heading">
+      <div class="launch-copy">
+        <h1 id="remoteConnectionTitle" tabindex="-1" data-t="Remote Connection"></h1>
+        <p data-t="Connect each Paradise to its own computer with a USB–UART adapter while the game is running."></p>
+      </div>
+      <div class="instrument"><img src="__DEVICE_ART_remote-connection__" width="1200" height="800" alt=""></div>
+    </header>
+    <div class="remote-grid">
+      <section class="session-card remote-status-card" aria-labelledby="remoteRoomsTitle">
+        <div class="remote-card-heading">
+          <h2 id="remoteRoomsTitle" data-t="Room"></h2>
+          <button class="btn" id="remotePlaydateLeave" type="button" data-t="Leave Room" hidden></button>
+        </div>
+        <div class="remote-status">
+          <span class="remote-status-light" aria-hidden="true"></span>
+          <p id="remotePlaydateStatus" role="status"></p>
+        </div>
+        <label id="remotePlaydatePreview" class="session-field remote-preview-key" hidden>
+          <span data-t="Private preview key"></span>
+          <input id="remotePlaydatePreviewKey" type="password" autocomplete="off" pattern="[a-fA-F0-9]{64}" maxlength="64" required>
+        </label>
+        <div class="remote-room-actions" id="remotePlaydateActions">
+          <button class="btn primary" id="remotePlaydateCreate" type="button" data-t="Create Room"></button>
+          <span class="remote-room-alternative" data-t="Or"></span>
+          <form id="remotePlaydateJoinForm" class="remote-join">
+            <div id="remotePlaydateCodeLabel" class="session-field">
+              <span id="remotePlaydateCodeTitle" data-t="Pairing Code"></span>
+              <div id="remotePlaydateCode" class="remote-code" role="group" aria-labelledby="remotePlaydateCodeTitle"></div>
+            </div>
+            <button class="btn" id="remotePlaydateJoin" type="submit" data-t="Join Room"></button>
+          </form>
+        </div>
+        <div id="remotePlaydateInvite" class="remote-invite" hidden>
+          <div class="remote-pass">
+            <div>
+              <span class="remote-pass-label" data-t="Pairing Code"></span>
+              <button class="btn remote-copy-code" id="remotePlaydateCopyCode" type="button">
+                <span id="remotePlaydateInviteCode"></span>
+                <svg class="remote-copy-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>
+                <svg class="remote-check-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>
+              </button>
+            </div>
+            <p id="remotePlaydatePairing"></p>
+          </div>
+          <div class="remote-invite-actions">
+            <label class="session-field"><span data-t="Invite Link"></span><input id="remotePlaydateInviteUrl" type="text" readonly></label>
+            <button class="btn" id="remotePlaydateCopy" type="button" data-t="Copy Invite Link"></button>
+          </div>
+          <p id="remotePlaydateCopyStatus" role="status"></p>
+        </div>
+        <div id="remotePlaydateChallenge" class="cf-turnstile" data-action="turnstile-spin-v2" hidden></div>
+        <dl class="remote-device-editions" id="remotePlaydateDevices" hidden>
+          <div>
+            <dt data-t="Local device"></dt>
+            <dd id="remotePlaydateLocalEdition"></dd>
+          </div>
+          <div>
+            <dt data-t="Other device"></dt>
+            <dd id="remotePlaydatePeerEdition"></dd>
+          </div>
+        </dl>
+        <p id="remotePlaydateUartHint" class="hint" hidden></p>
+        <p id="remotePlaydateHandshakeHint" class="uartwarn" role="status" hidden></p>
+        <div id="remotePlaydateFindings" aria-labelledby="remotePlaydateFindingsLabel" hidden>
+          <h3 id="remotePlaydateFindingsLabel" data-t="Detected Connection Activity"></h3>
+          <p id="remotePlaydateActivities"></p>
+          <ul id="remotePlaydateItems" class="remote-items" hidden></ul>
+        </div>
+        <p id="remotePlaydateStats" hidden></p>
+      </section>
+    </div>
+    <section class="session-card session-result remote-peer" id="remotePlaydatePeer" aria-labelledby="remotePlaydatePeerTitle" hidden>
+      <h2 id="remotePlaydatePeerTitle" data-t="visPeerTitle"></h2>
+      <p id="remotePlaydatePeerName" role="status"></p>
+      <p class="hint" id="remotePlaydatePeerInfo"></p>
+      <div class="playdate-pictures">
+        <figure id="remotePlaydatePeerCharacter" hidden>
+          <canvas aria-labelledby="remotePlaydatePeerCharacterCaption"></canvas>
+          <figcaption id="remotePlaydatePeerCharacterCaption" data-t="visCharacterPreview"></figcaption>
+          <div class="playdate-animation">
+            <div class="tools">
+              <label><span data-t="visAnimationView"></span>
+                <select id="remotePlaydatePeerZoom">
+                  <option value="0" data-t="visTamaZoom"></option>
+                  <option value="1" data-t="visFieldZoom"></option>
+                </select>
+              </label>
+              <label><span data-t="visAnimationLayer"></span>
+                <select id="remotePlaydatePeerLayer">
+                  <option value="pose" data-t="visAllLayers"></option>
+                  <option value="0" data-t="visBody"></option>
+                  <option value="1" data-t="visEyes"></option>
+                  <option value="2" data-t="visMouth"></option>
+                </select>
+              </label>
+            </div>
+            <div class="tools">
+              <button class="btn small" id="remotePlaydatePeerPlayback" type="button" disabled></button>
+              <span class="hint" id="remotePlaydatePeerFrame"></span>
+            </div>
+          </div>
+        </figure>
+        <figure id="remotePlaydatePeerPlanet" hidden>
+          <canvas aria-labelledby="remotePlaydatePeerPlanetCaption"></canvas>
+          <figcaption id="remotePlaydatePeerPlanetCaption"><span data-t="visPlanetPreview"></span><span id="remotePlaydatePeerPlanetName"></span></figcaption>
+        </figure>
+      </div>
+      <p class="hint" id="remotePlaydatePeerImageStatus" data-t="visNoImage" hidden></p>
+      <details class="playdate-details">
+        <summary data-t="visParameters"></summary>
+        <dl id="remotePlaydatePeerParameters"></dl>
+      </details>
+    </section>
+    <details id="remotePlaydateTrace" class="session-card remote-log" hidden>
+      <summary id="remotePlaydateTraceLabel" data-t="UART Log"></summary>
+      <p data-t="The page shows recent UART events. Copy or download the log for all retained bytes. The log stays in this tab and may contain game data."></p>
+      <div class="remote-log-actions">
+        <button class="btn small" id="remotePlaydateTraceCopy" type="button" data-t="Copy UART Log" disabled></button>
+        <button class="btn small" id="remotePlaydateTraceDownload" type="button" data-t="Download UART Log" disabled></button>
+        <span id="remotePlaydateTraceStatus" role="status"></span>
+      </div>
+      <pre id="remotePlaydateTraceOutput" tabindex="0" aria-labelledby="remotePlaydateTraceLabel"></pre>
+    </details>
+  </section>
+
   <section class="start" id="start">
     <div class="launch" id="romDropZone">
       <div class="launch-copy">
@@ -2174,6 +2301,9 @@ __ROM_LOCALE__
 </script>
 <script>
 __I18N__
+</script>
+<script>
+__REMOTE_PLAYDATE__
 </script>
 __ANALYTICS_SCRIPT__
 <script>
