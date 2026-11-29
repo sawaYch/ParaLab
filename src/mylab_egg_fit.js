@@ -36,6 +36,6 @@ function apply(image, on) {
   positions.forEach((at, i) => d.setUint16(at + 2, on ? outer[i].fitted : outer[i].stock, true));
   return image;
 }
-root.ParamixMyLabEggFit = {apply, has};
-if (typeof module !== 'undefined') module.exports = root.ParamixMyLabEggFit;
+root.ParaLabMyLabEggFit = {apply, has};
+if (typeof module !== 'undefined') module.exports = root.ParaLabMyLabEggFit;
 })(typeof window !== 'undefined' ? window : globalThis);

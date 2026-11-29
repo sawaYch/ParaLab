@@ -2,10 +2,10 @@
 (function (root) {
 'use strict';
 
-const C = root.ParamixCore || require('../../src/core');
-const F = root.ParamixFeld || require('../../src/feld');
-const Six = root.ParamixSix || require('../../src/six');
-const Lz4 = root.ParamixLegacyLz4 || require('../experimental-lz4/patch');
+const C = root.ParaLabCore || require('../../src/core');
+const F = root.ParaLabFeld || require('../../src/feld');
+const Six = root.ParaLabSix || require('../../src/six');
+const Lz4 = root.ParaLabLegacyLz4 || require('../experimental-lz4/patch');
 
 const RECORDS = 11, SPRITE_FLAGS = 12, LAYERS = 15, LAYER_OFFSETS = 16, FRAME_SOUNDS = 17, FRAMES = 18;
 const RECORD_SIZE = 30, FRAMES_PER_ANIMATION = 54;
@@ -43,6 +43,10 @@ const FIELD_STATE = NAME_STATE + 16, FIELD_MAGIC = 0x31465A4E; // NZF1
 const PROFILE_STATE = ITEM_STATE - 16, PROFILE_MAGIC = 0x31505A4E; // NZP1
 // Icon and background pairs used by the original Neon Tama Files detail page.
 const PROFILE_SPRITES = [153, 191, 154, 192, 155, 193];
+const CELL_CODE = GROWTH_PAGE + 0xD00, CELL_HISTORY = CELL_CODE + 0x10;
+const CELL_TABLE = CELL_CODE + 0x50, CELL_TABLE_END = CELL_TABLE + 54;
+const CELL_LOOKUP = 0x1BE78, CELL_BASE_TABLE = 0xA3DE2, CELL_SOURCE_TABLE = 0xA5812;
+const CELL_HISTORY_CALLS = [0x4D79A, 0x95B30];
 const GROWTH_VERSION = 4;
 const FOOD_ENTRY = GROWTH_PAGE + 0x40, EYE_ENTRY = GROWTH_PAGE + 0xA0, EYE_RANGE = GROWTH_PAGE + 0xE0;
 const NATIVE_TEENS = 4, NATIVE_ADULTS = 16, MAX_ADULTS = 33;
@@ -435,6 +439,39 @@ function updateProfileSprites(rom, neon) {
   return out;
 }
 
+function needsFoodCells(rom) {
+  return installed(rom) && growthKind(rom) === 'gen3' &&
+    same(rom.subarray(CELL_LOOKUP, CELL_LOOKUP + 4), [0x81, 0xB0, 0x8D, 0xF8]);
+}
+
+function updateFoodCells(rom, neon) {
+  if (!needsFoodCells(rom)) return rom;
+  const hook = growthBranch(CELL_LOOKUP, CELL_CODE);
+  hook[3] &= ~0x40; // Tail branch from the native lookup entry.
+  const code = growthBinary('gen3').subarray(CELL_CODE - GROWTH_PAGE, CELL_TABLE - GROWTH_PAGE);
+  if (C.editionIdOf(neon) !== 8 || !code.some(Boolean) ||
+      CELL_HISTORY_CALLS.some(at => !same(rom.subarray(at, at + 4), growthBranch(at, CELL_LOOKUP))) ||
+      !rom.subarray(CELL_CODE, CELL_TABLE_END).every(byte => byte === 0xFF))
+    throw new Error('Unexpected Neon food cell icon layout');
+
+  const dst = C.openRom(romView(rom)), src = C.openRom(romView(neon));
+  const tables = dataTables(dst.files[0]), source = dataTables(src.files[0]);
+  const images = spriteImporter(dst.entries, src.entries, tables[SPRITE_FLAGS], source[SPRITE_FLAGS], dst.groups, Lz4.isInstalled(rom));
+  const native = Array.from({ length: 9 }, (_, i) => u16(neon, CELL_SOURCE_TABLE + 2 * (18 + i)));
+  if (native.some(id => !src.entries[id] || C.spriteHeader(src.entries[id]).numSprites !== 2))
+    throw new Error('Neon food cell icons are missing');
+  const ids = native.map(images.sprite);
+  tables[SPRITE_FLAGS] = images.allFlags();
+  const out = Six.sixFix(C.buildRom({ ...dst, entries: images.entries }, new Map(), dataPack(tables)).rom);
+  out.set(code, CELL_CODE);
+  out.set(rom.subarray(CELL_BASE_TABLE, CELL_BASE_TABLE + 36), CELL_TABLE);
+  ids.forEach((id, i) => w16(out, CELL_TABLE + 36 + 2 * i, id));
+  out.set(hook, CELL_LOOKUP);
+  for (const at of CELL_HISTORY_CALLS) out.set(growthBranch(at, CELL_HISTORY), at);
+  C.verifyRom(out, []);
+  return out;
+}
+
 function itemsInstalled(rom) {
   const names = u32(rom, ITEM_STATE + 4);
   return u32(rom, ITEM_STATE) === ITEM_MAGIC && names >>> 16 === ITEM_COUNT &&
@@ -525,7 +562,7 @@ function itemRows(table) {
 }
 
 function clearPlaceholderCounts(page) {
-  const SV = root.ParamixSaves || require('../../src/saves');
+  const SV = root.ParaLabSaves || require('../../src/saves');
   if (!page || !SV.settingsOk(page)) return false;
   let changed = false;
   for (let i = 0; i < 640; i++) {
@@ -627,7 +664,7 @@ function installed(rom) {
   const header = growthHeader(rom.subarray(GROWTH_PAGE, GROWTH_PAGE + 0x1000));
   const profile = GROWTH_PROFILES[growthKind(rom)];
   return !!header && !!profile && (same(growthBranch(profile.hook, GROWTH_PAGE + header.entry),
-    rom.subarray(profile.hook, profile.hook + 4)) || !!root.ParamixSpecialFood?.inspect(rom)?.chainedGrowth);
+    rom.subarray(profile.hook, profile.hook + 4)) || !!root.ParaLabSpecialFood?.inspect(rom)?.chainedGrowth);
 }
 
 function fixLayerIndices(rom) {
@@ -679,7 +716,7 @@ function upgradeGrowth(rom) {
   }
   const config = rom.subarray(GROWTH_PAGE + old.config, GROWTH_PAGE + old.config + GROWTH_CONFIG_SIZE);
   const out = new Uint8Array(rom);
-  out.set(code, GROWTH_PAGE);
+  out.set(code.subarray(0, fresh.config + GROWTH_CONFIG_SIZE), GROWTH_PAGE);
   out.set(config, GROWTH_PAGE + fresh.config);
   installGrowthHooks(out, growthKind(rom), C.charTable(C.arcFiles(rom, C.ASSET_BASE)[0]));
   return out;
@@ -728,7 +765,7 @@ function installGrowth(rom, rows, code) {
   const rosters = [...worlds.map(w => w.child), ...worlds.flatMap(w => w.teens), ...worlds.flatMap(w => w.order),
     ...worlds.map(w => w.adults.length), ...worlds.flatMap(w => w.adults.concat(Array(MAX_ADULTS - w.adults.length).fill(0)))];
   const out = new Uint8Array(rom);
-  out.set(code, GROWTH_PAGE);
+  out.set(code.subarray(0, header.config + GROWTH_CONFIG_SIZE), GROWTH_PAGE);
   rosters.forEach((id, i) => w16(out, GROWTH_PAGE + header.config + i * 2, id));
   const ids = rows.map(row => row.name - 1).sort((a, b) => a - b);
   if (!ids.every((id, i) => id === ids[0] + i && id >= 0 && id < 0x10000))
@@ -748,6 +785,6 @@ function installGrowth(rom, rows, code) {
   return out;
 }
 
-root.ParamixNeonTransplant = { transplant, importAdults, installGrowth, installed, growthUpdateNeeded, upgradeGrowth, fixLayerIndices, planetTextRows, needsPlanetNames, localizePlanetNames, transplantItems, itemsInstalled, clearPlaceholderCounts, clearItemSaveSlots, profileSprites, needsProfileSprites, updateProfileSprites, growthPage: GROWTH_PAGE };
-if (typeof module !== 'undefined') module.exports = root.ParamixNeonTransplant;
+root.ParaLabNeonTransplant = { transplant, importAdults, installGrowth, installed, growthUpdateNeeded, upgradeGrowth, fixLayerIndices, planetTextRows, needsPlanetNames, localizePlanetNames, transplantItems, itemsInstalled, clearPlaceholderCounts, clearItemSaveSlots, profileSprites, needsProfileSprites, updateProfileSprites, needsFoodCells, updateFoodCells, growthPage: GROWTH_PAGE };
+if (typeof module !== 'undefined') module.exports = root.ParaLabNeonTransplant;
 })(typeof window !== 'undefined' ? window : globalThis);

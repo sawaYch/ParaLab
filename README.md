@@ -59,7 +59,7 @@ For supported Paradise ROMs, enable **Single-slot outdoor toys** under **Menu �
 
 On Paradise ROMs with imported Neon characters, the baby follows the original evolution route for its field by default. To choose the Neon route, hold **A** from just before the baby evolves until the animation begins. Feed a Neon Kid meals from its planet to collect food cells for its next evolution. Open and save an already patched ROM to update its evolution behavior.
 
-To update the planet artwork in Tama Files on an existing Tropical or Glacier ROM with imported Neon characters, choose the original Neon Planets ROM again in **Menu** before saving.
+To update the planet artwork in Tama Files and add the original Neon food cell icons on an existing Tropical or Glacier ROM with imported Neon characters, choose the original Neon Planets ROM again in **Menu** before saving. For the updated Matching Meals animations on an existing six-field ROM, choose its Land, Water or Sky source ROM again.
 
 On Paradise, open **ParaLab → Tama → Stars (Past Tamas)**. Select an empty slot to set the appearance, age and cause of death, then confirm to save. Select an occupied slot to edit appearance, age or cause of death individually.
 
@@ -85,7 +85,7 @@ To update an existing v0.1.89 port, open its exported ROM in ParaLab v0.2.1 or l
 | 📦 **Downloaded Lab Items** | Use **Read Lab Items** to preview, edit, or export items. Choose **Add from Lab Item Catalog…** to install selected items directly through a connected Flash Tool. |
 | 🕒 **Device Clock** | Read the device time in Flash Tool. With a writable Flash Tool, set a date and time manually or sync to the computer’s local time, then return to the game. |
 | 🤝 **Playdate** | Choose a ROM character, import a character file, or reuse a visitor saved in your browser. Use the hidden-character presets to track visits from different editions. Select an adult visitor to try a breeding Playdate. |
-| **Remote Connection** | Link two Paradise consoles over the internet with a short-lived code or invitation link, then choose an activity on the consoles. Requires a configured relay and a USB–UART adapter at each end. |
+| **Remote Connection** | Link two Paradise consoles, or a Paradise and a My Lab, with a short-lived code or invitation link. Requires a configured relay and a USB–UART adapter at each end. |
 | 🎁 **Send Gift · Send Lab Item** | Browse gifts by Paradise edition or preview Lab Items and edit their prices before sending. |
 
 **Quick Read ROM** compares the connected flash with the original 16 MB ROM open in Workspace. It transfers only differing 4 KiB sectors and saves a complete `.bin` backup, including the device's current saves. Paradise editions can share a base. Native My Lab and My Lab on Paradise each require their own matching firmware family.
@@ -95,9 +95,9 @@ To update an existing v0.1.89 port, open its exported ROM in ParaLab v0.2.1 or l
 
 ### Remote Connection
 
-1. Connect each Paradise to its own computer through a USB–UART adapter. Keep both devices in the game and open **Remote Connection** from the top navigation in desktop Chrome.
+1. Connect each device to its own computer through a USB–UART adapter. Keep both devices in the game and open **Remote Connection** from the top navigation in desktop Chrome.
 2. One player selects **Create Room**, completes the verification if prompted, and copies the pairing code or invitation link to share it. The other player opens the invitation or enters the code, then selects **Join Room** to connect their USB–UART adapter. Joining with a code may also ask for verification. Chrome opens the adapter picker when a port has not already been selected.
-3. Wait for both players to be ready. Choose the same native connection activity on both devices, such as Playdate or Gifts, and follow the device prompts. Use **Leave Room** to release the adapter when finished.
+3. Wait for both players to be ready and follow the prompts for the connection activity on each device. For Special Food, open **Get Food** on Paradise and **Send Food** on My Lab. Use **Leave Room** to release the adapter when finished.
 
 The pairing code and invitation expire after 10 minutes. A full room accepts two players. After pairing, the room closes when either player disconnects. If you reload while waiting, choose **Create Room** to restore the room in the same tab. The page shows the next reset time when the relay reaches its daily usage budget. Remote Connection requires a web build with a relay address. Local device tools remain available when the relay is unavailable.
 

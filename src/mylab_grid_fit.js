@@ -1,7 +1,7 @@
 /* Native Paradise pagination for the My Lab research, garden and item collections. */
 (function (root) {
 'use strict';
-const C = root.ParamixCore || (typeof require === 'function' ? require('./core') : null);
+const C = root.ParaLabCore || (typeof require === 'function' ? require('./core') : null);
 const XIP = 0x111000, ASSETS = 0x211000;
 const SECTOR = 0x1a4000, TABLE = SECTOR + 0x800, BACKUP = 0x1cc000;
 const view = a => new DataView(a.buffer, a.byteOffset, a.byteLength);
@@ -230,5 +230,5 @@ function apply(image, enabled) {
 }
 const api = { has, apply };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
-root.ParamixMyLabGridFit = api;
+root.ParaLabMyLabGridFit = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

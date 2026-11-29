@@ -67,31 +67,47 @@
 
   // A passive observer follows the commands in both directions. It considers a
   // chunk delivered only when the receiving device acknowledges it.
-  function createInspector({ key, onPacket, onActivity, onHandshake, onError }) {
+  function createInspector({ key, onPacket, onActivity, onHandshake, onProtocol, onProtocolAttempt, onProtocolMismatch, onError }) {
     const input = [];
     const lines = ['', ''];
-    const frame = new Uint8Array(0x1010);
+    const frames = [new Uint8Array(0x1010), new Uint8Array(0x1010)];
+    const packets = [null, null];
     let queuedBytes = 0, running = false, stopped = false;
-    let packet, sessionId = null, sessionType = 0;
+    let opening, mismatch, sessionId = null, sessionType = 0;
+
+    function compareProtocols(first, second) {
+      if (!first || first.side === second.side || first.kind === second.kind) return;
+      const kinds = first.side === 0 ? [first.kind, second.kind] : [second.kind, first.kind];
+      if (mismatch?.kinds.every((kind, side) => kind === kinds[side])) return;
+      mismatch = { kinds, ids: [first.sid, second.sid] };
+      onProtocolMismatch?.(kinds);
+    }
 
     function command(side, line) {
       const words = line?.trim().split(/\s+/);
       if (!words) return;
       if (words[0] === 'PKT' && words.length === 2 && /^\d{1,7}$/.test(words[1])) {
         const length = Number(words[1]);
-        if (length > 0x100000 || (packet && side !== packet.side)) return;
-        const attempts = packet?.phase === 'begin' && packet.length === length ? packet.attempts + 1 : 1;
-        packet = { side, length, phase: 'begin', index: 0, used: 0, attempts };
+        if (length > 0x100000) return;
+        const previous = packets[side], other = packets[1 - side];
+        const attempts = previous?.phase === 'begin' && previous.length === length ? previous.attempts + 1 : 1;
+        const pair = length === 2 && other?.length === 2 ? (other.pair ??= []) : undefined;
+        if (pair) pair[side] = undefined;
+        packets[side] = { side, length, phase: 'begin', index: 0, used: 0, attempts, pair };
+        if (length === 2 && !opening && !sessionType && !previous) onProtocolAttempt?.({ side });
+        return;
+      }
+      const packet = (words[0] === 'CAN' && packets[side]) || packets[1 - side];
+      if (words[0] === 'CAN') {
+        opening = undefined;
+        if (mismatch) mismatch.cancelled = true;
+        onProtocolAttempt?.(null);
+        if (packet?.side === side && packet.phase === 'begin' && packet.length === 2 && packet.attempts > 1)
+          onHandshake?.(side, packet.attempts);
+        if (packet) packets[packet.side] = null;
         return;
       }
       if (!packet) return;
-      if (words[0] === 'CAN') {
-        if (packet.side === side && packet.phase === 'begin' && packet.length === 2 && packet.attempts > 1)
-          onHandshake?.(side, packet.attempts);
-        packet = null;
-        return;
-      }
-      if (side === packet.side) return;
       if (words[0] === 'ACK' && packet.phase === 'begin') {
         if (packet.length === 2) onHandshake?.(packet.side, 0);
         packet.phase = 'chunk';
@@ -100,7 +116,7 @@
       if (packet.phase !== 'reply') return;
       if (words[0] === 'NAK' || words[0] === 'ENQ') {
         const index = words[0] === 'NAK' ? packet.index : Number(words[1]);
-        if (!Number.isInteger(index) || index < 0 || index > packet.index) { packet = null; return; }
+        if (!Number.isInteger(index) || index < 0 || index > packet.index) { packets[packet.side] = null; return; }
         packet.index = index;
         if (!index) { packet.kind = undefined; packet.payload = undefined; }
         packet.phase = 'chunk';
@@ -108,14 +124,16 @@
       }
       if (words[0] !== 'ACK') return;
       const chunk = packet.candidate;
-      if (!chunk) { packet = null; return; }
+      if (!chunk) { packets[packet.side] = null; return; }
       const startsSession = !!(chunk.type & 0x10);
       const kind = (chunk.type & 15) || (startsSession ? 0 : sessionType);
       if (!packet.index) {
         packet.kind = kind;
         if (kind || startsSession) onActivity?.(kind, startsSession);
         if (!startsSession && ((kind === 1 && packet.length === PACKET_SIZE) ||
-            (kind === 2 && packet.length === 2) || (kind === 3 && packet.length === 0x4000))) {
+            (kind === 2 && packet.length === 2) || (kind === 3 && packet.length === 0x4000) ||
+            (kind === 5 && (packet.length === SPECIAL_FOOD_PAYLOAD || packet.length === 2)) ||
+            (kind === 6 && packet.length === GHOST_PLANET))) {
           packet.payload = new Uint8Array(packet.length);
         }
       }
@@ -127,19 +145,38 @@
       if (startsSession) {
         sessionId = chunk.sid;
         sessionType = kind;
+        opening = kind ? { side: packet.side, kind, sid: chunk.sid } : undefined;
       } else if (kind) {
         sessionType = kind;
+        opening = undefined;
+        onProtocolAttempt?.(null);
       }
       // The final 20-byte Playdate chunk contains rom_type at offset 2.
       const romType = !startsSession && packet.kind === 1 && packet.length === PACKET_SIZE ? u16(chunk.data, 2) : undefined;
-      onPacket({ side: packet.side, kind: packet.kind, length: packet.length, payload: packet.payload, romType });
-      packet = null;
+      onPacket({ side: packet.side, kind: packet.kind, length: packet.length, payload: packet.payload, romType, startsSession });
+      packets[packet.side] = null;
     }
 
     async function consume(side, bytes) {
       for (let offset = 0; offset < bytes.length;) {
-        if (packet?.side === side && packet.phase === 'chunk') {
+        const packet = packets[side];
+        if (packet?.phase === 'chunk') {
+          const frame = frames[side];
           const size = 16 + Math.min(0x1000, packet.length - packet.index * 0x1000);
+          // With two opening packets in flight, a side may send a control reply
+          // for the opposite packet before sending its own binary chunk.
+          if (packet.pair && packet.used < size - 1) {
+            const byte = bytes[offset++];
+            frame[packet.used++] = byte;
+            if (byte === 10) {
+              const line = String.fromCharCode(...frame.subarray(0, packet.used)).replaceAll('\0', '').trim();
+              if (/^(?:(?:ACK|NAK)(?: \d+)?|CAN|ENQ \d+)$/.test(line)) {
+                packet.used = 0;
+                command(side, line);
+              }
+            }
+            continue;
+          }
           const length = Math.min(size - packet.used, bytes.length - offset);
           frame.set(bytes.subarray(offset, offset + length), packet.used);
           packet.used += length;
@@ -147,8 +184,26 @@
           if (packet.used !== size) continue;
           const chunk = await decodeChunk(frame.subarray(0, size), key);
           if (stopped) return;
-          packet.candidate = chunk.valid && chunk.index === packet.index &&
-            (sessionId === null || chunk.type & 0x10 || chunk.sid === sessionId) &&
+          const kind = chunk.type & 15;
+          const startsSession = !!(chunk.type & 0x10);
+          const validSession = sessionId === null || startsSession || chunk.sid === sessionId;
+          if (chunk.valid && validSession && !chunk.index && !packet.index && kind) {
+            const evidence = { side, kind, sid: chunk.sid };
+            if (startsSession && mismatch && !packet.pair && (mismatch.cancelled || !mismatch.ids.includes(chunk.sid))) {
+              mismatch = undefined;
+              onProtocolMismatch?.(null);
+            }
+            if (startsSession || sessionType !== kind) onProtocolAttempt?.(evidence);
+            // The answering side sends no opening packet. Report its protocol from the
+            // first chunk instead of waiting for the whole packet.
+            else onProtocol?.(evidence);
+            if (packet.pair) {
+              packet.pair[side] = evidence;
+              compareProtocols(packet.pair[1 - side], evidence);
+            }
+            if (!startsSession && opening?.sid === chunk.sid) compareProtocols(opening, evidence);
+          }
+          packet.candidate = chunk.valid && chunk.index === packet.index && validSession &&
             (!packet.index || ((chunk.type & 15) || sessionType) === packet.kind) ? chunk : null;
           packet.used = 0;
           packet.phase = 'reply';
@@ -168,7 +223,7 @@
     function abandon() {
       stopped = true;
       input.length = 0;
-      packet = null;
+      packets.fill(null);
       onError?.();
     }
 
@@ -226,6 +281,21 @@
         core.arcParse(bytes, 0).ents.some(e => e.offset < 64 || e.offset + e.clen > end)) {
       throw new Error('Invalid Special Food archive');
     }
+    return bytes.subarray(0, end);
+  }
+
+  function readSpecialFood(bytes, core) {
+    const archive = checkSpecialFood(bytes, core);
+    const [, art] = core.arcFiles(archive, 0);
+    const names = Array.from({ length: 9 }, (_, language) => {
+      const entry = core.nativeTextEntry(archive, 0, language, 0);
+      const words = [];
+      if (entry) {
+        for (let at = entry.start; at < entry.end - 2; at += 2) words.push(u16(archive, at));
+      }
+      return words;
+    });
+    return { names, sprite: core.packSplit(art)[0], ghost: bytes.subarray(SPECIAL_FOOD_AREA, -2) };
   }
 
   function buildSpecialFood(archive, ghost, core) {
@@ -768,7 +838,7 @@
 
   const EYE_PARTS = [1, 4];
   function ghostParts(ghost) {
-    if (ghost.length !== GHOST_SIZE || (u32(ghost, 8) & 3)) return null;
+    if ((ghost.length !== GHOST_SIZE && ghost.length !== GHOST_PLANET) || (u32(ghost, 8) & 3)) return null;
     const parts = [];
     for (let part = 0; part < 6; part++) {
       const entry = 0x110 + 8 * part;
@@ -978,7 +1048,7 @@
         size % 4 || GHOST_PLANET + size > out.length) return false;
     const checksum = wordSum(out, PLANET_SPRITE, GHOST_PLANET + size);
     w32(out, GHOST_PLANET, checksum); w32(out, GHOST_PLANET + 4, ~checksum);
-    const label = Array.from('PARAMIX', c => core.TXT_ENC[c]);
+    const label = Array.from('PARALAB', c => core.TXT_ENC[c]);
     for (let slot = 0; slot < 9; slot++) {
       const at = GHOST_PLANET + 16 + 26 * slot;
       out.fill(0, at, at + 26);
@@ -1020,11 +1090,11 @@
 
   const api = {
     ED, GHOST_SIZE, PACKET_SIZE, SPECIAL_FOOD_PAYLOAD, createVisitor, createLabRelease, buildLabRelease,
-    checkSpecialFood, buildSpecialFood, createSpecialFood, createGift, createLabItem, createInspector, parseKey, crypt, crc16,
+    checkSpecialFood, readSpecialFood, buildSpecialFood, createSpecialFood, createGift, createLabItem, createInspector, parseKey, crypt, crc16,
     collectRomVisitors, buildRomGhost, writeRomGhostPlanet, setPlanetNameAndChecksum, verifyGhost, prepareUnlockGhost,
     PLAYDATE_FIELDS, playdateFields, writePlaydateFields,
     ghostAppearanceOptions, romEyes, editGhostAppearance,
   };
   if (typeof module === 'object' && module.exports) module.exports = api;
-  else root.ParamixVisit = api;
+  else root.ParaLabVisit = api;
 })(typeof window !== 'undefined' ? window : globalThis);

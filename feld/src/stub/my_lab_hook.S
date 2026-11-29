@@ -129,12 +129,12 @@ bx r2
 .org 0x100
 b.n cold_entry
 .align 2
-.ascii "PXMLCOLD"
+.ascii "PLMLCOLD"
 cold_entry:
 push {r1-r3, lr}
 ldr r1, =0x20000ffc
 ldr r2, [r1]
-ldr r3, =0x4c584d50        // PMXL: the Paramix menu is returning to the game.
+ldr r3, =0x4c424c50        // PLBL: the ParaLab menu is returning to the game.
 cmp r2, r3
 bne cold_check
 movs r2, #0
@@ -177,9 +177,13 @@ cold_rescue:
 ldr r0, =0x60fc0000
 add r3, r0, #0xf000
 ldr r1, [r3]
-ldr r2, =0x4c4d5850        // PXMLFT01 marks Studio's updatable Flash Tool.
+ldr r2, =0x4c4d4c50        // PLMLFT01 marks ParaLab's updatable Flash Tool.
+cmp r1, r2
+beq 1f
+ldr r2, =0x4c4d5850        // PXMLFT01 from ParaLab 0.2.178 and earlier.
 cmp r1, r2
 bne cold_fallback
+1:
 ldr r1, [r3, #4]
 ldr r2, =0x31305446
 cmp r1, r2
@@ -302,12 +306,16 @@ bx r2
 
 cold_continue:
 // A verified slot source stays intact until a restore completes. Re-enter
-// Paramix to resume before the stock game can read a partly restored slot.
+// ParaLab to resume before the stock game can read a partly restored slot.
 ldr r1, =0x60c64000
 ldr r2, [r1]
-ldr r3, =0x4c4d5850
+ldr r3, =0x4c4d4c50        // PLMLSV01
+cmp r2, r3
+beq 2f
+ldr r3, =0x4c4d5850        // PXMLSV01 from ParaLab 0.2.178 and earlier.
 cmp r2, r3
 bne cold_stock
+2:
 ldr r2, [r1, #4]
 ldr r3, =0x31305653
 cmp r2, r3

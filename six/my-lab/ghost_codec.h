@@ -1,5 +1,5 @@
-#ifndef PARAMIX_LAB_GHOST_CODEC_H
-#define PARAMIX_LAB_GHOST_CODEC_H
+#ifndef PARALAB_LAB_GHOST_CODEC_H
+#define PARALAB_LAB_GHOST_CODEC_H
 
 #include "../experimental-lz4/cell.h"
 

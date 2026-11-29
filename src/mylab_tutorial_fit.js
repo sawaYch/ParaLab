@@ -1,7 +1,7 @@
 /* The "How to play" banner shares this tiled artwork across the minigames. */
 (function (root) {
 'use strict';
-const C = root.ParamixCore || (typeof require === 'function' ? require('./core') : null);
+const C = root.ParaLabCore || (typeof require === 'function' ? require('./core') : null);
 const assets = 0x211000, sprite = 1598, stockCRC = 0xAB25A60F;
 const kept = [0,1,3,4,5,6,8,9];
 const order = [];
@@ -94,6 +94,6 @@ function apply(image,on) {
   }
   return image;
 }
-root.ParamixMyLabTutorialFit = {apply,has,enabled,applicable};
-if (typeof module !== 'undefined') module.exports = root.ParamixMyLabTutorialFit;
+root.ParaLabMyLabTutorialFit = {apply,has,enabled,applicable};
+if (typeof module !== 'undefined') module.exports = root.ParaLabMyLabTutorialFit;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

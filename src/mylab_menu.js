@@ -2,37 +2,39 @@
 (function (root) {
 'use strict';
 const dependency = (name, path) => root[name] || (typeof require === 'function' ? require(path) : null);
-const C = dependency('ParamixCore', './core');
-const F = dependency('ParamixFeld', './feld');
-const FL = dependency('ParamixFlash', './flash');
-const M = dependency('ParamixMyLab', './mylab');
-const S = dependency('ParamixVisit', './visit');
-const labPan = dependency('ParamixMyLabLabPan', './mylab_lab_pan');
-const screenSupport = dependency('ParamixMyLabScreenSupport', './mylab_screen_support');
-const gamesFit = dependency('ParamixMyLabGamesFit', './mylab_games_fit');
+const C = dependency('ParaLabCore', './core');
+const F = dependency('ParaLabFeld', './feld');
+const FL = dependency('ParaLabFlash', './flash');
+const M = dependency('ParaLabMyLab', './mylab');
+const S = dependency('ParaLabVisit', './visit');
+const labPan = dependency('ParaLabMyLabLabPan', './mylab_lab_pan');
+const screenSupport = dependency('ParaLabMyLabScreenSupport', './mylab_screen_support');
+const gamesFit = dependency('ParaLabMyLabGamesFit', './mylab_games_fit');
 const screenCorrections = [
-  dependency('ParamixMyLabGridFit', './mylab_grid_fit'),
-  dependency('ParamixMyLabItemFit', './mylab_item_fit'),
+  dependency('ParaLabMyLabGridFit', './mylab_grid_fit'),
+  dependency('ParaLabMyLabItemFit', './mylab_item_fit'),
   gamesFit,
-  dependency('ParamixMyLabBubbleFit', './mylab_bubble_fit'),
-  dependency('ParamixMyLabPuzzleFit', './mylab_puzzle_fit'),
-  dependency('ParamixMyLabEggFit', './mylab_egg_fit'),
-  dependency('ParamixMyLabTextFit', './mylab_text_fit'),
-  dependency('ParamixMyLabCardFit', './mylab_card_fit'),
-  dependency('ParamixMyLabPanelFit', './mylab_panel_fit'),
-  dependency('ParamixMyLabGeneratorFit', './mylab_generator_fit'),
-  dependency('ParamixMyLabPageHints', './mylab_page_hints'),
-  dependency('ParamixMyLabSimulationFit', './mylab_simulation_fit'),
-  dependency('ParamixMyLabFoodFit', './mylab_food_fit'),
+  dependency('ParaLabMyLabBubbleFit', './mylab_bubble_fit'),
+  dependency('ParaLabMyLabPuzzleFit', './mylab_puzzle_fit'),
+  dependency('ParaLabMyLabEggFit', './mylab_egg_fit'),
+  dependency('ParaLabMyLabTextFit', './mylab_text_fit'),
+  dependency('ParaLabMyLabCardFit', './mylab_card_fit'),
+  dependency('ParaLabMyLabPanelFit', './mylab_panel_fit'),
+  dependency('ParaLabMyLabGeneratorFit', './mylab_generator_fit'),
+  dependency('ParaLabMyLabPageHints', './mylab_page_hints'),
+  dependency('ParaLabMyLabSimulationFit', './mylab_simulation_fit'),
+  dependency('ParaLabMyLabFoodFit', './mylab_food_fit'),
   labPan,
-  dependency('ParamixMyLabLetterWrap', './mylab_letter_wrap'),
-  dependency('ParamixMyLabCraftWrap', './mylab_craft_wrap'),
-  dependency('ParamixMyLabRecordBadge', './mylab_record_badge'),
-  dependency('ParamixMyLabDialogWrap', './mylab_dialog_wrap'),
-  dependency('ParamixMyLabTutorialFit', './mylab_tutorial_fit'),
+  dependency('ParaLabMyLabLetterWrap', './mylab_letter_wrap'),
+  dependency('ParaLabMyLabCraftWrap', './mylab_craft_wrap'),
+  dependency('ParaLabMyLabRecordBadge', './mylab_record_badge'),
+  dependency('ParaLabMyLabDialogWrap', './mylab_dialog_wrap'),
+  dependency('ParaLabMyLabTutorialFit', './mylab_tutorial_fit'),
 ];
 const encoder = new TextEncoder();
 const tag = (bytes, offset, size) => String.fromCharCode(...bytes.subarray(offset, offset + size));
+// My Lab tags start with PLML. ParaLab 0.2.178 and earlier wrote PXML; reads accept both.
+const labTag = (bytes, offset) => { const text = tag(bytes, offset, 8); return text.startsWith('PXML') ? 'PLML' + text.slice(4) : text; };
 const view = bytes => new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 const u16 = (bytes, offset) => view(bytes).getUint16(offset, true);
 const u32 = (bytes, offset) => view(bytes).getUint32(offset, true);
@@ -131,7 +133,7 @@ function installNativeMenu(image, hook, stub, size) {
   w32(image, 0x7FFE, ROW_COPY + 36);
   image.set(hook.subarray(0, 0x100), NATIVE_HOOK);
   image.set(image.subarray(STUB, STUB + stub.length), NATIVE_STUB);
-  image.set(encoder.encode('PXMLAB02'), NATIVE_HOOK + 0x100);
+  image.set(encoder.encode('PLMLAB02'), NATIVE_HOOK + 0x100);
   w32(image, size, NATIVE_HOOK + 0x108);
   w32(image, C.crc32(image.subarray(MENU, MENU + size)), NATIVE_HOOK + 0x10C);
 }
@@ -141,7 +143,7 @@ function installNativeMenu(image, hook, stub, size) {
 function installFlashToolUpdate(image, app) {
   if (!app || !app.length || same(image.subarray(FL.RESCUE_OFF, FL.RESCUE_OFF + app.length), app)) return;
   const slot = image.subarray(TOOL_ENTRY, TOOL_ENTRY + TOOL_SIZE);
-  if (tag(slot, TOOL_MARKER, 8) !== 'PXMLFT01' && !slot.every(byte => byte === 0xFF)) {
+  if (labTag(slot, TOOL_MARKER) !== 'PLMLFT01' && !slot.every(byte => byte === 0xFF)) {
     throw new Error('The My Lab Flash Tool update would overwrite occupied flash');
   }
   const block = FL.rescueBlock(app, image.subarray(0, 0x1000));
@@ -149,29 +151,33 @@ function installFlashToolUpdate(image, app) {
   const table = 0xE000;
   w32(block, 0x60000000 + TOOL_ENTRY, table + 0x10);
   tableSum(block, table);
-  block.set(encoder.encode('PXMLFT01'), TOOL_MARKER);
+  block.set(encoder.encode('PLMLFT01'), TOOL_MARKER);
   slot.set(block);
 }
 
 function reserveSaveSlots(image) {
   const first = 0xA6C000, marker = 0xC64000, end = 0xC66000;
-  if (tag(image, marker, 8) === 'PXMLSV01') return;
+  if (labTag(image, marker) === 'PLMLSV01') {
+    // Rename a slot marker written by ParaLab 0.2.178 or earlier.
+    image.set(encoder.encode('PLMLSV01'), marker);
+    return;
+  }
   if (!image.subarray(first, end).every(byte => byte === 0xFF)) {
     throw new Error('The My Lab save slots would overwrite occupied flash');
   }
-  image.set(encoder.encode('PXMLSV01'), marker);
+  image.set(encoder.encode('PLMLSV01'), marker);
 }
 
 function installColdRescue(image, hook) {
   const code = hook?.subarray(0x100);
-  if (!code?.length || code.length > 0x1000 || tag(code, 4, 8) !== 'PXMLCOLD') {
+  if (!code?.length || code.length > 0x1000 || labTag(code, 4) !== 'PLMLCOLD') {
     throw new Error('Invalid My Lab cold boot hook');
   }
   const oldCall = image.subarray(COLD_CALL, COLD_CALL + 4);
   const sector = image.subarray(COLD_ENTRY, COLD_ENTRY + 0x1000);
   if (same(oldCall, hex(STOCK_COLD_CALL)) && sector.every(byte => byte === 0xFF)) {
     patchBytes(image, COLD_CALL, STOCK_COLD_CALL, PATCHED_COLD_CALL);
-  } else if (!same(oldCall, hex(PATCHED_COLD_CALL)) || tag(sector, 4, 8) !== 'PXMLCOLD') {
+  } else if (!same(oldCall, hex(PATCHED_COLD_CALL)) || labTag(sector, 4) !== 'PLMLCOLD') {
     throw new Error('The My Lab cold boot hook would overwrite occupied flash');
   }
   sector.fill(0xFF);
@@ -180,10 +186,10 @@ function installColdRescue(image, hook) {
 
 function removeColdRescue(image) {
   if (same(image.subarray(COLD_CALL, COLD_CALL + 4), hex(STOCK_COLD_CALL))) return;
-  if (tag(image, COLD_ENTRY + 4, 8) !== 'PXMLCOLD') throw new Error('Unexpected My Lab cold boot code');
+  if (labTag(image, COLD_ENTRY + 4) !== 'PLMLCOLD') throw new Error('Unexpected My Lab cold boot code');
   patchBytes(image, COLD_CALL, PATCHED_COLD_CALL, STOCK_COLD_CALL);
   image.fill(0xFF, COLD_ENTRY, COLD_ENTRY + 0x1000);
-  if (tag(image, TOOL_ENTRY + TOOL_MARKER, 8) === 'PXMLFT01') image.fill(0xFF, TOOL_ENTRY, TOOL_ENTRY + TOOL_SIZE);
+  if (labTag(image, TOOL_ENTRY + TOOL_MARKER) === 'PLMLFT01') image.fill(0xFF, TOOL_ENTRY, TOOL_ENTRY + TOOL_SIZE);
 }
 
 function menuTemplate(rom, feld, stub) {
@@ -293,7 +299,7 @@ function build(rom, boot, { feld, flashApp, hook, stub }) {
 }
 
 function updateMenu(rom, { feld, stub, hook, flashApp }) {
-  if (!M.isFlashImage(rom, C) || tag(rom, NATIVE_HOOK + 0x100, 8) !== 'PXMLAB02') {
+  if (!M.isFlashImage(rom, C) || labTag(rom, NATIVE_HOOK + 0x100) !== 'PLMLAB02') {
     throw new Error('Expected a native My Lab image with the Computer menu and Flash Tool');
   }
   const size = Math.ceil(F.menuPayload(feld).length / 0x1000) * 0x1000;
@@ -376,9 +382,9 @@ async function decryptBoot(rom, key, subtle = root.crypto?.subtle) {
 
 function status(rom) {
   if (M.isParadiseFlashImage(rom, C)) return 'update';
-  if (tag(rom, NATIVE_HOOK + 0x100, 8) === 'PXMLAB02' && M.isFlashImage(rom, C)) return 'update';
+  if (labTag(rom, NATIVE_HOOK + 0x100) === 'PLMLAB02' && M.isFlashImage(rom, C)) return 'update';
   if (M.isMyLab(rom) && u32(rom, 8) === 0x13 && u32(rom, 0x24) === BOOT_CRC &&
-      tag(rom, NATIVE_HOOK + 0x100, 8) !== 'PXMLAB02' &&
+      labTag(rom, NATIVE_HOOK + 0x100) !== 'PLMLAB02' &&
       rom.subarray(NATIVE_HOOK, NATIVE_HOOK + 0x1000).every(byte => byte === 0xFF)) return 'install';
   return null;
 }
@@ -387,7 +393,7 @@ function canCreateUartUpdate(rom) {
   if (mode === 'install') return true;
   return mode === 'update' && !M.hasParadisePortMarker(rom) && M.isMyLab(rom) &&
     u32(rom, 8) === 0x13 && u32(rom, 0x24) === BOOT_CRC &&
-    tag(rom, NATIVE_HOOK + 0x100, 8) === 'PXMLAB02';
+    labTag(rom, NATIVE_HOOK + 0x100) === 'PLMLAB02';
 }
 const UART_DISPATCHER = 0x1AE000, UART_ROWS = UART_DISPATCHER + 0x100;
 const UART_APP = 0x1AF000, UART_APP_CAPACITY = 0xE000;
@@ -399,7 +405,7 @@ const UPDATE_FIRST = 0x100000, UPDATE_LAST = 0xE00000, UPDATE_HEADER = 0x100;
 const uartBootstrapCrcs = [0x1DACC93A, 0xD05CCD00];
 
 function uartBootstrapLabel(rom) {
-  if (tag(rom, UART_APP + 8, 8) !== 'PXMLBS01' ||
+  if (labTag(rom, UART_APP + 8) !== 'PLMLBS01' ||
       !computerMenuCode.every(([offset, , , uart]) => same(rom.subarray(offset, offset + uart.length / 2), hex(uart))) ||
       C.crc32(rom.subarray(UART_DISPATCHER, UART_ROWS)) !== 0x4947E324 ||
       !same(rom.subarray(UART_ROWS, UART_ROWS + UART_ROW_BYTES),
@@ -436,7 +442,7 @@ function uartProbeRom(stock, entry, app, updatePayloadOnly = false, pram = null)
   if (!updatePayloadOnly && status(stock) !== 'install' && !installedMenu) throw new Error('Open a supported stock My Lab v1.0.00 ROM or its ParaLab menu build');
   if (!entry.length || entry.length > UART_ROWS - UART_DISPATCHER ||
       app.length < 16 || app.length > UART_APP_CAPACITY ||
-      !['PXMLRO01', 'PXMLBS01'].includes(tag(app, 8, 8))) throw new Error('Invalid My Lab UART tool');
+      !['PLMLRO01', 'PLMLBS01'].includes(labTag(app, 8))) throw new Error('Invalid My Lab UART tool');
   const bootstrapLabel = uartBootstrapLabel(stock);
   if (bootstrapLabel === null && !stock.subarray(UART_DISPATCHER, UART_APP + UART_APP_CAPACITY)
       .every(byte => byte === 0xFF)) throw new Error('No free space for the UART tool');
@@ -453,7 +459,7 @@ function uartProbeRom(stock, entry, app, updatePayloadOnly = false, pram = null)
   w32(rom, 0x7FFD, UART_ROWS + UART_ROW_BYTES + 4);
   rom.set(entry, UART_DISPATCHER);
   rom.set(app, UART_APP);
-  if (pram && tag(app, 8, 8) === 'PXMLBS01') {
+  if (pram && labTag(app, 8) === 'PLMLBS01') {
     if (pram.length !== BOOT_SIZE || C.crc32(pram) !== BOOT_CRC)
       throw new Error('My Lab boot CRC mismatch');
     // Only the lower native vectors/code and the stock disk dispatch table are needed.
@@ -1246,9 +1252,7 @@ function updateParadiseImage(rom, { feld, gamePort, stub, flashApp }) {
   const gameAdapter = rom.subarray(GAME_PORT, GAME_PORT + adapter.length);
   const oldCrc = C.crc32(gameAdapter);
   const current = same(gameAdapter, adapter);
-  if (!same(bootAdapter, gameAdapter) ||
-      (!current && oldCrc !== PARADISE_GAME_CRC_062 && oldCrc !== PARADISE_GAME_CRC_063 &&
-       ![0x240AA59A, 0x238F6826, 0x3105BF25, 0x3559256E, 0xE0722EA2, 0x8D1A5666, 0x23F0417B, 0x59D8A174, 0x752BE1D5, 0x365F6437, 0x33A78456, 0xE7EE2CF1, 0xB5EC9F70, 0x4E6E4393, 0x36E7C760, 0xF04D170E, 0x3756C98E, 0xF1F45280, 0xD716BE79, 0xD0EAC738, 0xEEDB0921, 0x36F205C2, 0x3D7CD023, 0xCF6CBD0B, 0xBBB6F193, 0x5F943511, 0x7F72C36B].includes(oldCrc)))
+  if (!same(bootAdapter, gameAdapter) || (!current && !screenSupport.isKnownAdapterCrc(oldCrc)))
     throw new Error('Unexpected My Lab firmware code at 0x' + GAME_PORT.toString(16));
 
   const oldSize = u32(rom, 0x14);
@@ -1259,7 +1263,7 @@ function updateParadiseImage(rom, { feld, gamePort, stub, flashApp }) {
   }
   const template = menuTemplate(rom, feld, stub);
   const image = Uint8Array.from(rom);
-  if (tag(rom, NATIVE_HOOK + 0x108, 8) === 'PXMLSLPD' &&
+  if (labTag(rom, NATIVE_HOOK + 0x108) === 'PLMLSLPD' &&
       C.crc32(image.subarray(0x110000, 0x111000)) === 0xD24EFE8B) {
     // Restore the native wake handler from the earlier trace image.
     image.set(hex('11e0'), 0x11048E);
@@ -1303,7 +1307,7 @@ function updateParadiseImage(rom, { feld, gamePort, stub, flashApp }) {
 async function forParadise(rom, { feld, flashApp, hook, gamePort, stub }, backup, subtle = root.crypto?.subtle) {
   if (!subtle) throw new Error('Web Crypto is unavailable');
   if (!screenFitSupport(rom, null, true).portSupported ||
-      !M.isFlashImage(rom, C) || tag(rom, NATIVE_HOOK + 0x100, 8) !== 'PXMLAB02' ||
+      !M.isFlashImage(rom, C) || labTag(rom, NATIVE_HOOK + 0x100) !== 'PLMLAB02' ||
       C.crc32(rom.subarray(STOCK_BOOT, STOCK_BOOT + BOOT_SIZE)) !== BOOT_CRC) {
     throw new Error('Expected a My Lab v1.0.00 image with the Computer menu and Flash Tool');
   }
@@ -1322,7 +1326,7 @@ async function forParadise(rom, { feld, flashApp, hook, gamePort, stub }, backup
   w32(image, F.F_LAUNCH | F.F_APPS, MENU + 0x164);
   image.set(hook, NATIVE_HOOK);
   patchBytes(image, SETTINGS_SELECT, 'caf725ff', branch(SETTINGS_SELECT, NATIVE_HOOK + 0x70, true));
-  image.set(encoder.encode('PXMLABP1'), NATIVE_HOOK + 0x100);
+  image.set(encoder.encode('PLMLABP1'), NATIVE_HOOK + 0x100);
   image.fill(0, NATIVE_HOOK + 0x108, NATIVE_HOOK + 0x110);
   removeColdRescue(image);
   await installParadiseGame(image, gamePort, subtle);
@@ -1346,7 +1350,7 @@ async function pairParadiseBackup(image, backup, subtle = root.crypto?.subtle) {
   const edition = validateParadiseBackup(backup);
   const digest = new Uint8Array(await subtle.digest('SHA-256', backup));
   const offset = M.PARADISE_BACKUP_OFFSET;
-  image.set(encoder.encode('PXMLPB01'), offset);
+  image.set(encoder.encode('PLMLPB01'), offset);
   w32(image, C.crc32(backup.subarray(0, 0x1000)), offset + 8);
   image.set(digest, offset + 12);
   w32(image, edition.at, offset + 44);
@@ -1380,6 +1384,6 @@ async function createParadiseImage(rom, backup, key) {
   return forParadise(rom, paradiseBins(), backup);
 }
 
-root.ParamixMyLabMenu = { screenFitSupport, screenFitState, screenFitChanged, withScreenFit, hasMenuBars, withMenuBars, hasCornerLayout, withCornerLayout, hasLegacySettingsLayout, hasSettingsLayout, withSettingsLayout, forParadise, createParadiseImage, validateParadiseBackup, pairParadiseBackup, build, updateMenu, updateParadiseImage, installGarden, removeColdRescue, tableSum, patchBytes, addMyLabLabel, menuTemplate, decryptBoot, status, canCreateUartUpdate, apply, uartProbeRom, packUartUpdate, patchUartUpdate, patchUartUpdateFromRom, createUartUpdate, findUartDeviceKey, flashToolBinary };
-if (typeof module !== 'undefined') module.exports = root.ParamixMyLabMenu;
+root.ParaLabMyLabMenu = { screenFitSupport, screenFitState, screenFitChanged, withScreenFit, hasMenuBars, withMenuBars, hasCornerLayout, withCornerLayout, hasLegacySettingsLayout, hasSettingsLayout, withSettingsLayout, forParadise, createParadiseImage, validateParadiseBackup, pairParadiseBackup, build, updateMenu, updateParadiseImage, installGarden, removeColdRescue, tableSum, patchBytes, addMyLabLabel, menuTemplate, decryptBoot, status, canCreateUartUpdate, apply, uartProbeRom, packUartUpdate, patchUartUpdate, patchUartUpdateFromRom, createUartUpdate, findUartDeviceKey, flashToolBinary };
+if (typeof module !== 'undefined') module.exports = root.ParaLabMyLabMenu;
 })(typeof window !== 'undefined' ? window : globalThis);

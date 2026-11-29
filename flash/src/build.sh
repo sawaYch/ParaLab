@@ -16,7 +16,7 @@ esac
 opt=-Os
 case "${1:-}" in --my-lab|--my-lab-bootstrap) opt=-Oz ;; esac
 output=${OUT:-$output}
-build_dir=$(mktemp -d "${TMPDIR:-/tmp}/paramix-flash.XXXXXX")
+build_dir=$(mktemp -d "${TMPDIR:-/tmp}/paralab-flash.XXXXXX")
 trap 'rm -rf "$build_dir"' EXIT
 clang --target="$target" -mcpu="$cpu" -mthumb -ffreestanding -nostdlib "$opt" -fno-common -DFW_PRECHECK $variant -c fw.c -o "$build_dir/fw.o"
 set -- "$build_dir/fw.o"

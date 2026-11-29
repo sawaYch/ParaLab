@@ -4,10 +4,10 @@
 (function (root) {
 'use strict';
 
-const F = root.ParamixFeld || (typeof require !== 'undefined' ? require('./feld.js') : null);
-const S = root.ParamixSaves || (typeof require !== 'undefined' ? require('./saves.js') : null);
-const SIX = root.ParamixSix || (typeof require !== 'undefined' ? require('./six.js') : null);
-const V = root.ParamixVisit || (typeof require !== 'undefined' ? require('./visit.js') : null);
+const F = root.ParaLabFeld || (typeof require !== 'undefined' ? require('./feld.js') : null);
+const S = root.ParaLabSaves || (typeof require !== 'undefined' ? require('./saves.js') : null);
+const SIX = root.ParaLabSix || (typeof require !== 'undefined' ? require('./six.js') : null);
+const V = root.ParaLabVisit || (typeof require !== 'undefined' ? require('./visit.js') : null);
 const PAGE = 0x1000, RECORD = 0x4000;
 const COMPOSITES = 0x600, SPRITES = 0x1D34;
 const SIX_SET = 0xF04, SIX_DNA_MARK = 0xF0F, SIX_ROSTER = 0xF64, SIX_EXPANSION = 0xF70;
@@ -156,7 +156,7 @@ function flashAddress(rom, d, i) {
   return native === 0x60000000 + off && u32(rom, d.table + (d.count + i) * 4) === RECORD ? off : 0;
 }
 function residentBanks() {
-  return root.ParamixResidentBanks ||
+  return root.ParaLabResidentBanks ||
     (typeof require !== 'undefined' ? require('./paradise_resident_banks.js') : null);
 }
 function settings(rom, neon) {
@@ -368,5 +368,5 @@ function apply(rom, change) {
 
 const api = { inspect, apply, build, preview, catalog, memorial };
 if (typeof module !== 'undefined') module.exports = api;
-else root.ParamixResidents = api;
+else root.ParaLabResidents = api;
 })(typeof window !== 'undefined' ? window : globalThis);

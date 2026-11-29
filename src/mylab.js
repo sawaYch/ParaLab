@@ -6,7 +6,7 @@ const GARDEN = 0xD19000, RECORD_SIZE = 0x1B000, SLOTS = 6;
 const SAVE = 0xDFB000, PAGE = 0x1000, PAGES = 5, ROSTER_COUNT = 157;
 const DEVICE_SAVE_FIRST = 0xCA1000, DEVICE_SAVE_END = SAVE + PAGES * PAGE;
 const POINTS = 0x80, LEVEL = 0x8A, ENCOUNTERS = 0x280;
-const BACKUP_MAGIC = 'PXMLSAVE', BACKUP_SIZE = 12 + PAGE;
+const BACKUP_MAGIC = 'PLMLSAVE', BACKUP_SIZE = 12 + PAGE;
 const SLOT_GARDEN_FIRST = 0xD19000, SLOT_GARDEN_SIZE = 6 * 0x1B000;
 const DEVICE_HEADER = 16, DEVICE_BACKUP_SIZE = DEVICE_HEADER + DEVICE_SAVE_END - DEVICE_SAVE_FIRST + 4;
 const UPDATE_NAME = 'MLTUPD.BIN', UPDATE_HEADER = 0x100, UPDATE_MAX = UPDATE_HEADER + 0xD00000;
@@ -14,6 +14,8 @@ const u16 = (b, o) => b[o] | b[o + 1] << 8;
 const view = bytes => new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 const u32 = (b, o) => (b[o] | b[o + 1] << 8 | b[o + 2] << 16 | b[o + 3] << 24) >>> 0;
 const tag = (b, o, n) => String.fromCharCode(...b.subarray(o, o + n));
+// My Lab tags start with PLML. ParaLab 0.2.178 and earlier wrote PXML; reads accept both.
+const labTag = (bytes, offset) => { const text = tag(bytes, offset, 8); return text.startsWith('PXML') ? 'PLML' + text.slice(4) : text; };
 
 // Check the container fields independently of the device's keyed authentication.
 function inspectUpdate(bytes) {
@@ -54,9 +56,9 @@ function isMyLab(rom) {
 function isFlashImage(rom, core) {
   if (!hasMyLabLayout(rom)) return false;
   const menu = 0x37000, rescue = 0xFF0000, table = 0xFFE000;
-  const nativeVersion = tag(rom, 0x19D100, 8);
-  const settingsEntry = nativeVersion === 'PXMLAB01' && u32(rom, 0x148CDA) === 0xF9C1F054;
-  const computerEntry = nativeVersion === 'PXMLAB02' && u32(rom, 0x147548) === 0xFD8AF055;
+  const nativeVersion = labTag(rom, 0x19D100);
+  const settingsEntry = nativeVersion === 'PLMLAB01' && u32(rom, 0x148CDA) === 0xF9C1F054;
+  const computerEntry = nativeVersion === 'PLMLAB02' && u32(rom, 0x147548) === 0xFD8AF055;
   const native = (settingsEntry || computerEntry) && isMyLab(rom) && u32(rom, 8) === 0x13 &&
     u32(rom, 0x17CA8C) === 0x1008C001 && u32(rom, 0x19D1A4) === 0x7FFE;
   const bootMenu = u32(rom, 8) === 0x12 && u32(rom, 0x10) === 0x60000000 + menu;
@@ -72,13 +74,13 @@ function isFlashImage(rom, core) {
 
 const PARADISE_PORT_MARKER_OFFSET = 0x19D100;
 function hasParadisePortMarker(rom) {
-  return tag(rom, PARADISE_PORT_MARKER_OFFSET, 8) === 'PXMLABP1';
+  return labTag(rom, PARADISE_PORT_MARKER_OFFSET) === 'PLMLABP1';
 }
 
 function hasParadisePortBoot(header, marker) {
   return header.length >= 0x18 && tag(header, 0, 8) === 'SONIXDEV' &&
     u32(header, 8) === 0x12 && u32(header, 0x10) === 0x60037000 &&
-    tag(marker, 0, 8) === 'PXMLABP1';
+    labTag(marker, 0) === 'PLMLABP1';
 }
 
 function isParadiseFlashImage(rom, core) {
@@ -94,7 +96,7 @@ function hasLcdColorRecord(bytes) {
     u32(bytes, 8) === (~u32(bytes, 4) >>> 0);
 }
 function paradiseBackupRecord(bytes) {
-  return bytes.length >= PARADISE_BACKUP_LENGTH && tag(bytes, 0, 8) === 'PXMLPB01' ?
+  return bytes.length >= PARADISE_BACKUP_LENGTH && labTag(bytes, 0) === 'PLMLPB01' ?
     { bootCrc: u32(bytes, 8), sha256: bytes.subarray(12, 44), editionOffset: u32(bytes, 44), editionCrc: u32(bytes, 48) } : null;
 }
 
@@ -202,17 +204,17 @@ function openRom(rom, core, visit) {
 }
 
 function readMenu(rom, core, flashImage) {
-  const marker = tag(rom, 0x19D100, 8), address = 0x37000;
+  const marker = labTag(rom, 0x19D100), address = 0x37000;
   const knownNative = isMyLab(rom) && (
-    (marker === 'PXMLAB02' && u32(rom, 0x147548) === 0xFD8AF055) ||
-    (marker === 'PXMLAB01' && u32(rom, 0x148CDA) === 0xF9C1F054));
+    (marker === 'PLMLAB02' && u32(rom, 0x147548) === 0xFD8AF055) ||
+    (marker === 'PLMLAB01' && u32(rom, 0x148CDA) === 0xF9C1F054));
   const bootMenu = flashImage && !isMyLab(rom);
   const size = knownNative ? u32(rom, 0x19D108) : bootMenu ? u32(rom, 0x14) : 0;
   const crc = u32(rom, knownNative ? 0x19D10C : 0x24);
   const valid = size > 0 && size <= 0xE000 && size % PAGE === 0 &&
     u32(rom, address + 0x140) === 0x444C4546 && core.crc32(rom.subarray(address, address + size)) === crc;
-  const mode = knownNative ? (marker === 'PXMLAB02' ? 'computer' : 'settings')
-    : bootMenu ? (marker === 'PXMLABP1' ? 'paradise' : 'boot') : 'stock';
+  const mode = knownNative ? (marker === 'PLMLAB02' ? 'computer' : 'settings')
+    : bootMenu ? (marker === 'PLMLABP1' ? 'paradise' : 'boot') : 'stock';
   const rowBase = mode === 'computer' && valid ? 0x19D180 : 0x1897B4;
   const rows = Array.from({ length: rowBase === 0x19D180 ? 5 : 4 }, (_, i) => u32(rom, rowBase + 8 * i));
   return { mode, size, valid, rows };
@@ -255,7 +257,7 @@ function readSaveRegion(data, visit) {
 }
 
 function saveRecoveryPending(slots, garden, visit) {
-  if (tag(slots, 0, 8) === 'PXMLSV01' &&
+  if (labTag(slots, 0) === 'PLMLSV01' &&
       u32(slots, 0x1000) === 0x4A534C4D && u32(slots, 0x1004) === (~0x4A534C4D >>> 0)) return true;
   return u32(garden, 4) === 0x4A474C4D && validPage(garden, visit);
 }
@@ -358,7 +360,7 @@ function saveBackup(page, visit) {
 
 function readBackup(bytes, visit) {
   const page = bytes.subarray(12);
-  if (bytes.length !== BACKUP_SIZE || tag(bytes, 0, 8) !== BACKUP_MAGIC ||
+  if (bytes.length !== BACKUP_SIZE || labTag(bytes, 0) !== BACKUP_MAGIC ||
       u32(bytes, 8) !== 1 || !validPage(page, visit)) throw new Error('Invalid My Lab save backup');
   return page;
 }
@@ -382,7 +384,7 @@ function readDeviceSaveBackup(bytes, core, visit) {
   const dataStart = gardenOnly ? SLOT_GARDEN_FIRST : DEVICE_SAVE_FIRST;
   const appStart = DEVICE_HEADER + (gardenOnly ? SLOT_GARDEN_SIZE : SAVE - DEVICE_SAVE_FIRST);
   if ((version !== 2 && !gardenOnly) || bytes.length !== appStart + PAGES * PAGE + 4 ||
-      tag(bytes, 0, 8) !== BACKUP_MAGIC ||
+      labTag(bytes, 0) !== BACKUP_MAGIC ||
       u32(bytes, bytes.length - 4) !== core.crc32(bytes.subarray(0, -4))) {
     throw new Error('Invalid My Lab save backup');
   }
@@ -410,7 +412,7 @@ function planDeviceSavePage(page, current, visit) {
 const MENU_SLOT_FIRST = 0xA6C000, MENU_SLOT_CONTROL = 0xC64000;
 const MENU_BANK_SIZE = PAGE + SLOT_GARDEN_SIZE + PAGES * PAGE;
 function menuSaveSlots(control, headers, visit) {
-  if (tag(control, 0, 8) !== 'PXMLSV01') return null;
+  if (labTag(control, 0) !== 'PLMLSV01') return null;
   const slots = [null, null];
   let generation = 0;
   for (const [index, header] of headers.entries()) {
@@ -596,7 +598,7 @@ function editorSetGarden(save, slot, bytes, visit) {
   return { ...save, data };
 }
 
-root.ParamixMyLab = { sheetChanges, encodeSpriteSlot, applySpriteChanges, isMyLab, isFlashImage, isParadiseFlashImage, hasParadisePortMarker,
+root.ParaLabMyLab = { sheetChanges, encodeSpriteSlot, applySpriteChanges, isMyLab, isFlashImage, isParadiseFlashImage, hasParadisePortMarker,
   hasParadisePortBoot, PARADISE_PORT_MARKER_OFFSET,
   paradiseBackupRecord, PARADISE_BACKUP_OFFSET, PARADISE_BACKUP_LENGTH, LCD_COLOR_OFFSET, hasLcdColorRecord, openRom, inspectUpdate, UPDATE_NAME, UPDATE_MAX,
   saveInfo, saveBackup, readBackup, collectCharacters, gardenAppearance, editGardenSlot, editRomSave, saveRecoveryPending,
@@ -604,5 +606,5 @@ root.ParamixMyLab = { sheetChanges, encodeSpriteSlot, applySpriteChanges, isMyLa
   GARDEN_END: GARDEN + SLOTS * RECORD_SIZE, deviceSaveBackup, readDeviceSaveBackup, activeDeviceSave, planDeviceSavePage,
   menuSaveSlots, menuSaveBank, planMenuSave, readMenuSave, MENU_SLOT_CONTROL, MENU_BANK_SIZE,
   editorBackup, editActiveRomSave, editorCatalog, editorPlanetDecorations, editorInfo, editorSet, editorGarden, editorSetGarden };
-if (typeof module !== 'undefined') module.exports = root.ParamixMyLab;
+if (typeof module !== 'undefined') module.exports = root.ParaLabMyLab;
 })(typeof window !== 'undefined' ? window : globalThis);

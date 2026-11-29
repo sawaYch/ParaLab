@@ -99,13 +99,13 @@ __attribute__((noinline, unused)) PARA_ATTR static uint32_t para_flash(uint32_t 
 #endif
 #ifdef PARA_CLEAN_CLK
 /* 1.7.2 test17 (PARA_CLEAN_CLK): start device without the Paradise: nobody but the menu keeps the time, in its clock
- * sector 0x0C0000 ("PMXK", time, counter then, idle, check = xor of the four). A program that starts first (autostart,
+ * sector 0x0C0000 ("PLBK", or "PMXK" before ParaLab 0.2.179, time, counter then, idle, check = xor of the four). A program that starts first (autostart,
  * the menu did not run) found no time before. Readable only after hw_init. */
 __attribute__((noinline, unused)) PARA_ATTR static uint32_t para_cleanclk(uint32_t cnt)
 {
   const volatile uint32_t *p = (const volatile uint32_t *)0x600C0000u;
   uint32_t m = p[0], t = p[1], c = p[2], i = p[3], k = p[4];
-  if (m != 0x4B584D50u || k != (m ^ t ^ c ^ i) || !t || cnt < c) return 0;
+  if ((m != 0x4B424C50u && m != 0x4B584D50u) || k != (m ^ t ^ c ^ i) || !t || cnt < c) return 0;
   return t + (cnt - c);
 }
 #endif

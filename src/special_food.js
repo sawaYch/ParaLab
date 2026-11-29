@@ -3,12 +3,12 @@
 'use strict';
 
 const root = typeof window === 'undefined' ? globalThis : window;
-const C = root.ParamixCore || require('./core');
-const F = root.ParamixFeld || require('./feld');
-const Home = root.ParamixHomeMenu || require('./home_menu');
-const Lab = root.ParamixLabRelease || require('./lab_release');
-const Lz4 = root.ParamixLegacyLz4 || require('../six/experimental-lz4/patch');
-if (!root.ParamixNeonTransplant && typeof module !== 'undefined') require('../six/experimental-neon/transplant');
+const C = root.ParaLabCore || require('./core');
+const F = root.ParaLabFeld || require('./feld');
+const Home = root.ParaLabHomeMenu || require('./home_menu');
+const Lab = root.ParaLabLabRelease || require('./lab_release');
+const Lz4 = root.ParaLabLegacyLz4 || require('../six/experimental-lz4/patch');
+if (!root.ParaLabNeonTransplant && typeof module !== 'undefined') require('../six/experimental-neon/transplant');
 const helper = typeof module === 'undefined' ? '__SPECIAL_FOOD_HELPER__' : require('../six/special-food/helper.json');
 const release = typeof module === 'undefined' ? '__SPECIAL_FOOD_RELEASE__' : require('../six/my-lab/helper.json');
 
@@ -83,7 +83,8 @@ function inspect(rom) {
     const entry = page + HEADER_SIZE + helper[family].entries.connection_rows;
     const labPage = read32(rom, page + 4), label = read16(rom, page + 10);
     if (labPage < 0x90000 || labPage >= 0x10f000 || labPage % PAGE ||
-        !matches(rom, labPage, [0x50, 0x4d, 0x58, 0x4c, 0x41, 0x42, 2, 0])) continue;
+        (!matches(rom, labPage, [0x50, 0x4c, 0x42, 0x4c, 0x41, 0x42, 2, 0]) &&   // PLBLAB
+         !matches(rom, labPage, [0x50, 0x4d, 0x58, 0x4c, 0x41, 0x42, 2, 0]))) continue;   // PMXLAB, 0.2.178 and earlier
     if (matches(rom, XIP + profile.row, branch(XIP + profile.row, entry)))
       return { page, labPage, label, chainedGrowth: read16(rom, page + 12) === 1 };
   }
@@ -207,7 +208,7 @@ function apply(base, donor, stub) {
   const missing = new Set(originals.filter(char => !local.has(char.id)).map(char => char.id));
   if (missing.size && family !== 1 && !Lz4.isInstalled(rom))
     rom = Lz4.patch(rom, Lz4.embedded(rom), null, true, stub).rom;
-  if (missing.size) rom = root.ParamixNeonTransplant.importAdults(rom, donor, missing, reserved);
+  if (missing.size) rom = root.ParaLabNeonTransplant.importAdults(rom, donor, missing, reserved);
 
   const target = adults.filter(char => char.id >= 10000 && char.id < 60000).map(char => {
     const matching = originals.filter(original => original.animation === char.animation && original.name === char.name);
@@ -292,6 +293,6 @@ function apply(base, donor, stub) {
 }
 
 const api = { apply, inspect, upgrade, installed: rom => !!inspect(rom) };
-root.ParamixSpecialFood = api;
+root.ParaLabSpecialFood = api;
 if (typeof module !== 'undefined') module.exports = api;
 })();

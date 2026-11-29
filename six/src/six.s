@@ -155,9 +155,78 @@ w_child: .word 0, 0, 0            @ original list, alternative list, stack offse
 t_bg:        .space 0x140         @ alternative background table
 t_child:     .space 8             @ 0x340 alternative child list
 t_child_o:   .space 8             @ 0x348 original child list (when it is built from code)
+.org 0x350
+@ Both collision paths compare against 3 in Tropical/Glacier. Catching Poop
+@ stores its vacuum as cell 1, so translate it only for those comparisons.
+.thumb_func
+six_poop_pickup:
+  bfc r0,#9,#23
+  cmp r0,#1
+  bne 1f
+  push {r1}
+  ldr r1,=0x18001ae9
+  ldrb r1,[r1]
+  lsls r1,#24
+  it mi
+  movmi r0,#3
+  pop {r1}
+1:bx lr
+.ltorg
+.org 0x36C
+@ Only Glacier uses snow. Water occupies the same native slot in the second set.
+.thumb_func
+six_weather_field:
+  ldr r0,=0x18001AE8
+  ldrb r0,[r0]
+  cmp r0,#0
+  ite eq
+  ldrsbeq r0,[sp,#0x1f]
+  movne r0,#0
+  bx lr
+.ltorg
 .org 0x380
 t_sites:     .space 0x180         @ up to 31 sites x 12 bytes, ends with 0
-t_more:      .space 0x300         @ 0x500: more alternative tables
+t_more:      .space 0x1E0         @ 0x500: more alternative tables
+.org 0x6E0
+@ The time-out animation has its own table, separate from the game's intro.
+.thumb_func
+six_dust_result:
+  ldr r1,=0x10095748
+  ldr r3,=0x18001AE9
+  ldrb r3,[r3]
+  lsls r3,#24
+  bpl 1f
+  adr r1,t_dust_result
+1:bx lr
+.ltorg
+.org 0x6F8
+t_dust_result: .space 8
+.org 0x700
+@ Shirotamas uses its own table, separate from WALKING.
+.thumb_func
+six_shiro_r0:
+  push {r1}
+  ldr r0,=0x1009474A
+  ldr r1,=0x18001AE8
+  ldrb r1,[r1]
+  cbz r1,1f
+  adr r0,t_shiro
+1:pop {r1}
+  bx lr
+.org 0x710
+.thumb_func
+six_shiro_r1:
+  push {r0}
+  ldr r1,=0x1009474A
+  ldr r0,=0x18001AE8
+  ldrb r0,[r0]
+  cbz r0,1f
+  adr r1,t_shiro
+1:pop {r0}
+  bx lr
+.ltorg
+.org 0x728
+t_shiro: .space 24
 .org 0x800
 
 @ ---------------------------------------------------------------- field menu (version 6)

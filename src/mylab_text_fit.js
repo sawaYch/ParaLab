@@ -1,7 +1,7 @@
 /* Fit My Lab letters and the invitation, skill-test and Tama-sitting text. */
 (function (root) {
 'use strict';
-const C = root.ParamixCore || (typeof require === 'function' ? require('./core') : null);
+const C = root.ParaLabCore || (typeof require === 'function' ? require('./core') : null);
 const ASSETS = 0x211000, SECTOR = 0x1A8000, CODE = SECTOR + 0xE00, HOOK = 0x126D28;
 const MAGIC = 0x3146544D; // MTF1
 const HEADER = 16;
@@ -90,6 +90,6 @@ function apply(image, enabled) {
   return image;
 }
 
-root.ParamixMyLabTextFit = {apply, has, enabled: installed};
-if (typeof module !== 'undefined') module.exports = root.ParamixMyLabTextFit;
+root.ParaLabMyLabTextFit = {apply, has, enabled: installed};
+if (typeof module !== 'undefined') module.exports = root.ParaLabMyLabTextFit;
 })(typeof window !== 'undefined' ? window : globalThis);

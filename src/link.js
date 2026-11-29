@@ -185,7 +185,7 @@ const refreshLinkStatus = (() => {
   }
 
   function otaFrame(offset, chunk) {
-    const header = words(offset, window.ParamixCore.crc32(chunk));
+    const header = words(offset, window.ParaLabCore.crc32(chunk));
     const frame = [0xc0];
     for (const data of [header, chunk]) for (const byte of data) {
       if (byte === 0xc0 || byte === 0xdb) frame.push(0xdb, byte === 0xc0 ? 0xdc : 0xdd);

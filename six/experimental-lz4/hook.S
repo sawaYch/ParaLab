@@ -118,3 +118,32 @@ native_play_callback:
     push {r7, lr}
     sub sp, #40
     b.w playdate_resume
+
+#if !LEGACY_CODEC
+/* Tropical and Glacier minigame callbacks. The installer branches each native
+ * entry here. PLMG follows the two entries. */
+.section .text.minigame, "ax", %progbits
+.thumb_func
+.global minigame_a_entry
+minigame_a_entry:
+    b.w minigame_send_a
+.thumb_func
+.global minigame_b_entry
+minigame_b_entry:
+    b.w minigame_send_b
+    .ascii "PLMG"
+
+/* Replay each native prologue, then continue after the replaced instructions. */
+.thumb_func
+.global native_minigame_a
+native_minigame_a:
+    push {r7, lr}
+    sub sp, #24
+    b.w minigame_a_resume
+.thumb_func
+.global native_minigame_b
+native_minigame_b:
+    push {r7, lr}
+    sub sp, #24
+    b.w minigame_b_resume
+#endif

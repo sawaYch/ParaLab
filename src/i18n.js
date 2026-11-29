@@ -236,7 +236,8 @@ async function selectLocale(code) {
         });
       const [messages] = await Promise.all([
         dictionary,
-        code === 'zh-Hant' ? loadFeature('textConversion').catch(() => {}) : undefined,
+        // Traditional ROM text is read through the translation fonts.
+        code === 'zh-Hant' ? Promise.all(['textConversion', 'translationFonts'].map(name => loadFeature(name).catch(() => {}))) : undefined,
       ]);
       if (messages) dictionaries[code] = messages;
     } catch (_) {

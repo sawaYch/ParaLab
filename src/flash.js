@@ -312,7 +312,7 @@ const MY_LAB_TOOL_OFF = 0xFC0000, TOOL_MARKER_OFF = 0xF000;
  * per run (colour << 4 | length - 1), 128 x 128 row by row. The sprite's number differs by edition. */
 const BAT_PIC = true, BATPIC_OFF = 0xFFF000, BATPIC_IDX = { 'Land': 53, 'Water': 53, 'Sky': 53, 'Jade Forest': 54, 'Tropical': 56, 'Glacier': 56 };
 function batPic(img) {
-  const C = root.ParamixCore || (typeof require !== 'undefined' ? require('./core.js') : null);
+  const C = root.ParaLabCore || (typeof require !== 'undefined' ? require('./core.js') : null);
   if (!BAT_PIC || !C) return null;
   try {
     const ctx = C.openRom(img), i = BATPIC_IDX[ctx.edition];
@@ -398,19 +398,21 @@ function validFlashTool(block, base) {
   return hasFlashToolTable(block, base) && u32(block, RESCUE_CODE + 0x24) === crc32(block, 0, RESCUE_CODE) &&
     sp >= 0x18000000 && sp <= 0x18020000 && !(sp & 7) && (pc & 1) && pc < RESCUE_CODE;
 }
+// My Lab tags start with PLML. ParaLab 0.2.178 and earlier wrote PXML.
+const myLabTag = (text, name) => text === 'PLML' + name || text === 'PXML' + name;
 function hasMyLabToolMarker(block) {
-  return String.fromCharCode(...block.subarray(TOOL_MARKER_OFF, TOOL_MARKER_OFF + 8)) === 'PXMLFT01';
+  return myLabTag(String.fromCharCode(...block.subarray(TOOL_MARKER_OFF, TOOL_MARKER_OFF + 8)), 'FT01');
 }
 function validMyLabToolSlot(block) {
   return hasMyLabToolMarker(block) && u32(block, RESCUE_CODE + 8) === 0x12 &&
-    String.fromCharCode(...block.subarray(8, 16)) === 'PXMLSD01' &&
+    myLabTag(String.fromCharCode(...block.subarray(8, 16)), 'SD01') &&
     validFlashTool(block, MY_LAB_TOOL_OFF);
 }
 function flashToolRevision(app) {
   if (app.length > RESCUE_CODE) return 0;
-  const tag = ascii('PXMLVER1');
-  for (let off = app.indexOf(tag[0]); off >= 0 && off + 12 <= app.length; off = app.indexOf(tag[0], off + 1)) {
-    if (!tag.every((byte, i) => app[off + i] === byte)) continue;
+  const tags = [ascii('PLMLVER1'), ascii('PXMLVER1')];
+  for (let off = app.indexOf(0x50); off >= 0 && off + 12 <= app.length; off = app.indexOf(0x50, off + 1)) {
+    if (!tags.some(tag => tag.every((byte, i) => app[off + i] === byte))) continue;
     const revision = u32(app, off + 8);
     if (revision && revision <= 0xFFFFFF) return revision;
   }
@@ -424,11 +426,11 @@ function bootTableSum(table) {
 /** The image with the rescue start, or null when 0xFF0000 holds something else. */
 /* CLEAN_ROM: a ROM without the Paradise has no battery picture of its own, it shows a short text */
 function batFor(img) {
-  const F = root.ParamixFeld || (typeof require !== 'undefined' ? require('./feld.js') : null);
+  const F = root.ParaLabFeld || (typeof require !== 'undefined' ? require('./feld.js') : null);
   return F && F.isClean && F.isClean(img) ? batText() : batPic(img);
 }
 function withRescue(img, app) {
-  const F = root.ParamixFeld || (typeof require !== 'undefined' ? require('./feld.js') : null);
+  const F = root.ParaLabFeld || (typeof require !== 'undefined' ? require('./feld.js') : null);
   const rb = rescueBlock(app, img.subarray(0, SECTOR), batFor(img));
   if (!rb) return null;
   let same = true; for (let i = 0; i < BLOCK64; i++) if (img[RESCUE_OFF + i] !== rb[i]) { same = false; break; }
@@ -746,7 +748,7 @@ class Paradise {
       (Number(publishLast?.has(a) ?? false) - Number(publishLast?.has(b) ?? false)) || a - b)
       .map((s) => [s, map.get(s)]), extra = 0;
     if (myLabSave) {
-      const ML = root.ParamixMyLab || require('./mylab.js');
+      const ML = root.ParaLabMyLab || require('./mylab.js');
       const from = myLabSlot ? ML.menuSaveBank(0) : ML.DEVICE_SAVE_FIRST;
       const end = myLabSlot ? ML.MENU_SLOT_CONTROL : ML.DEVICE_SAVE_END;
       if (jobs.some(([s, data]) => !Number.isInteger(s) || s % SECTOR || s < from ||
@@ -906,8 +908,8 @@ class Paradise {
       progress?.('flashFindMenu');
       const hook = await this.read(0x19D100, 16);
       const marker = String.fromCharCode(...hook.subarray(0, 8));
-      if (native ? (marker !== 'PXMLAB02' || source !== SECTOR || flags !== 0x13) :
-          (marker !== 'PXMLABP1' || source !== 0x37000 || flags !== 0x12)) return null;
+      if (native ? (!myLabTag(marker, 'AB02') || source !== SECTOR || flags !== 0x13) :
+          (!myLabTag(marker, 'ABP1') || source !== 0x37000 || flags !== 0x12)) return null;
       const stubEntry = await this.read(0x3600c, 4);
       if (u32(stubEntry, 0) !== 0x4604B672) return null;
       if (native) {
@@ -917,11 +919,11 @@ class Paradise {
         // Recognize the fork's native Menu, which already checks the separate
         // update slot. Older builds place the version tag near the end.
         if (crc32(menu) !== u32(hook, 12) || u32(menu, 0x140) !== 0x444c4546 || u32(menu, 0x160) !== 0x36000 ||
-            !/PMXVER:(?:0\.\d+\.\d+\0|1\.7\.6-plus\.\d+\0)/.test(new TextDecoder().decode(menu))) return null;
+            !/(?:PLVER:0\.\d+\.\d+\0|PMXVER:(?:0\.\d+\.\d+\0|1\.7\.6-plus\.\d+\0))/.test(new TextDecoder().decode(menu))) return null;
       }
     } else {
       if (!stub) return null;
-      const F = root.ParamixFeld || require('./feld.js');
+      const F = root.ParaLabFeld || require('./feld.js');
       const view = new Uint8Array(0x110000);
       view.set(await readStage('flashFindMenu', 0x90000, 0x80000), 0x90000);
       const menu = F.feldFind(view, stub);
@@ -937,7 +939,7 @@ class Paradise {
     const base = native ? MY_LAB_TOOL_OFF : RESCUE_OFF;
     const before = native ? await readStage('flashReadUpdateSlot', base, BLOCK64) : rescue;
     progress?.('flashCompareTool');
-    const updateMarker = ascii('PXMLFT01');
+    const updateMarker = ascii('PLMLFT01');
     const nativeSlotMarked = native && hasMyLabToolMarker(before);
     const boot = crc32(header);
     if (native && allFF(before, 0, BLOCK64) && crc32(rescue, 0, app.length) === crc32(app) &&
@@ -989,7 +991,7 @@ class Paradise {
     if (existing.some((byte, i) => (byte | target[i]) !== byte))
       throw new Error('The My Lab rescue area contains unrelated data');
     const table = target.subarray(RESCUE_TAB - RESCUE_OFF, RESCUE_TAB - RESCUE_OFF + SECTOR);
-    if (String.fromCharCode(...target.subarray(8, 16)) !== 'PXMLSD01' ||
+    if (!myLabTag(String.fromCharCode(...target.subarray(8, 16)), 'SD01') ||
         String.fromCharCode(...table.subarray(0, 8)) !== 'SONIXDEV' ||
         u32(table, 0x10) !== 0x60000000 + RESCUE_OFF ||
         u32(table, 0x14) !== RESCUE_CODE ||
@@ -1072,8 +1074,8 @@ class Paradise {
     const info = this.info;
     if (!info || info.capacity !== FLASH_SIZE || info.flashError ||
         info.editionIdentified === false || base?.length !== FLASH_SIZE) return false;
-    const ML = root.ParamixMyLab || (typeof require !== 'undefined' ? require('./mylab.js') : null);
-    const F = root.ParamixFeld || (typeof require !== 'undefined' ? require('./feld.js') : null);
+    const ML = root.ParaLabMyLab || (typeof require !== 'undefined' ? require('./mylab.js') : null);
+    const F = root.ParaLabFeld || (typeof require !== 'undefined' ? require('./feld.js') : null);
     if (ML?.hasParadisePortMarker(base))
       return info.edition === MY_LAB_ON_PARADISE && ML.isParadiseFlashImage(base, { crc32 });
     if (ML?.isMyLab(base) || ML?.isFlashImage(base, { crc32 })) return info.edition === 0xFE;
@@ -1133,7 +1135,7 @@ class Paradise {
     if (this.info.readOnly) throw new Error('The connected Flash Tool is read-only');
     const myLab = this.info.edition === 0xFE;
     const paradiseBridge = this.info.edition === MY_LAB_ON_PARADISE;
-    const ML = root.ParamixMyLab || (typeof require !== 'undefined' ? require('./mylab.js') : null);
+    const ML = root.ParaLabMyLab || (typeof require !== 'undefined' ? require('./mylab.js') : null);
     const bridgeImage = ML?.isParadiseFlashImage(img, { crc32 });
     if (ML?.hasParadisePortMarker(img) && !bridgeImage) throw new Error('Invalid My Lab on Paradise image');
     const installBridge = !myLab && bridgeImage;
@@ -1154,7 +1156,7 @@ class Paradise {
         const existing = await this.read(RESCUE_OFF, BLOCK64);
         const header = img.subarray(0, SECTOR);
         const existingWritable = validFlashTool(existing, RESCUE_OFF) &&
-          String.fromCharCode(...existing.subarray(8, 16)) === 'PXMLSD01';
+          myLabTag(String.fromCharCode(...existing.subarray(8, 16)), 'SD01');
         if (!existingWritable && !this.info.rescueBootstrap)
           throw new Error('The image must retain the My Lab rescue region installed on the device');
         const rescueBlockImage = rescueBlock(existingWritable ? existing.subarray(0, RESCUE_CODE) : opts.stockMyLabRescueApp, header);
@@ -1215,7 +1217,7 @@ class Paradise {
           image = Uint8Array.from(img);
           if (choice === 'backup') {
             const backup = await this.dump(progress, cancel);
-            const menu = root.ParamixMyLabMenu || (typeof require !== 'undefined' ? require('./mylab_menu.js') : null);
+            const menu = root.ParaLabMyLabMenu || (typeof require !== 'undefined' ? require('./mylab_menu.js') : null);
             await menu.pairParadiseBackup(image, backup);
             if (cancel?.() || !await opts.saveParadiseBackup(backup) || cancel?.())
               return { written: 0, kept: 0, notes, image, rescue: false, cancelled: true };
@@ -1230,8 +1232,8 @@ class Paradise {
         }
       }
       if (restoreParadise) {
-        const F = root.ParamixFeld || (typeof require !== 'undefined' ? require('./feld.js') : null);
-        const C = root.ParamixCore || (typeof require !== 'undefined' ? require('./core.js') : null);
+        const F = root.ParaLabFeld || (typeof require !== 'undefined' ? require('./feld.js') : null);
+        const C = root.ParaLabCore || (typeof require !== 'undefined' ? require('./core.js') : null);
         if (!F?.edition(img) || F.isClean(img) || ML?.isMyLab(img) || ML?.isFlashImage(img, { crc32 })) {
           throw new Error('Choose an original Paradise ROM backup from this device');
         }
@@ -1255,7 +1257,7 @@ class Paradise {
         const marker = await this.read(ML.PARADISE_PORT_MARKER_OFFSET, 8);
         if (!ML.hasParadisePortBoot(header, marker)) throw new Error('portSaveWrongRom');
         const slotMarker = await this.read(0xC64000, 8);
-        keepPortSlotMarker = String.fromCharCode(...slotMarker) === 'PXMLSV01';
+        keepPortSlotMarker = myLabTag(String.fromCharCode(...slotMarker), 'SV01');
         keepLcdColor = ML.hasLcdColorRecord(await this.read(ML.LCD_COLOR_OFFSET, 12));
       }
       if (installBridge) {
@@ -1573,12 +1575,12 @@ function keepPlan(F, E, menu, opts = {}) {
     // CLEAN_ROM: without the Paradise there is no save of it and no main program at 0x0A0000 (any program may sit
     // there); the menu's clock stays when the device is clean too
     const clean = !!(F.isClean && F.isClean(img)), dclean = !!(F.isClean && F.isClean(view)), mainOk = !clean && !dclean;
-    const neon = root.ParamixNeonTransplant;
+    const neon = root.ParaLabNeonTransplant;
     const importNeonItems = mainOk && ed.profile.name === 'gen3' && neon?.itemsInstalled(img) && !neon.itemsInstalled(view);
     // six fields keep pictures from 0xF00000; a start device (1.6.8) may have programs there (the Paradise never writes there)
     const launchImg = !!(menu && F.isLaunch && F.isLaunch(img, menu.stub));
     const ranges = mainOk ? [[ed.profile.idPage + (sameFam ? 0 : SECTOR), (F.isSix && F.isSix(img)) || launchImg || (NEON_HI && ed.profile.ring) ? 0xF00000 : FLASH_SIZE]] : [];   // NEON_HI: Neon's save ends at 0xF00000, programs may follow
-    const residentBanks = root.ParamixResidentBanks;
+    const residentBanks = root.ParaLabResidentBanks;
     const targetResidents = mainOk && residentBanks?.inspect(img);
     if (mainOk && residentBanks) for (const s of residentBanks.hookPages) {
       if (s < 0x90000 && changed.has(s)) view.set(await dev.read(s, SECTOR), s);
@@ -1592,8 +1594,10 @@ function keepPlan(F, E, menu, opts = {}) {
     if (fd && (fd.flags & 1)) {
       const at = (f, i) => (F.slotAddr ? F.slotAddr(f, i) : f.slotOff + i * f.slotSize);
       const slotRanges = f => F.slotRanges ? F.slotRanges(f) : Array.from({length:f.nslots},(_,i)=>[at(f,i),at(f,i)+f.slotSize]);
-      if (!importNeonItems && fi && (fi.flags & 1) && fi.slotOff === fd.slotOff && fi.slotSize === fd.slotSize && fi.nslots === fd.nslots && (fi.slotOff2 || 0) === (fd.slotOff2 || 0) && (fi.slotN1 || 0) === (fd.slotN1 || 0) && (fi.poolExtraOff || 0) === (fd.poolExtraOff || 0) && (fi.poolExtraPages || 0) === (fd.poolExtraPages || 0)) {
-        ranges.push(...slotRanges(fd));
+      const deviceSlots = slotRanges(fd), imageSlots = fi && (fi.flags & 1) ? slotRanges(fi) : [];
+      if (!importNeonItems && deviceSlots.length === imageSlots.length &&
+          deviceSlots.every(([a, b], i) => a === imageSlots[i][0] && b === imageSlots[i][1])) {
+        ranges.push(...deviceSlots);
       }
       else if (fi && (fi.flags & 1) && F.slotReadAsync) {
         // other layout: copy every stored field into the new slots (shared pool, 1.2.12)
@@ -1614,7 +1618,7 @@ function keepPlan(F, E, menu, opts = {}) {
           slots.push([idx, s]);
         }
         // the device's saves replace whatever the new image carries in the slots
-        for (const [a,b] of slotRanges(fi)) image.fill(0xFF,a,b);
+        for (const [a,b] of imageSlots) image.fill(0xFF,a,b);
         const used = new Set();
         for (const [idx, s] of slots) {
           try {
@@ -1628,7 +1632,7 @@ function keepPlan(F, E, menu, opts = {}) {
             throw fe(canDefer ? 'slotResidentBankSpace' : 'slotSpace', { f: s.field });
           }
         }
-        for (const [from,to] of slotRanges(fi)) for (let a=from;a<to;a+=SECTOR) if (crc32(image,a,SECTOR)!==crc32(img,a,SECTOR)) changed.add(a);
+        for (const [from,to] of imageSlots) for (let a=from;a<to;a+=SECTOR) if (crc32(image,a,SECTOR)!==crc32(img,a,SECTOR)) changed.add(a);
       } else {
         for (let i = 0; i < fd.nslots; i++) {
           const head = await dev.read(at(fd, i), SECTOR);
@@ -1968,6 +1972,6 @@ async function serialOpen(port, { raw = false } = {}) {
   return io;
 }
 
-root.ParamixFlash = { linkKey: LINK_KEY, rescueBlock, withRescue, batPic, batText, batFor, t18Relocate, RESCUE_OFF, PARA_RESCUE, connect, keepPlan, Link, Paradise, serialOpen, embedded, buildPdlo, crc32, sectorOrder, EDITIONS, MY_LAB_ON_PARADISE, FLASH_SIZE, BAUD, TimeoutError };
-if (typeof module !== 'undefined') module.exports = root.ParamixFlash;
+root.ParaLabFlash = { linkKey: LINK_KEY, rescueBlock, withRescue, batPic, batText, batFor, t18Relocate, RESCUE_OFF, PARA_RESCUE, connect, keepPlan, Link, Paradise, serialOpen, embedded, buildPdlo, crc32, sectorOrder, EDITIONS, MY_LAB_ON_PARADISE, FLASH_SIZE, BAUD, TimeoutError };
+if (typeof module !== 'undefined') module.exports = root.ParaLabFlash;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -6,8 +6,8 @@ MEMORY {
 SECTIONS {
   .text : {
     KEEP(*(.vectors))
-    KEEP(*(.pmxcfg))
-    KEEP(*(.pmxversion))
+    KEEP(*(.plcfg))
+    KEEP(*(.plversion))
     *(.text*)
     *(.rodata*)
     KEEP(*(.initcode))

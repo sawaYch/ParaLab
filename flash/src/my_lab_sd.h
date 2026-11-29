@@ -402,7 +402,7 @@ static const char *sd_check(SdFat *fs,const SdEntry *entry,SdWriteOptions option
       if(!sd_match(sec,sd_flash(off),SD_SECTOR)) return "DIFFERENT BOOT ROM";
     }
     if(off==SD_MENU && (rd32(sec+0x140)!=0x444C4546u || rd32(sec+0x160)!=0x36000u))
-      return "NEEDS MY LAB PARAMIX";
+      return "NEEDS MY LAB PARALAB";
     if(off>=SD_MENU && off<SD_MENU+0xE000u){
       /* The menu descriptor appears later in the file. Save the CRC at
        * each allowed length, in the reply buffer next to the header. */
@@ -410,7 +410,7 @@ static const char *sd_check(SdFat *fs,const SdEntry *entry,SdWriteOptions option
       ((u32*)(sd_header+SD_SECTOR))[(off-SD_MENU)/SD_SECTOR]=~menu_crc;
     }
     if(off==SD_META){
-      if(!sd_tag(sec+0x100,"PXMLAB02")) return "NEEDS MY LAB PARAMIX";
+      if(!sd_tag(sec+0x100,"PLMLAB02") && !sd_tag(sec+0x100,"PXMLAB02")) return "NEEDS MY LAB PARALAB";
       menu_length=rd32(sec+0x108);
       wanted_menu=rd32(sec+0x10C);
       if(!menu_length || menu_length>0xE000u || (menu_length&(SD_SECTOR-1)) ||

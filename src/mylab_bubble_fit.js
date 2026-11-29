@@ -1,7 +1,7 @@
 /* The bubble game uses a single transparent 32×32 cell for all its lanes. */
 (function(root) {
 'use strict';
-const C = root.ParamixCore || (typeof require === 'function' ? require('./core') : null);
+const C = root.ParaLabCore || (typeof require === 'function' ? require('./core') : null);
 const arc = 0x211000, backup = 0x1D4000, capacity = 4096, header = 16;
 const signature = [0x42,0x55,0x42,1];
 // The five original shades: b outline, c blue, d pink, e lilac, f highlight.
@@ -73,6 +73,6 @@ function apply(image, on) {
   entry.set(fitted);
   return image;
 }
-root.ParamixMyLabBubbleFit = {has,apply};
-if (typeof module !== 'undefined') module.exports = root.ParamixMyLabBubbleFit;
+root.ParaLabMyLabBubbleFit = {has,apply};
+if (typeof module !== 'undefined') module.exports = root.ParaLabMyLabBubbleFit;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

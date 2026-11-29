@@ -1,5 +1,5 @@
-#ifndef PARAMIX_LEGACY_LZ4_CELL_H
-#define PARAMIX_LEGACY_LZ4_CELL_H
+#ifndef PARALAB_LEGACY_LZ4_CELL_H
+#define PARALAB_LEGACY_LZ4_CELL_H
 #include <stdint.h>
 #define MAX_CELL_BYTES 0x4000u
 

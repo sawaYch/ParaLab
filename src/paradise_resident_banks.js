@@ -123,7 +123,7 @@ function validRecord(rom, at) {
   return sum === u32(rom, at);
 }
 function settings(rom) {
-  const S = root.ParamixSaves || (typeof require !== 'undefined' ? require('./saves.js') : null);
+  const S = root.ParaLabSaves || (typeof require !== 'undefined' ? require('./saves.js') : null);
   return [SETTINGS_A, SETTINGS_B].map(at => rom.subarray(at, at + PAGE)).find(page => S?.settingsOk(page));
 }
 function occupied(page, roster, index, version) {
@@ -202,6 +202,6 @@ const installed = rom => Boolean(inspect(rom));
 const codePage = rom => inspect(rom)?.page ?? null;
 const hookPages = [...new Set([...gen3Hooks, ...jadeHooks, jadeSwitch].map(([offset]) => offset & ~(PAGE - 1)))];
 const api = { address, markerAddress, committed, commitValue: MAGIC, ranges, hookPages, inspect, installed, needsInstall, codePage, apply, install: apply, migrate, migrateSave, strip, refresh, manifestVersion, initializeJade, JADE_ROSTER };
-root.ParamixResidentBanks = api;
+root.ParaLabResidentBanks = api;
 if (typeof module !== 'undefined') module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : window);

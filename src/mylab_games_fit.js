@@ -1,7 +1,7 @@
 /* Optional My Lab game layouts for the 128-column Paradise panel. */
 (function (root) {
 'use strict';
-const C = root.ParamixCore || (typeof require === 'function' ? require('./core') : null);
+const C = root.ParaLabCore || (typeof require === 'function' ? require('./core') : null);
 const cave = 0x1A6000, present = 0x1647A4, assets = 0x211000;
 const stockPresent = [0x39, 0xF0, 0x2C, 0xBC], fittedPresent = [0x41, 0xF0, 0x2C, 0xBC];
 // Compiled from feld/src/mylab_paradise/games_fit.c (build_games_fit.sh).
@@ -200,6 +200,6 @@ function apply(image, on) {
   image.set(next ? fittedPresent : stockPresent,present);
   return image;
 }
-root.ParamixMyLabGamesFit = { apply, has, enabled, upgradePresenter };
-if (typeof module !== 'undefined') module.exports = root.ParamixMyLabGamesFit;
+root.ParaLabMyLabGamesFit = { apply, has, enabled, upgradePresenter };
+if (typeof module !== 'undefined') module.exports = root.ParaLabMyLabGamesFit;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

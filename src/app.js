@@ -2,19 +2,19 @@
  * FileReader and the new ROM is offered as a download. Author: mameise */
 (function () {
 'use strict';
-const C = window.ParamixCore;
+const C = window.ParaLabCore;
 const LI = window.ParaLabItems;
-const E = window.ParamixEmu;
+const E = window.ParaLabEmu;
 const D = { embedded: () => null };
-const F = window.ParamixFeld;
-const S6 = window.ParamixSix;
-const RB = window.ParamixResidentBanks;
-const LZ = window.ParamixLegacyLz4;
-const NT = window.ParamixNeonTransplant;
-const LR = window.ParamixLabRelease;
-const SF = window.ParamixSpecialFood;
-const ML = window.ParamixMyLab;
-let MLM = window.ParamixMyLabMenu;
+const F = window.ParaLabFeld;
+const S6 = window.ParaLabSix;
+const RB = window.ParaLabResidentBanks;
+const LZ = window.ParaLabLegacyLz4;
+const NT = window.ParaLabNeonTransplant;
+const LR = window.ParaLabLabRelease;
+const SF = window.ParaLabSpecialFood;
+const ML = window.ParaLabMyLab;
+let MLM = window.ParaLabMyLabMenu;
 let ZH = window.ParaLabZh;
 let translationReady = !!ZH;
 const RL = window.ParaLabRomLocale;
@@ -24,7 +24,7 @@ const $ = (id) => document.getElementById(id);
 async function loadMyLabMenu() {
   if (!MLM) {
     await I18n.loadFeature('myLabMenu');
-    MLM = window.ParamixMyLabMenu;
+    MLM = window.ParaLabMyLabMenu;
   }
 }
 
@@ -78,10 +78,10 @@ new ResizeObserver(fitRomName).observe(romName);
 document.fonts.ready.then(fitRomName);
 
 // New/legacy ROMs start unchecked; retain an actually installed shortcut.
-function paramixShortcutOf(rom, menu) {
+function paralabShortcutOf(rom, menu) {
   if (!menu || (menu.flags & F.F_NO_SHORTCUT)) return false;
   try {
-    const home = window.ParamixHomeMenu.inspect(rom), settings = window.ParamixSettings.inspect(rom);
+    const home = window.ParaLabHomeMenu.inspect(rom), settings = window.ParaLabSettings.inspect(rom);
     return !!((home && !home.original) || (settings && (settings.flags & 2)));
   } catch (_) { return false; } // malformed helpers are refused by the ROM rebuild
 }
@@ -218,6 +218,7 @@ const T = {
     'Neon Planets character preview data is missing': '{editionNeon} character preview data is missing',
     'menu program too old for Neon Planets': 'menu program too old for {editionNeon}',
     neonProfileHint: 'Update the planet artwork in Tama Files.',
+    neonFoodCellHint: 'Add the original {editionNeon} food cell icons.',
     neonFilesInstallFail: 'Could not install the original Tama Files.',
     appsOnlyOn: 'Programs menu', appsOnlyHint: 'Open ParaLab alongside the {editionNeon} game to use programs and the Flash Tool.', neonSaves: 'Three {editionNeon} save slots', neonSaveFields: 'New saves use the game’s setup. The game unlocks fields with progress.', neonSaveFull: 'Writing a {editionNeon} menu slot requires a complete .sav backup.',
     neonTamaOn: 'Edit your Tamagotchi from the Programs menu',
@@ -348,7 +349,7 @@ const T = {
     cleanOn: 'Without the Paradise (clean ROM)', cleanClock: 'Set the clock at the start', cleanClockHint: 'When the clock is missing (new batteries), the menu asks for it when switched on. Without: set the clock in the menu under SETTINGS or in each emulator itself.', emuClockOff: 'Only with "Set the clock at the start" (tab Menu).', emuSess: 'Remember where you left off', emuSessHint: 'The next start continues right there. Without: the game starts anew and loads its own save, as the real device does.', ruleClean: 'Without the Paradise: all programs go to the menu, almost the whole flash is theirs.', cleanHint: 'No Paradise on the device any more, only the menu with your programs. Almost the whole 16 MB is free.', cleanUse: 'After switching on the menu comes up right away. On the first start you set the clock, later under SETTINGS. Leave a program as usual.', cleanWarn: 'The Paradise and its save are lost when writing. Make a backup first.', cleanNoDoom: 'DOOM does not work without the Paradise yet. Please remove DOOM.', doomOne: 'DOOM goes into the menu only once.', cleanSure: 'The device has the Paradise on it. It is deleted, with its save. Do you have a backup of the device? Go on?', cleanLoaded: 'ROM without the Paradise ({ed}) loaded: {n} programs.',
     launchOn: 'Start device for programs only', launchHint: 'The device opens its installed programs after setup.', launchUse: 'After switching on and setting the clock the menu comes up. Wheel selects, B starts. Leave a program as usual, then the menu comes up again.', launchOld: 'This ROM is a start device. Load the original ROM for a normal Paradise.', launchNeed: 'This startup mode requires an installed program.', launchSix: 'A start device does not go with six fields built in. Please load the original ROM.', planLaunch: 'Start device',
     tamaOnHelp: 'Change your Tamagotchi’s level, adjust its care or choose a different character.',
-    tabFeld: 'Menu', feldOn: 'Multiple Save Slots', bagOn: 'Items and Tamapoints', tamaOn: 'Tamagotchi Editor', paramixShortcut: 'Add PARALAB at the end of the game menu', paramixShortcutHint: 'Optional. A + C on the home screen remains available.', gplayOn: 'Play time earns Tamapoints', gplayHint: 'DOOM, Wolfenstein, Game Boy, Master System, Pokémon mini and Arduboy: 10 Tamapoints per minute of play, when going back to the Paradise.', saveSlot: 'Save {n}',
+    tabFeld: 'Menu', feldOn: 'Multiple Save Slots', bagOn: 'Items and Tamapoints', tamaOn: 'Tamagotchi Editor', paralabShortcut: 'Add PARALAB at the end of the game menu', paralabShortcutHint: 'Optional. A + C on the home screen remains available.', gplayOn: 'Play time earns Tamapoints', gplayHint: 'DOOM, Wolfenstein, Game Boy, Master System, Pokémon mini and Arduboy: 10 Tamapoints per minute of play, when going back to the Paradise.', saveSlot: 'Save {n}',
     sixOn: 'All 6 fields', sixPick: 'Choose {editionLand}, {editionWater} or {editionSky} ROM', sixRepairPick: 'Repair walking graphics…', sixHint: 'Adds Land, Water and Sky to {editionTropics} and {editionGlacier}. The field pictures come from your own {editionLand}, {editionWater} or {editionSky} ROM. All ten Lab games are available in every field.',
     sixSourceReady: 'Source ROM selected: {name}',
     'more fields need a Tropical, Glacier or Jade Forest ROM with the original firmware': 'More fields need a {editionTropics}, {editionGlacier} or {editionJade} ROM with the original firmware',
@@ -360,12 +361,12 @@ const T = {
     feldUse: 'Open: hold A and C together on the home screen. Wheel selects, B confirms, C goes back.',
     feldNo: 'Field switch works with {editionLand}, {editionWater}, {editionSky} (among each other) and {editionTropics}, {editionGlacier} (among each other).', feldMissing: 'This build does not contain the menu.',
     feldCur: 'Active field: {f}.', feldList: 'Selectable: {s}.', feldStored: 'Saved: {s}.', feldFail: 'Menu not built in: {e}', feldUnknown: 'Edition not recognised.',
-    tabWolf: 'Wolf3D', wolfPick: 'Choose game files', wolfHint: 'Choose all files of Wolfenstein 3D together: shareware (.WL1), full version (.WL6) or Spear of Destiny (.SOD). The game goes into the Paramix menu.', wolfNone: 'No game files chosen yet.', wolfShare: 'Shareware', wolfFull: 'Full version', wolfEps: '{n} episodes', wolfEp1: '1 episode', wolfBad: 'Wolfenstein 3D: {e}', wolfNoMain: 'Wolfenstein 3D only in the menu', wolfTurn: 'Turn per wheel step', wolfFixed: 'Always the same: A+C menu. Back (the game is saved): as set in the Menu tab under "Back from programs".', wolfOne: 'There is only one Wolfenstein 3D and one Spear of Destiny in the menu, the new one replaces the old one.', wolfSodN: '21 floors',
-    tabGb: 'Game Boy / Color', gbNoMain: 'Game Boy only in the menu', gbPick: 'Choose Games (.gb, .gbc)', gbHint: 'The games go into the Paramix menu. On the device: A+B+C together opens the settings (also Select and sound). Hold the wheel for 2 s to save and go back, the next start continues there. Two Paradise plugged together at the top work like a link cable, e.g. to trade Pokémon.', gbNone2: 'No game chosen yet.', gbKeysTitle: 'Keys', gbKeysDef: 'Default', gbKeysMiss: 'Not assigned: {n}', gbNone: '–', gbRight: 'Right', gbLeft: 'Left', gbUp: 'Up', gbDown: 'Down', gbInA: 'Key A', gbInB: 'Key B', gbInC: 'Key C', gbInWp: 'Wheel press', gbInWu: 'Wheel up', gbInWd: 'Wheel down', gbInAC: 'A + C', gbInBC: 'B + C', gbInAB: 'A + B', gbBad: '{f}: not a Game Boy game', gbColor: '{f}: Game Boy Color only, that does not work', gbNeedRom: 'Open a ROM first (or read it from the device).', t7Old: '{n}: old version, the save can be lost when the battery is changed. Write it again now with "Keep saves".', t18Broken: 'Tama Meets is damaged. Remove Tama Meets and add the firmware again, then write without "Keep saves".', t18Clash: 'the main program would need the room of Tama Meets. Remove Tama Meets first.', tabSms: 'Master System / Game Gear', tabPm: 'Pokémon mini', smsNoMain: 'Master System and Game Gear only in the menu', pmNoMain: 'Pokémon mini only in the menu', abNoMain: 'Arduboy only in the menu', planAb: 'Arduboy', segAb: 'Arduboy', tabAb: 'Arduboy', abPick: 'Choose Games (.hex, .zip)', abHint: 'The games go into the Paramix menu. On the device: A+B+C together opens the settings (also picture size and sound). Hold the wheel for 2 s to save and go back, the next start continues there.', abBad: '{f}: not an Arduboy game', abBig: '{f}: too big for the Arduboy', smsPick: 'Choose Games (.sms, .gg)', smsHint: 'The games go into the Paramix menu. On the device: A+B+C together opens the settings (also Pause and sound). Hold the wheel for 2 s to save and go back, the next start continues there.', smsBad: '{f}: not a Master System or Game Gear game', smsGG: '{f}: Game Gear game, that does not work', smsB1: 'Button 1', smsB2: 'Button 2', smsPause: 'Pause / Start', pmPick: 'Choose Games (.min, .zip)', pmHint: 'The games go into the Paramix menu. On the device: A+B+C together opens the settings (also Power and sound). Hold the wheel for 2 s to save and go back, the next start continues there.', pmBad: '{f}: not a Pokémon mini game', pmBig: '{f}: bigger than 1 MB, that does not work', pmBiosPick: 'Choose Own BIOS', pmBiosDel: 'Remove Own BIOS', pmBiosFree: 'Without an own BIOS the free BIOS of PokeMini runs. Some games run better with the real BIOS.', pmBiosOwn: 'Own BIOS chosen, it is used for all Pokémon mini games.', pmBiosBad: '{f}: not a Pokémon mini BIOS', pmA: 'A', pmB: 'B', pmC: 'C', pmPower: 'Power', pmShake: 'Shake',
+    tabWolf: 'Wolf3D', wolfPick: 'Choose game files', wolfHint: 'Choose all files of Wolfenstein 3D together: shareware (.WL1), full version (.WL6) or Spear of Destiny (.SOD). The game goes into the ParaLab menu.', wolfNone: 'No game files chosen yet.', wolfShare: 'Shareware', wolfFull: 'Full version', wolfEps: '{n} episodes', wolfEp1: '1 episode', wolfBad: 'Wolfenstein 3D: {e}', wolfNoMain: 'Wolfenstein 3D only in the menu', wolfTurn: 'Turn per wheel step', wolfFixed: 'Always the same: A+C menu. Back (the game is saved): as set in the Menu tab under "Back from programs".', wolfOne: 'There is only one Wolfenstein 3D and one Spear of Destiny in the menu, the new one replaces the old one.', wolfSodN: '21 floors',
+    tabGb: 'Game Boy / Color', gbNoMain: 'Game Boy only in the menu', gbPick: 'Choose Games (.gb, .gbc)', gbHint: 'The games go into the ParaLab menu. On the device: A+B+C together opens the settings (also Select and sound). Hold the wheel for 2 s to save and go back, the next start continues there. Two Paradise plugged together at the top work like a link cable, e.g. to trade Pokémon.', gbNone2: 'No game chosen yet.', gbKeysTitle: 'Keys', gbKeysDef: 'Default', gbKeysMiss: 'Not assigned: {n}', gbNone: '–', gbRight: 'Right', gbLeft: 'Left', gbUp: 'Up', gbDown: 'Down', gbInA: 'Key A', gbInB: 'Key B', gbInC: 'Key C', gbInWp: 'Wheel press', gbInWu: 'Wheel up', gbInWd: 'Wheel down', gbInAC: 'A + C', gbInBC: 'B + C', gbInAB: 'A + B', gbBad: '{f}: not a Game Boy game', gbColor: '{f}: Game Boy Color only, that does not work', gbNeedRom: 'Open a ROM first (or read it from the device).', t7Old: '{n}: old version, the save can be lost when the battery is changed. Write it again now with "Keep saves".', t18Broken: 'Tama Meets is damaged. Remove Tama Meets and add the firmware again, then write without "Keep saves".', t18Clash: 'the main program would need the room of Tama Meets. Remove Tama Meets first.', tabSms: 'Master System / Game Gear', tabPm: 'Pokémon mini', smsNoMain: 'Master System and Game Gear only in the menu', pmNoMain: 'Pokémon mini only in the menu', abNoMain: 'Arduboy only in the menu', planAb: 'Arduboy', segAb: 'Arduboy', tabAb: 'Arduboy', abPick: 'Choose Games (.hex, .zip)', abHint: 'The games go into the ParaLab menu. On the device: A+B+C together opens the settings (also picture size and sound). Hold the wheel for 2 s to save and go back, the next start continues there.', abBad: '{f}: not an Arduboy game', abBig: '{f}: too big for the Arduboy', smsPick: 'Choose Games (.sms, .gg)', smsHint: 'The games go into the ParaLab menu. On the device: A+B+C together opens the settings (also Pause and sound). Hold the wheel for 2 s to save and go back, the next start continues there.', smsBad: '{f}: not a Master System or Game Gear game', smsGG: '{f}: Game Gear game, that does not work', smsB1: 'Button 1', smsB2: 'Button 2', smsPause: 'Pause / Start', pmPick: 'Choose Games (.min, .zip)', pmHint: 'The games go into the ParaLab menu. On the device: A+B+C together opens the settings (also Power and sound). Hold the wheel for 2 s to save and go back, the next start continues there.', pmBad: '{f}: not a Pokémon mini game', pmBig: '{f}: bigger than 1 MB, that does not work', pmBiosPick: 'Choose Own BIOS', pmBiosDel: 'Remove Own BIOS', pmBiosFree: 'Without an own BIOS the free BIOS of PokeMini runs. Some games run better with the real BIOS.', pmBiosOwn: 'Own BIOS chosen, it is used for all Pokémon mini games.', pmBiosBad: '{f}: not a Pokémon mini BIOS', pmA: 'A', pmB: 'B', pmC: 'C', pmPower: 'Power', pmShake: 'Shake',
     tabFigs: 'Characters', tabAll: 'All Sprites', tabDim: 'Character Card', tabEmu: 'Emulator', tabDoom: 'DOOM',
     doomPick: 'Choose DOOM.WAD', doomEp: 'Episode', doomMusic: 'Music',
     doomHint: 'Builds DOOM into the ROM. Bring your own WAD, it stays on your computer.',
-    doomUse: 'Start: in the Paramix menu, with the Paradise also by holding A and C together on the home screen. Back: as set in the Menu tab under "Back from programs".',
+    doomUse: 'Start: in the ParaLab menu, with the Paradise also by holding A and C together on the home screen. Back: as set in the Menu tab under "Back from programs".',
     doomNone: 'No WAD chosen.', doomOk: 'WAD recognised ({eps}). DOOM is built in on save.', doomEpsHint: 'Without the Paradise: each ticked episode goes into the menu as its own entry (DOOM E1, DOOM E2 ...), with its own save.', doomWhole: 'Whole WAD as one entry', pwadPick: 'Choose extra WAD', pwadOff: 'Remove extra WADs', doomPwads: 'With: {n}.', pwadNeedD2: '{n} is for DOOM II: choose DOOM2.WAD first.', pwadNeedD1: '{n} is for DOOM or Ultimate DOOM: choose DOOM.WAD first.', doomPwadPara: 'Own episodes (like Sigil) only go without the Paradise.', doomPwadBig: '{n}: the maps {m} are probably too big for the Paradise\'s memory. DOOM then shows a line with a 9, holding the wheel 2 s goes back to the menu.', doomPwadHint: 'Own episodes (like Sigil) go into the menu as their own entry, tick them for that. Together with the whole WAD they are mostly too big.', doomD2Clean: 'DOOM II only goes into a ROM without the Paradise.', doomD2Hint: 'DOOM II goes into the menu as one entry. It needs almost all the room and only fits without music.', doomWholeHint: 'All episodes in one entry "DOOM", the episode is chosen in the game. Needs much less room than one by one.',
     doomBad: 'WAD not recognised: {e}', doomFail: 'DOOM not built in: {e}', doomMissing: 'This build does not contain the DOOM program.',
     doomBoth: 'Emulator and DOOM do not fit into one ROM together. Please choose only one.',
@@ -377,7 +378,7 @@ const T = {
     emuOk: 'Firmware recognised ({size}). It is built in on save.', emuBad: 'Firmware not recognised: {e}', t18Ok: 'TG18 firmware recognised (T18Emu, Meets/On). It is built in on save.', t18Has: 'This ROM contains T18Emu.', t18Use: 'Start: hold A and C together on the home screen. Back: hold the wheel (saves). If T18Emu hangs: start with A and C, release them, press the wheel within the first 3 seconds and confirm with A. The firmware then starts over from its own save. Experimental: the Tama still runs slower than the real one.',
     emuGone: 'The emulator is removed on save.', emuMissing: 'This build does not contain the emulator program.',
     emuFail: 'Emulator not built in: {e}', savedEmu: 'Saved: {name}',
-    t18Pics: 'Pictures for grow up', t18PicsPick: 'Choose Pictures', t18PicsDel: 'Remove Pictures', t18PicsOk: '{n} pictures taken.', t18PicsUnknown: '{f}: unknown name', t18PicsHint: 'On the device grow up then shows the picture of the choice. PNG files, name = character (e.g. Mametchi.png, Kuchipatchi.png) or its number (16.png). The folder erwachsen of the Android T18Emu works too: choose all files with erwachsen.json. Any size, scaled to 64x64.', t18Items: 'Items', t18ItemsPick: 'Choose MyMeets Files', t18ItemsNoSave: 'Items work once the game has run (read the ROM from the device).', t18ItemsHint: 'Items, room and Tamapoints go into the game\'s save. When written it replaces T18Emu\'s save on the device, even with "Keep saves". The Tama stays, the running state starts anew.', t18ItemsNone: 'No items found in the files.', t18ItemsOther: '{n} is for {m}, not for the Meets/On. It may not work there.', t18ItemsFull: 'no room left', mmTitle: 'MixingMeets (visit, marriage)', uartBusy: 'ParaLab is still connected to the dongle. The bridge does not work meanwhile.', uartFree: 'Release UART', uartFreed: 'Dongle released. Restart the Paradise so the game runs again.', uartRun: 'Wait until the device is done.', pairTitle: 'Connect two Paradise (visit, game)', pairHint: 'Plug both Paradise together at the top and start T18Emu on both. Then on both CONNECTION, TAMAGOTCHI and on as with two Tamas.', pairHintDigi: 'Plug both Paradise together at the top and start V1Emu with Digimon on both. Then choose and start the battle as with two real Digimon.', pairHintPs: 'Plug both Paradise together at the top and start TamaEmu (P\'s) on both. Then on both connection, たまごっちP\'s, あそぶ. On one あそびにいく, on the other ともだちをよぶ, ふたりで, a game, then B.', pairHintIdl: 'Plug both Paradise together at the top and start TamaEmu (iD L) on both. Then choose the connection in the game on both as with two real iD L.', pairHintV3: 'Plug both Paradise together at the top and start V3Emu on both. Then choose the connection in the game on both as with two real V3.', pairHintT7: 'Plug both Paradise together at the top and start T7Emu (Tama-Go) on both. Then on both connection, TAMA-GO, VISIT or GAME. Press B on the device that goes visiting.', mmLink: 'Paramix bridge', mmDrag: 'Drag it to the bookmarks bar, then click it on mixing-meets.com.', mmHint: '1. Drag the Paramix bridge button to the bookmarks bar once (Chrome or Edge).\n2. Disconnect ParaLab from the dongle (Release UART or close ParaLab). Dongle on the contacts as for flashing. On the Tama: CONNECTION, APP, VISIT (to bring it back: press A, GO BACK, YES).\n3. On mixing-meets.com open Connect or Return, click the bookmark, then Select Tamagotchi and choose the dongle.\nClick the bookmark again after every page change.', t7Gp: 'Gotchi Points', t7GpHint: 'Goes into the ROM like an imported save: the Tama stays, the running state starts anew (choose DOWNLOAD on the device).', t18KeepAsk: 'T18Emu: items or Tamapoints changed. Its save on the device is replaced by the one in the ROM (as read), even with "Keep saves". Go on?', t18ItemNo: 'No. {n}', t18ItemOk: '{n} is now in {k}.', t18Points: 'Tamapoints', t18A_food: 'Food', t18A_item: 'Items', t18A_acc: 'Accessories', t18A_room: 'Room', t18RoomBack: 'Remove Own Room', t18RoomBuiltin: 'built-in room', dlcPick: 'Add Download Content', dlcInfo: 'Show used slots', progMore: 'Settings and content', progMakeMain: 'Make it the main program', progIsMain: 'Main program', v1Ok: 'First Tamagotchi or Digimon recognised (V1Emu).', v3Ok: 'Tamagotchi Connection V3 recognised (V3Emu).', v3Use: 'Start: hold A and C together on the home screen. Wheel short: settings. Back: hold the wheel.', optVol: 'Volume', optVolN: 'normal', optVolQ: 'quiet', optVolL: 'loud', optOff: 'off', optDim: 'Brightness', optScr: 'Screen off after', optDev: 'Also on the device: press the wheel briefly. A change made there applies until you change it here again.', optScrToy: 'as on the Tama', v1Use: 'Start: hold A and C together on the home screen. Wheel short: settings. Turn the wheel: shake. Back: hold the wheel.', progNoMainDoom: 'DOOM is the main program. For another one remove DOOM first (×).', doomAutoHint: 'Hold the wheel for 2 s: back to the Paradise, it stays there.', progReplaced: '{n} is now the main program instead of {o}.', mainAuto: '{n} is now the first entry of the menu, only this way everything fits.', mainNoRoom: 'As the first entry about {k} KB of room are missing. It stays as it was.', appTwice: '{n} is already in.', progNoMainV1: 'V1Emu starts from the menu only', progNoMain: 'Only in a start device', progMainNow: '{n} is now the main program. The saves of the swapped programs start anew.', dlcLoading: 'Reading…', dlcNewArea: 'The memory of this emulator is laid out anew for it. Its save starts anew after writing.', dlcHint: 'Food, clothes, accessories, games etc. as .jpg download files or .zip. Several files at once work, on the P\'s always a whole VDP set.', dlcFreeN: '{n} free', dlcDel: 'remove', dlcK0: 'Meals', dlcK1: 'Snacks', dlcK2: 'Clothing', dlcK3: 'Accessories', dlcK4: 'Items', dlcK5: 'Daily items', dlcK6: 'Wallpapers', dlcK7: 'Games', dlcK8: 'Destinations', dlcK10: 'VDP recipes', dlcK15: 'Decorations', dlcK16: 'Coupons', dlcK17: 'Bingo', dlcK18: 'Gashapon', dlcK19: 'Characters', dlcOk: '{n} now sits in {k}, slot {s}.', dlcBad: '{f}: {e}', dlcGone: '{n} removed.',
+    t18Pics: 'Pictures for grow up', t18PicsPick: 'Choose Pictures', t18PicsDel: 'Remove Pictures', t18PicsOk: '{n} pictures taken.', t18PicsUnknown: '{f}: unknown name', t18PicsHint: 'On the device grow up then shows the picture of the choice. PNG files, name = character (e.g. Mametchi.png, Kuchipatchi.png) or its number (16.png). The folder erwachsen of the Android T18Emu works too: choose all files with erwachsen.json. Any size, scaled to 64x64.', t18Items: 'Items', t18ItemsPick: 'Choose MyMeets Files', t18ItemsNoSave: 'Items work once the game has run (read the ROM from the device).', t18ItemsHint: 'Items, room and Tamapoints go into the game\'s save. When written it replaces T18Emu\'s save on the device, even with "Keep saves". The Tama stays, the running state starts anew.', t18ItemsNone: 'No items found in the files.', t18ItemsOther: '{n} is for {m}, not for the Meets/On. It may not work there.', t18ItemsFull: 'no room left', mmTitle: 'MixingMeets (visit, marriage)', uartBusy: 'ParaLab is still connected to the dongle. The bridge does not work meanwhile.', uartFree: 'Release UART', uartFreed: 'Dongle released. Restart the Paradise so the game runs again.', uartRun: 'Wait until the device is done.', pairTitle: 'Connect two Paradise (visit, game)', pairHint: 'Plug both Paradise together at the top and start T18Emu on both. Then on both CONNECTION, TAMAGOTCHI and on as with two Tamas.', pairHintDigi: 'Plug both Paradise together at the top and start V1Emu with Digimon on both. Then choose and start the battle as with two real Digimon.', pairHintPs: 'Plug both Paradise together at the top and start TamaEmu (P\'s) on both. Then on both connection, たまごっちP\'s, あそぶ. On one あそびにいく, on the other ともだちをよぶ, ふたりで, a game, then B.', pairHintIdl: 'Plug both Paradise together at the top and start TamaEmu (iD L) on both. Then choose the connection in the game on both as with two real iD L.', pairHintV3: 'Plug both Paradise together at the top and start V3Emu on both. Then choose the connection in the game on both as with two real V3.', pairHintT7: 'Plug both Paradise together at the top and start T7Emu (Tama-Go) on both. Then on both connection, TAMA-GO, VISIT or GAME. Press B on the device that goes visiting.', mmLink: 'ParaLab bridge', mmDrag: 'Drag it to the bookmarks bar, then click it on mixing-meets.com.', mmHint: '1. Drag the ParaLab bridge button to the bookmarks bar once (Chrome or Edge).\n2. Disconnect ParaLab from the dongle (Release UART or close ParaLab). Dongle on the contacts as for flashing. On the Tama: CONNECTION, APP, VISIT (to bring it back: press A, GO BACK, YES).\n3. On mixing-meets.com open Connect or Return, click the bookmark, then Select Tamagotchi and choose the dongle.\nClick the bookmark again after every page change.', t7Gp: 'Gotchi Points', t7GpHint: 'Goes into the ROM like an imported save: the Tama stays, the running state starts anew (choose DOWNLOAD on the device).', t18KeepAsk: 'T18Emu: items or Tamapoints changed. Its save on the device is replaced by the one in the ROM (as read), even with "Keep saves". Go on?', t18ItemNo: 'No. {n}', t18ItemOk: '{n} is now in {k}.', t18Points: 'Tamapoints', t18A_food: 'Food', t18A_item: 'Items', t18A_acc: 'Accessories', t18A_room: 'Room', t18RoomBack: 'Remove Own Room', t18RoomBuiltin: 'built-in room', dlcPick: 'Add Download Content', dlcInfo: 'Show used slots', progMore: 'Settings and content', progMakeMain: 'Make it the main program', progIsMain: 'Main program', v1Ok: 'First Tamagotchi or Digimon recognised (V1Emu).', v3Ok: 'Tamagotchi Connection V3 recognised (V3Emu).', v3Use: 'Start: hold A and C together on the home screen. Wheel short: settings. Back: hold the wheel.', optVol: 'Volume', optVolN: 'normal', optVolQ: 'quiet', optVolL: 'loud', optOff: 'off', optDim: 'Brightness', optScr: 'Screen off after', optDev: 'Also on the device: press the wheel briefly. A change made there applies until you change it here again.', optScrToy: 'as on the Tama', v1Use: 'Start: hold A and C together on the home screen. Wheel short: settings. Turn the wheel: shake. Back: hold the wheel.', progNoMainDoom: 'DOOM is the main program. For another one remove DOOM first (×).', doomAutoHint: 'Hold the wheel for 2 s: back to the Paradise, it stays there.', progReplaced: '{n} is now the main program instead of {o}.', mainAuto: '{n} is now the first entry of the menu, only this way everything fits.', mainNoRoom: 'As the first entry about {k} KB of room are missing. It stays as it was.', appTwice: '{n} is already in.', progNoMainV1: 'V1Emu starts from the menu only', progNoMain: 'Only in a start device', progMainNow: '{n} is now the main program. The saves of the swapped programs start anew.', dlcLoading: 'Reading…', dlcNewArea: 'The memory of this emulator is laid out anew for it. Its save starts anew after writing.', dlcHint: 'Food, clothes, accessories, games etc. as .jpg download files or .zip. Several files at once work, on the P\'s always a whole VDP set.', dlcFreeN: '{n} free', dlcDel: 'remove', dlcK0: 'Meals', dlcK1: 'Snacks', dlcK2: 'Clothing', dlcK3: 'Accessories', dlcK4: 'Items', dlcK5: 'Daily items', dlcK6: 'Wallpapers', dlcK7: 'Games', dlcK8: 'Destinations', dlcK10: 'VDP recipes', dlcK15: 'Decorations', dlcK16: 'Coupons', dlcK17: 'Bingo', dlcK18: 'Gashapon', dlcK19: 'Characters', dlcOk: '{n} now sits in {k}, slot {s}.', dlcBad: '{f}: {e}', dlcGone: '{n} removed.',
     figField: 'Field:', figAll: 'All fields', zipField: 'Field as ZIP', fieldZipOk: '{f}: {n} characters and {s} pictures as ZIP.', fieldIn: 'Load Field from ZIP', fieldInBad: 'Not a field ZIP (field.json missing).', fieldInOk: '{src} applied to {dst}: {n} parts.', fieldInEyes: '{k} characters stay original, their eye images are too big here.', fieldInShared: 'Character group {n} has conflicting source images.',
     zipFigs: 'All Characters as ZIP', zipAll: 'All Sprites as ZIP', upload: 'Import Sheets…',
     numbers: 'Number Test ROM',
@@ -549,7 +550,7 @@ function applyLang() {
 }
 
 // ------------------------------------------------------------------ state
-const emptyRomState = () => ({ ctx: null, name: '', changed: new Map(), dim: null, open: null, zoom: 2, eyeOffsets: new Map(), eyeRects: new Map(), eyeLayer: false, fields: [], charNames: new Map(), paramixShortcut: false });
+const emptyRomState = () => ({ ctx: null, name: '', changed: new Map(), dim: null, open: null, zoom: 2, eyeOffsets: new Map(), eyeRects: new Map(), eyeLayer: false, fields: [], charNames: new Map(), paralabShortcut: false });
 let state = emptyRomState();
 const decodedSprites = new Map();
 const DECODED_SPRITE_BUDGET = 16 * 1024 * 1024;
@@ -722,7 +723,7 @@ async function readZipFile(file, include) {
   return C.zipRead(new Uint8Array(await file.arrayBuffer()), inflateRaw, undefined, include);
 }
 const pad4 = (n) => String(n).padStart(4, '0');
-const baseName = () => state.name.replace(/\.[^.]+$/, '').replace(/(_paramix|_emu|_t7|_t18|_doom_E\d|_felder|_fields|_4fields|_6fields|_neon-tama|_neon-items|_my-lab|_items|_start|_clean)+$/, '');
+const baseName = () => state.name.replace(/\.[^.]+$/, '').replace(/(_paralab|_paramix|_emu|_t7|_t18|_doom_E\d|_felder|_fields|_4fields|_6fields|_neon-tama|_neon-items|_my-lab|_items|_start|_clean)+$/, '');
 
 // --------------------------------------------------------------- Lab Items
 const labItemIcons = new WeakMap();
@@ -1055,7 +1056,7 @@ async function renderZhPanel(lab) {
     menu.textContent = { installed: t("Already installed"), available: t("Will be added on export"), unsupported: t("Unsupported firmware layout") }[info.runtimeLanguage];
   } else {
     let entry;
-    try { entry = window.ParamixSettings.inspect(rom); } catch (_) { entry = null; }
+    try { entry = window.ParaLabSettings.inspect(rom); } catch (_) { entry = null; }
     menu.textContent = entry ? (entry.flags & 1 ? t("Already installed") : t("Not installed")) : t("Not available for this firmware");
   }
   run.disabled = !info.checksumsOk || !info.signatureOk;
@@ -1939,12 +1940,19 @@ async function loadRom(file, stayOnDevice = false) {
     romLoading.close();
   }
 }
+// A ROM already converted to Traditional Chinese is read through the translation
+// fonts. Load them with the converter when ROM text is shown in Chinese.
+function loadRomTextFeatures() {
+  const features = ['textConversion'];
+  if (locale() === 'zh-Hant' || locale() === 'zh-Hans') features.push('translationFonts');
+  return Promise.all(features.map(name => I18n.loadFeature(name).catch(() => {})));
+}
 async function openRomWorkspace(buf, filename, stayOnDevice) {
   try {
     const lab = ML.openRom(buf, C, VIS);
     if (lab) {
       await showRomStage(t("Preparing the My Lab workspace…"));
-      await Promise.all([loadMyLabMenu(), I18n.loadFeature('textConversion').catch(() => {})]);
+      await Promise.all([loadMyLabMenu(), loadRomTextFeatures()]);
       showMyLabRom(lab, filename);
       if (!stayOnDevice) showDestination('workspace', true);
       return true;
@@ -1960,7 +1968,7 @@ async function openRomWorkspace(buf, filename, stayOnDevice) {
   if (clean) { const ed = F.edition(buf); ctx = { rom: buf, entries: [], files: [], groups: [], edition: ed ? (FL.EDITIONS[ed.id] || ed.id) : '?', editionId: ed?.id, limit: 0, clean: true }; }
   else try { ctx = C.openRom(buf); } catch (e) { toast(t('notRom', { e: em(e) }), true); return; }
   await showRomStage(t("Preparing the Paradise workspace…"));
-  await I18n.loadFeature('textConversion').catch(() => {});
+  await loadRomTextFeatures();
   closeDrawer();
   ctx.sourceRom = buf;
   if (!stayOnDevice) showDestination('workspace', true);
@@ -1997,14 +2005,14 @@ async function openRomWorkspace(buf, filename, stayOnDevice) {
   { const c = E.emuNfcGet(buf); state.emuNfc = c === null ? true : c; }
   state.emuOpt = E.emuOptGet(buf) || { vol: 0, dim: 0, off: 0 };
   { const fe = F.embedded(), f = fe && F.feldFind(buf, fe.stub);
-    state.feld = !!(f && (f.flags & F.F_FIELDS)); state.bag = !!(f && (f.flags & F.F_BAG)); state.tama = !!(f && (f.flags & (F.F_TAMA | F.F_NEON_TAMA))); state.paramixShortcut = paramixShortcutOf(buf, f); state.gplay = !!(f && (f.flags & F.F_GPLAY)); state.saves = true;
+    state.feld = !!(f && (f.flags & F.F_FIELDS)); state.bag = !!(f && (f.flags & F.F_BAG)); state.tama = !!(f && (f.flags & (F.F_TAMA | F.F_NEON_TAMA))); state.paralabShortcut = paralabShortcutOf(buf, f); state.gplay = !!(f && (f.flags & F.F_GPLAY)); state.saves = true;
     const care = F.careOptions(buf, f);
     state.autopilotInit = state.autopilot = !!(care & F.CARE_AUTOPILOT_PATCH);
     state.infiniteFuelInit = state.infiniteFuel = !!(care & F.CARE_FUEL_PATCH);
     state.keepAwakeInit = state.keepAwake = !!(f && (f.flags & F.F_KEEP_AWAKE));
     state.singleSlotToysInit = state.singleSlotToys = !!(f && (f.flags & F.F_SINGLE_SLOT_TOYS));
     state.appsOnly = !!(f && (f.flags & F.F_APPS)); state.appsOnlyInit = state.appsOnly;
-    state.feldInit = state.feld; state.bagInit = state.bag; state.tamaInit = state.tama; state.paramixShortcutInit = state.paramixShortcut; state.gplayInit = state.gplay; state.savesInit = true;
+    state.feldInit = state.feld; state.bagInit = state.bag; state.tamaInit = state.tama; state.paralabShortcutInit = state.paralabShortcut; state.gplayInit = state.gplay; state.savesInit = true;
     state.launch = !!(f && f.version >= 2 && (f.flags & F.F_LAUNCH)); state.launchInit = state.launch; state.launchMap = null;
     state.t18Few = false; state.exitKey = EXIT_KEY ? exitGet(buf) : 0; state.exitKeyInit = state.exitKey; if ($('exitKey')) $('exitKey').value = String(state.exitKey);
     state.extras = f ? E.appsRead(buf, F.feldApps(buf, fe.stub).apps).map((x) => sessKeep(x, x.kind === 'tama' ? { kind: 'tama', guest: x.guest, dev: x.dev, clock: x.clock, nfc: x.nfc, opt: x.opt, pack: x.pack } : x.kind === 't18' ? { kind: 't18', fw: x.fw, clock: x.clock, opt: x.opt, keepOff: x.off } : x.kind === 'v1' ? { kind: 'v1', rom: x.rom, clock: x.clock } : x.kind === 'gb' ? { kind: 'gb', rom: x.rom, keys: x.keys, inv: x.inv, save: x.save } : x.kind === 'sms' ? { kind: 'sms', rom: x.rom, title: x.title, gg: x.gg, keys: x.keys, inv: x.inv, save: x.save } : x.kind === 'ab' ? { kind: 'ab', rom: x.rom, title: x.title, keys: x.keys, inv: x.inv, save: x.save } : x.kind === 'pm' ? { kind: 'pm', rom: x.rom, title: x.title, keys: x.keys, inv: x.inv, save: x.save, bios: x.bios } : x.kind === 'wolf' ? { kind: 'wolf', pack: x.pack, keys: x.keys, save: x.save } : x.kind === 'doom' ? { kind: 'doom', mcu: x.mcu, keys: x.keys, keys0: JSON.stringify(x.keys), save: x.save, name: x.name, region: x.region } : { rom: x.rom, figs: x.figs || [], clock: x.clock })) : []; state.extrasDirty = false;
@@ -2037,7 +2045,7 @@ async function openRomWorkspace(buf, filename, stayOnDevice) {
         const embOld = { stub: fe.stub, oldStub: E.embedded() && E.embedded().stub };
         const fa = F.feldApps(buf, fe.stub), low = fa.apps.length ? Math.min(...fa.apps.map((a) => a.src - 0x10000000 + 0x11000)) : 0;
         const dl = f.version >= 7 ? (buf[f.off + 0x334] | buf[f.off + 0x335] << 8 | buf[f.off + 0x336] << 16 | buf[f.off + 0x337] << 24) >>> 0 : 0, dlo = dl ? dl - 0x10000000 + 0x11000 : 0;
-        const re = F.feldApply(F.feldStrip(buf, embOld, E), { fields: state.feld, bag: state.bag, tama: !neonRom() && state.tama, neonTama: neonRom() && state.tama, autopilot: state.autopilot, infiniteFuel: state.infiniteFuel, keepAwake: state.keepAwake, singleSlotToys: state.singleSlotToys, appsOnly: state.appsOnly, paramixShortcut: state.paramixShortcut, gplay: state.gplay, saves: state.saves, launch: state.launch, apps: fa.apps, name0: fa.name0, appsLow: low, dl, mainSrc: fa.mainSrc, auto: fa.auto, fieldNames: fieldTexts(buf).map((x) => x.name) }, F.feldSlots(buf, fe.stub), { feld: fe.feld, stub: fe.stub }, E);
+        const re = F.feldApply(F.feldStrip(buf, embOld, E), { fields: state.feld, bag: state.bag, tama: !neonRom() && state.tama, neonTama: neonRom() && state.tama, autopilot: state.autopilot, infiniteFuel: state.infiniteFuel, keepAwake: state.keepAwake, singleSlotToys: state.singleSlotToys, appsOnly: state.appsOnly, paralabShortcut: state.paralabShortcut, gplay: state.gplay, saves: state.saves, launch: state.launch, apps: fa.apps, name0: fa.name0, appsLow: low, dl, mainSrc: fa.mainSrc, auto: fa.auto, fieldNames: fieldTexts(buf).map((x) => x.name) }, F.feldSlots(buf, fe.stub), { feld: fe.feld, stub: fe.stub }, E);
         if (dlo) re.set(buf.subarray(dlo, dlo + 0x10000), dlo);   // the flash app stays where it is
         F.preserveMenuVersion(buf, re, f.off);
         state.feldStale = re.length !== buf.length || re.some((v, i) => v !== buf[i]);
@@ -2465,7 +2473,7 @@ $('btnZipField').onclick = () => busy(t("Exporting Field"), async () => {
   if (f.overlays.length) lines.push('map overlays: ' + f.overlays.map((i) => sheetName('spr', i)).join(' '));
   if (f.closeups.length) lines.push('close-up backgrounds: ' + f.closeups.map((i) => sheetName('spr', i)).join(' '));
   files.push({ name: 'contents.txt', data: new TextEncoder().encode(lines.join('\n') + '\n') });
-  const meta = { paramix: 'field', edition: state.ctx.edition, type: f.type, name: f.name, chars: f.chars.map((c) => ({ id: c.id, stage: c.stage, group: c.group })), maps: f.maps, overlays: f.overlays, closeups: f.closeups };
+  const meta = { paralab: 'field', edition: state.ctx.edition, type: f.type, name: f.name, chars: f.chars.map((c) => ({ id: c.id, stage: c.stage, group: c.group })), maps: f.maps, overlays: f.overlays, closeups: f.closeups };
   files.push({ name: 'field.json', data: new TextEncoder().encode(JSON.stringify(meta, null, 1)) });
   download(C.zipBuild(files), baseName() + '_' + f.name.toLowerCase() + '.zip', 'application/zip');
   toast(t('fieldZipOk', { f: f.name, n: f.chars.length, s: pics.length }));
@@ -2480,7 +2488,8 @@ $('fileField').onchange = (e) => {
     const z = await readZipFile(file, name => /(^|\/)field\.json$|\.png$/i.test(name));
     const by = new Map(z.map((x) => [x.name.split('/').pop(), x.data]));
     let meta = null; try { meta = JSON.parse(new TextDecoder().decode(by.get('field.json'))); } catch (err) { meta = null; }
-    if (!meta || meta.paramix !== 'field') { toast(t('fieldInBad'), true); return; }
+    // ParaLab 0.2.178 and earlier wrote `paramix` in field.json.
+    if (!meta || (meta.paralab !== 'field' && meta.paramix !== 'field')) { toast(t('fieldInBad'), true); return; }
     let n = 0, eyes = 0; const skip = [];
     const put = async (kind, srcIdx, dstIdx) => {
       const nm = sheetName(kind, srcIdx), data = by.get(nm); if (!data || dstIdx === undefined) return;
@@ -2930,8 +2939,8 @@ function renderPlan() {
     planWolf(),
     [t('planDoom'), st(doomOn, !!state.doom, kind === 1, state.doom ? (DOOM_EPS && doomFree() && state.doom.sel ? doomChip(state.doom) : 'E' + $('doomEp').value) + ($('doomMusic').checked ? ' + ' + t('doomMusic') : '') : ''), state.doom ? 'new' : doomOn ? 'keep' : kind === 1 ? 'del' : 'off'],
   ];
-  const menuOn = menuWanted(), parts = [state.appsOnly ? t('appsOnlyOn') : '', state.launch ? t('planLaunch') : '', state.feld ? t(neonRom() ? 'neonSaves' : 'feldOn') : '', state.bag ? t('bagOn') : '', state.tama ? t('tamaOn') : '', state.autopilot ? t('autopilotPatch') : '', state.infiniteFuel ? t('infiniteFuelPatch') : '', state.keepAwake ? t('keepAwakePatch') : '', state.singleSlotToys ? t('singleSlotToysPatch') : '', menuOn && state.paramixShortcut !== false && !state.launch && !state.clean && !state.ctx.clean ? t('paramixShortcut') : '', state.gplay ? t('gplayOn') : ''].filter(Boolean).join(', ');
-  const menuSame = state.appsOnly === state.appsOnlyInit && state.feld === state.feldInit && state.bag === state.bagInit && state.tama === state.tamaInit && optionalPatchesUnchanged() && state.paramixShortcut === state.paramixShortcutInit && !!state.gplay === !!state.gplayInit && state.saves === state.savesInit && state.launch === state.launchInit;
+  const menuOn = menuWanted(), parts = [state.appsOnly ? t('appsOnlyOn') : '', state.launch ? t('planLaunch') : '', state.feld ? t(neonRom() ? 'neonSaves' : 'feldOn') : '', state.bag ? t('bagOn') : '', state.tama ? t('tamaOn') : '', state.autopilot ? t('autopilotPatch') : '', state.infiniteFuel ? t('infiniteFuelPatch') : '', state.keepAwake ? t('keepAwakePatch') : '', state.singleSlotToys ? t('singleSlotToysPatch') : '', menuOn && state.paralabShortcut !== false && !state.launch && !state.clean && !state.ctx.clean ? t('paralabShortcut') : '', state.gplay ? t('gplayOn') : ''].filter(Boolean).join(', ');
+  const menuSame = state.appsOnly === state.appsOnlyInit && state.feld === state.feldInit && state.bag === state.bagInit && state.tama === state.tamaInit && optionalPatchesUnchanged() && state.paralabShortcut === state.paralabShortcutInit && !!state.gplay === !!state.gplayInit && state.saves === state.savesInit && state.launch === state.launchInit;
   if (state.clean) chips[0] = [t('planFig'), t('cleanOn'), state.cleanInit ? 'keep' : 'new'];
   chips.push([t('planMenu'), menuOn ? parts + (state.feldStale && menuSame ? ' (' + t('stUpd') + ')' : '') : (menuOld ? t('stDel') : t('stNone')), menuOn ? ((menuSame && !state.feldStale) ? 'keep' : 'new') : menuOld ? 'del' : 'off']);
   const sixIn = !!S6.sixInfo(rom);
@@ -3161,10 +3170,11 @@ function t18Nm(r) { return r.readable !== false || !r.cat ? r.name : t('t18ItemN
  * waits until the Tama reports its module set up (hello bit 0, CONNECTION, APP, VISIT) and says so; what went wrong
  * stays in the box (reported: "fail" on the Tama, nothing else known). */
 const BRIDGE_WAIT = true;
-function pmxBridge(bw) {
-  if (window.__pmxBridge) { alert('ParaLab: bridge already on'); return; }
+function plBridge(bw) {
+  // An older ParaLab bookmarklet sets __pmxBridge.
+  if (window.__plBridge || window.__pmxBridge) { alert('ParaLab: bridge already on'); return; }
   if (!navigator.serial) { alert('ParaLab: this browser has no Web Serial (Chrome or Edge on a computer)'); return; }
-  window.__pmxBridge = 1;
+  window.__plBridge = 1;
   const bn = document.createElement('div');
   bn.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:2147483647;background:#1d2b44;color:#fff;padding:8px 12px;border-radius:8px;font:13px/1.3 sans-serif;max-width:320px';
   let er = '';
@@ -3206,7 +3216,7 @@ function pmxBridge(bw) {
   const T = { uuid: FFF2, properties: { write: true, writeWithoutResponse: false, notify: false, read: false },
     writeValueWithResponse: write, writeValue: write, writeValueWithoutResponse: write };
   const svc = { uuid: FFF0, isPrimary: true, getCharacteristic: async (u) => { u = String(u).toLowerCase(); if (u.indexOf('fff1') >= 0) return R; if (u.indexOf('fff2') >= 0) return T; throw new Error('No characteristic ' + u); } };
-  const dev = { id: 'paramix', name: 'TMGC_meets', addEventListener: (ty, fn) => { if (ty === 'gattserverdisconnected') gone.push(fn); }, removeEventListener: () => {} };
+  const dev = { id: 'paralab', name: 'TMGC_meets', addEventListener: (ty, fn) => { if (ty === 'gattserverdisconnected') gone.push(fn); }, removeEventListener: () => {} };
   dev.gatt = { device: dev, connected: false,
     connect: async () => { await send(0x43, [1]); live = true; dev.gatt.connected = true; clearInterval(ping); ping = setInterval(() => { send(0x50, []).catch(() => {}); }, 1000); st('connected to the Paradise'); return dev.gatt; },
     disconnect: () => { if (writer) send(0x43, [0]).catch(() => {}); down(); },
@@ -3233,12 +3243,12 @@ function pmxBridge(bw) {
   catch (e) { alert('ParaLab: could not take over Bluetooth on this page'); }
   window.addEventListener('pagehide', () => { try { if (writer) writer.write(frame(0x43, [0])); } catch (e) {} });
 }
-function pmxBridgeHref() { return 'javascript:' + encodeURIComponent('(' + pmxBridge.toString() + ')(' + BRIDGE_WAIT + ')'); }
-window.pmxBridgeHref = pmxBridgeHref;   // for the test
-window.pmxTest = { uartWarnInto: (b) => uartWarnInto(b), devFree: () => devFree(), devRender: () => devRender(), dv: () => dv };
+function plBridgeHref() { return 'javascript:' + encodeURIComponent('(' + plBridge.toString() + ')(' + BRIDGE_WAIT + ')'); }
+window.plBridgeHref = plBridgeHref;   // for the test
+window.plTest = { uartWarnInto: (b) => uartWarnInto(b), devFree: () => devFree(), devRender: () => devRender(), dv: () => dv };
 function t18BridgeInto(box) {
   const h = document.createElement('h4'); h.className = 'subhead'; h.textContent = t('mmTitle'); box.appendChild(h);
-  const a = document.createElement('a'); a.className = 'btn small'; a.href = pmxBridgeHref(); a.textContent = t('mmLink'); a.onclick = (e) => { e.preventDefault(); toast(t('mmDrag')); };
+  const a = document.createElement('a'); a.className = 'btn small'; a.href = plBridgeHref(); a.textContent = t('mmLink'); a.onclick = (e) => { e.preventDefault(); toast(t('mmDrag')); };
   box.appendChild(a);
   const w = document.createElement('div'); w.className = 'hint'; w.style.whiteSpace = 'pre-line'; w.textContent = t(BRIDGE_WAIT ? 'mmHint2' : 'mmHint'); box.appendChild(w);
   uartWarnInto(box);
@@ -3679,10 +3689,10 @@ async function addExtra(g, fname, preset) {
   // outside a start device a colour Tama or TG18 only runs as the main program (A and C): it becomes the main one
   if (!state.launch && (x.kind === 'tama' || x.kind === 't18')) { busy(t("Updating Main Program"), () => makeMain(state.extras.length - 1)); return; }
   // 1.6.8: does it still fit? A trial build right away, not only when writing
-  const wasAppsOnly = state.appsOnly, wasShortcut = state.paramixShortcut;
-  if (neonRom() && !state.launch && !state.appsOnly) { state.appsOnly = true; state.paramixShortcut = true; }
+  const wasAppsOnly = state.appsOnly, wasShortcut = state.paralabShortcut;
+  if (neonRom() && !state.launch && !state.appsOnly) { state.appsOnly = true; state.paralabShortcut = true; }
   const f = await busy(t("Checking Available Space"), roomFit), k = f.k;
-  if (k || f.err) { state.appsOnly = wasAppsOnly; state.paramixShortcut = wasShortcut; state.extras = state.extras.filter((y) => y !== x); state.extrasDirty = true; renderEmu(); toast(k ? t('noRoomAdd', { n: E.extraName(x), k }) + (E.PACK_OPT && (state.extras || []).some((y) => y.kind === 'tama' && !y.pack) ? t('packTip') : '') : t('appFail', { e: f.err }), true); return; }
+  if (k || f.err) { state.appsOnly = wasAppsOnly; state.paralabShortcut = wasShortcut; state.extras = state.extras.filter((y) => y !== x); state.extrasDirty = true; renderEmu(); toast(k ? t('noRoomAdd', { n: E.extraName(x), k }) + (E.PACK_OPT && (state.extras || []).some((y) => y.kind === 'tama' && !y.pack) ? t('packTip') : '') : t('appFail', { e: f.err }), true); return; }
   renderEmu(); if (neonRom()) renderFeld();
 }
 $('btnT7Fig').onclick = () => $('fileT7Fig').click();
@@ -4544,9 +4554,9 @@ function renderFeld() {
   const tamaLabel = tm.parentNode.querySelector('[data-t]');
   tamaLabel.dataset.t = neon ? 'neonTamaOn' : 'tamaOn';
   tamaLabel.textContent = t(tamaLabel.dataset.t);
-  { const shortcut = $('paramixShortcut'), off = la || !!state.clean || !!state.ctx.clean;
-    shortcut.checked = state.paramixShortcut !== false && !off; shortcut.disabled = !fe || !ed || off || !menuWanted();
-    $('paramixShortcutRow').hidden = off; }
+  { const shortcut = $('paralabShortcut'), off = la || !!state.clean || !!state.ctx.clean;
+    shortcut.checked = state.paralabShortcut !== false && !off; shortcut.disabled = !fe || !ed || off || !menuWanted();
+    $('paralabShortcutRow').hidden = off; }
   const installedMenu = fe && F.feldFind(rom, fe.stub);
   const careSupport = fe && !la && !state.clean && !state.ctx.clean ? F.careSupport(rom, installedMenu) : 0;
   $('autopilotOn').checked = !!state.autopilot && !la;
@@ -4584,9 +4594,11 @@ function renderFeld() {
   const neonItems = !!NT?.itemsInstalled(rom);
   const neonNames = neonBuilt && NT.needsPlanetNames(rom);
   const neonProfiles = neonBuilt && NT.needsProfileSprites(rom);
+  const neonFoodCells = neonBuilt && NT.needsFoodCells(rom);
   $('neonDonorRow').hidden = !NT || !LZ || !ed || neon || la || !!state.clean ||
-    (neonBuilt && neonItems && !neonNames && !neonProfiles);
-  const neonHint = !neonBuilt ? 'neonDonorHint' : !neonItems ? 'neonItemsHint' : neonNames ? 'neonLocalizeHint' : 'neonProfileHint';
+    (neonBuilt && neonItems && !neonNames && !neonProfiles && !neonFoodCells);
+  const neonHint = !neonBuilt ? 'neonDonorHint' : !neonItems ? 'neonItemsHint' :
+    neonNames ? 'neonLocalizeHint' : neonProfiles ? 'neonProfileHint' : 'neonFoodCellHint';
   $('neonDonorStat').textContent = (state.neonDonor
     ? t('neonDonorReady', { name: state.neonDonor.name }) : t(neonHint));
   $('sixRow').hidden = !sixCan || la;
@@ -4595,12 +4607,13 @@ function renderFeld() {
   const sixAddToNeon = neonBuilt && !sixIn && S6.sixCan(rom);
   const sixLocked = sixUnavailable || (neonBuilt && !sixAddToNeon);
   const repairWalking = neonBuilt && S6.sixStale(si);
+  const repairMatching = S6.sixMatchingResultNeeded(rom);
   $('sixOn').checked = (sixIn && !state.sixOff) || !!state.six || !!state.sixWant;
   $('sixOn').disabled = sixLocked;
   if (neonBuilt && state.feldInit) box.disabled = true;
   const sixPick = $('btnSix');
-  sixPick.hidden = jade || (neonBuilt && !sixAddToNeon && !repairWalking) || (sixIn && !sixOld && sixSame(si));
-  sixPick.disabled = $('fileSix').disabled = sixUnavailable || (sixLocked && !repairWalking);
+  sixPick.hidden = jade || (!repairMatching && ((neonBuilt && !sixAddToNeon && !repairWalking) || (sixIn && !sixOld && sixSame(si))));
+  sixPick.disabled = $('fileSix').disabled = sixUnavailable || (sixLocked && !repairWalking && !repairMatching);
   sixPick.dataset.t = repairWalking ? 'sixRepairPick' : 'sixPick';
   sixPick.textContent = t(sixPick.dataset.t);
   const sourceStatus = $('sixSourceStatus');
@@ -4610,6 +4623,7 @@ function renderFeld() {
   if (!$('sixRow').hidden && !sixPick.hidden && !sixPick.disabled && !state.six && !state.sixOff) {
     if (sixOld) attention.push('sixOld');
     else if (sixIn && !sixSame(si)) attention.push('sixPlanetNeed');
+    else if (repairMatching) attention.push('sixPick');
     else if (!sixIn && state.sixWant && S6.sixCan(rom)) attention.push('sixNeed');
   }
   if (!$('neonDonorRow').hidden && neonBuilt && !state.neonDonor) attention.push(neonHint);
@@ -4654,11 +4668,11 @@ function renderFeld() {
   renderMenuList('feldStat', [...(fe && ed ? [menuVersion ? menuStatus + ' · v' + menuVersion : menuStatus] : []), ...s.split('\n').filter(Boolean)]);
   renderPlan();
 }
-$('appsOnlyOn').onchange = (e) => { state.appsOnly = e.target.checked; if (state.appsOnly) state.paramixShortcut = true; else if (neonRom()) { state.tama = false; state.bag = false; state.autopilot = false; } renderFeld(); };
+$('appsOnlyOn').onchange = (e) => { state.appsOnly = e.target.checked; if (state.appsOnly) state.paralabShortcut = true; else if (neonRom()) { state.tama = false; state.bag = false; state.autopilot = false; } renderFeld(); };
 $('feldOn').onchange = (e) => {
   state.feld = e.target.checked;
   if (state.feld) measure('edit', 'menu');
-  if (state.feld && neonRom() && !state.appsOnly) { state.appsOnly = true; state.paramixShortcut = true; }
+  if (state.feld && neonRom() && !state.appsOnly) { state.appsOnly = true; state.paralabShortcut = true; }
   renderFeld();
 };
 $('exitKey').onchange = (e) => { state.exitKey = +e.target.value; renderPlan(); };
@@ -4725,20 +4739,20 @@ $('neonDonorFile').onchange = async (e) => {
 };
 $('bagOn').onchange = (e) => {
   state.bag = e.target.checked;
-  if (state.bag && neonRom() && !state.appsOnly) { state.appsOnly = true; state.paramixShortcut = true; }
+  if (state.bag && neonRom() && !state.appsOnly) { state.appsOnly = true; state.paralabShortcut = true; }
   renderFeld();
 };
 $('tamaOn').onchange = (e) => {
   state.tama = e.target.checked;
   if (!state.tama) state.autopilot = false;
-  if (state.tama && neonRom() && !state.appsOnly) { state.appsOnly = true; state.paramixShortcut = true; }
+  if (state.tama && neonRom() && !state.appsOnly) { state.appsOnly = true; state.paralabShortcut = true; }
   renderFeld();
 };
 $('autopilotOn').onchange = (e) => {
   state.autopilot = e.target.checked;
   if (state.autopilot) {
     state.tama = true;
-    if (neonRom() && !state.appsOnly) { state.appsOnly = true; state.paramixShortcut = true; }
+    if (neonRom() && !state.appsOnly) { state.appsOnly = true; state.paralabShortcut = true; }
   }
   renderFeld();
 };
@@ -4748,7 +4762,7 @@ $('infiniteFuelOn').onchange = (e) => {
 };
 $('keepAwakeOn').onchange = (e) => { state.keepAwake = e.target.checked; renderFeld(); };
 $('singleSlotToysOn').onchange = (e) => { state.singleSlotToys = e.target.checked; renderFeld(); };
-$('paramixShortcut').onchange = (e) => { state.paramixShortcut = e.target.checked; renderFeld(); };
+$('paralabShortcut').onchange = (e) => { state.paralabShortcut = e.target.checked; renderFeld(); };
 $('gplayOn').onchange = (e) => { state.gplay = e.target.checked; renderFeld(); };
 
 /* Build the new ROM from the loaded one and everything chosen in the tabs.
@@ -4879,12 +4893,15 @@ async function composeRom({ deferResidentBanks = false, confirmResidentFallback 
 async function composeBaseRom(deferResidentBanks = false) {
   if (CLEAN_ROM && state.clean) return composeClean();
   const keysDirty = !state.doom && doomInstalled() && state.doomKeys && D.doomKeysGet(state.ctx.rom) && JSON.stringify(state.doomKeys) !== JSON.stringify(D.doomKeysGet(state.ctx.rom));
-  const si0 = S6.sixInfo(state.ctx.rom), sixUp = (!!si0 && (si0.version < S6.VERSION || !sixSame(si0)) && !S6.sixNeedsSource(state.ctx.rom)) || sixDnaUp(si0) || S6.sixFieldsUpdateNeeded(state.ctx.rom) || S6.sixLabGamesUpdateNeeded(state.ctx.rom) || S6.sixShopUpdateNeeded(state.ctx.rom);
+  const si0 = S6.sixInfo(state.ctx.rom);
+  const sixUp = (!!si0 && (si0.version < S6.VERSION || !sixSame(si0)) && !S6.sixNeedsSource(state.ctx.rom)) ||
+    sixDnaUp(si0) || S6.sixFieldsUpdateNeeded(state.ctx.rom) || S6.sixLabGamesUpdateNeeded(state.ctx.rom) ||
+    S6.sixShopUpdateNeeded(state.ctx.rom) || S6.sixSceneUpdateNeeded(state.ctx.rom);
   const emuUp = emuUpPending();
   const codecUp = LZ?.updateNeeded(state.ctx.rom);
   const growthUp = NT?.growthUpdateNeeded(state.ctx.rom);
   const residentBanksUp = deferResidentBanks ? RB?.installed(state.ctx.rom) : RB?.needsInstall(state.ctx.rom);
-  if (!state.changed.size && !state.t7save && !state.emu && !state.emuRemove && !state.doom && !keysDirty && !emuUp && !codecUp && !emuAutoDirty() && !state.six && !state.neonDonor && !state.labRelease && !state.specialFood && !sixUp && !growthUp && !residentBanksUp && !(state.sixWant && !S6.sixInfo(state.ctx.rom)) && state.appsOnly === state.appsOnlyInit && state.feld === state.feldInit && state.bag === state.bagInit && state.tama === state.tamaInit && optionalPatchesUnchanged() && state.paramixShortcut === state.paramixShortcutInit && !!state.gplay === !!state.gplayInit && state.saves === state.savesInit && state.launch === state.launchInit && (state.exitKey || 0) === (state.exitKeyInit || 0) && !state.feldStale && !state.extrasDirty && !state.mainDirty && !state.extrasUp && !state.t7saveX && !state.saveIn && !state.sixOff && !state.petDirty && !state.residentDirty && !state.t18Dirty && !state.t18PicsDirty && !(state.texts && state.texts.size) && !(state.eyeShift && state.eyeShift.size) && !(state.mouthShift && state.mouthShift.size) && !(state.poseAdj && state.poseAdj.size)) {
+  if (!state.changed.size && !state.t7save && !state.emu && !state.emuRemove && !state.doom && !keysDirty && !emuUp && !codecUp && !emuAutoDirty() && !state.six && !state.neonDonor && !state.labRelease && !state.specialFood && !sixUp && !growthUp && !residentBanksUp && !(state.sixWant && !S6.sixInfo(state.ctx.rom)) && state.appsOnly === state.appsOnlyInit && state.feld === state.feldInit && state.bag === state.bagInit && state.tama === state.tamaInit && optionalPatchesUnchanged() && state.paralabShortcut === state.paralabShortcutInit && !!state.gplay === !!state.gplayInit && state.saves === state.savesInit && state.launch === state.launchInit && (state.exitKey || 0) === (state.exitKeyInit || 0) && !state.feldStale && !state.extrasDirty && !state.mainDirty && !state.extrasUp && !state.t7saveX && !state.saveIn && !state.sixOff && !state.petDirty && !state.residentDirty && !state.t18Dirty && !state.t18PicsDirty && !(state.texts && state.texts.size) && !(state.eyeShift && state.eyeShift.size) && !(state.mouthShift && state.mouthShift.size) && !(state.poseAdj && state.poseAdj.size)) {
     try {
       const release = LR.upgrade(state.ctx.rom);
       const rom = SF.upgrade(release);
@@ -4991,7 +5008,11 @@ async function composeBaseRom(deferResidentBanks = false) {
   }
   if (S6.DNA && S6.sixInfo(rom)) rom = S6.sixDna(rom, S6.embedded(), true);
   if (S6.HUNT && S6.sixInfo(rom)) rom = S6.sixHunt(rom);   // 1.7.3 test23: egg hunt per field
-  try { rom = S6.sixShopUpdate(S6.sixLabGamesUpdate(rom, S6.embedded())); }
+  try {
+    const sixHelper = S6.embedded();
+    rom = S6.sixSceneUpdate(S6.sixShopUpdate(S6.sixLabGamesUpdate(rom, sixHelper)), sixHelper);
+    rom = S6.sixMatchingResultUpdate(rom, state.six);
+  }
   catch (e) { toast(t('sixFail', { e: em(e) }), true); return null; }
   if (S6.sixInfo(rom)) rom = S6.sixFix(rom);   // the archive may have moved: rain pictures point to 0xF00000
   if (state.neonDonor) {
@@ -5011,6 +5032,7 @@ async function composeBaseRom(deferResidentBanks = false) {
         rom = NT.transplantItems(rom, state.neonDonor.rom).rom;
         if (C.editionIdOf(rom) >= 5) feldSaved = NT.clearItemSaveSlots(feldSaved);
       }
+      rom = NT.updateFoodCells(rom, state.neonDonor.rom);
     } catch (e) { toast(t('neonDonorFail', { e: em(e) }), true); return null; }
   }
   if (NT?.growthUpdateNeeded(rom)) {
@@ -5083,7 +5105,7 @@ async function composeBaseRom(deferResidentBanks = false) {
   const mainSrcOf = () => { if (!state.launch || !state.mainPick || (a0Free() && !doomL)) return 0; const k = state.mainPick === 'emu' ? (mainX ? 0 : -1) : extrasL.indexOf(state.mainPick); return k >= 0 && apps[k] ? apps[k].src : 0; };
   const name0 = F.appKind(rom) === 1 ? 'DOOM' : state.emu && state.emu.guest ? E.tamaName(state.emu.guest, state.emu.dev) : (!state.emu && !state.emuRemove && fe && F.appKind(state.ctx.rom) === F.appKind(rom) && F.feldApps(state.ctx.rom, fe.stub).name0) || mainName(rom);
   if (fe && menuWanted()) {
-    try { rom = F.feldApply(rom, { fields: state.feld, bag: state.bag, tama: !neonRom() && state.tama, neonTama: neonRom() && state.tama, autopilot: state.autopilot, infiniteFuel: state.infiniteFuel, keepAwake: state.keepAwake, singleSlotToys: state.singleSlotToys, appsOnly: state.appsOnly, paramixShortcut: state.paramixShortcut, gplay: state.gplay && !state.clean, saves: state.saves, launch: !!state.launch, apps, name0, appsLow, dl, mainSrc: mainSrcOf(), auto: !!state.emuAuto, fieldNames: fieldTexts(rom).map((x) => x.name) }, feldSaved, { feld: fe.feld, stub: fe.stub }, E); }
+    try { rom = F.feldApply(rom, { fields: state.feld, bag: state.bag, tama: !neonRom() && state.tama, neonTama: neonRom() && state.tama, autopilot: state.autopilot, infiniteFuel: state.infiniteFuel, keepAwake: state.keepAwake, singleSlotToys: state.singleSlotToys, appsOnly: state.appsOnly, paralabShortcut: state.paralabShortcut, gplay: state.gplay && !state.clean, saves: state.saves, launch: !!state.launch, apps, name0, appsLow, dl, mainSrc: mainSrcOf(), auto: !!state.emuAuto, fieldNames: fieldTexts(rom).map((x) => x.name) }, feldSaved, { feld: fe.feld, stub: fe.stub }, E); }
     catch (e) {
       if (addingResidentBanks && e.code === 'slotPoolFull') {
         e.code = 'slotResidentBankSpace';
@@ -5118,7 +5140,7 @@ async function composeBaseRom(deferResidentBanks = false) {
   }
   try { rom = SF.upgrade(rom); }
   catch (e) { toast(t('labReleaseFail', { e: em(e) }), true); return null; }
-  const name = baseName() + (state.changed.size ? '_paramix' : '') + (state.emu ? (state.emu.v1 ? '_v1' : state.emu.t7 ? '_t7' : state.emu.t18 ? '_t18' : '_emu') : '') + (state.doom ? '_doom_E' + $('doomEp').value : '') + (S6.sixInfo(rom) ? (S6.kindOf(rom) === 'jade' ? '_4fields' : '_6fields') : state.feld ? '_fields' : '') + (NT?.installed?.(rom) ? '_neon-tama' : '') + (NT?.itemsInstalled?.(rom) ? '_neon-items' : '') + (state.bag ? '_items' : '') + (SF.installed(rom) ? '_special-food' : LR.installed(rom) ? '_my-lab' : '') + (state.launch ? '_start' : '') + '.bin';
+  const name = baseName() + (state.changed.size ? '_paralab' : '') + (state.emu ? (state.emu.v1 ? '_v1' : state.emu.t7 ? '_t7' : state.emu.t18 ? '_t18' : '_emu') : '') + (state.doom ? '_doom_E' + $('doomEp').value : '') + (S6.sixInfo(rom) ? (S6.kindOf(rom) === 'jade' ? '_4fields' : '_6fields') : state.feld ? '_fields' : '') + (NT?.installed?.(rom) ? '_neon-tama' : '') + (NT?.itemsInstalled?.(rom) ? '_neon-items' : '') + (state.bag ? '_items' : '') + (SF.installed(rom) ? '_special-food' : LR.installed(rom) ? '_my-lab' : '') + (state.launch ? '_start' : '') + '.bin';
   return { rom, name, res, fresh };
 }
 function romExportName(edition, features, date = new Date()) {
@@ -5149,7 +5171,7 @@ function paradiseExportFeatures() {
   if (state.singleSlotToys !== state.singleSlotToysInit) features.push('single-slot-toys');
   if (state.gplay !== state.gplayInit) features.push('games');
   if (state.appsOnly !== state.appsOnlyInit || state.launch !== state.launchInit ||
-      state.paramixShortcut !== state.paramixShortcutInit || state.exitKey !== state.exitKeyInit || state.feldStale)
+      state.paralabShortcut !== state.paralabShortcutInit || state.exitKey !== state.exitKeyInit || state.feldStale)
     features.push('menu');
   if (state.six || state.sixOff || (state.sixWant && !S6.sixInfo(state.ctx.rom))) features.push('fields');
   if (state.neonDonor) features.push('neon-content');
@@ -5223,7 +5245,7 @@ $('btnSave').onclick = () => busy(t("Exporting ROM"), async () => {
 });
 
 // ------------------------------------------------------------- device (UART)
-const FL = window.ParamixFlash;
+const FL = window.ParaLabFlash;
 const FLASH_TOOL_REVISION = Number('__FLASH_TOOL_REVISION__');
 const hasFlashApp = !!FL.embedded();
 let saveReadAfterConnect = false;
@@ -6087,7 +6109,7 @@ $('btnDevStop').onclick = async () => {
 };
 /* 1.6.9: simulated playdate partner for the Paradise (src/visit.js). Same link key and serial transport as the
  * flash app loader (src/flash.js). */
-const VIS = window.ParamixVisit;
+const VIS = window.ParaLabVisit;
 const COLLECTION_REFERENCE = /*__COLLECTION_REFERENCE__*/ {};
 function referenceCharacterName(id) {
   const names = COLLECTION_REFERENCE.characters[id]?.names || COLLECTION_REFERENCE.names[id];
@@ -6582,7 +6604,7 @@ function visCharacterParameters(prefix, view, playdate, hasPlanet) {
     );
     addNames(VIS_SCREENSHOT + 0x10, 'visPlanetNameSlot');
   }
-  if (playdate && (prefix === 'visPeer' || prefix === 'remotePlaydatePeer')) {
+  if (playdate && (prefix === 'visPeer' || remoteSidePrefixes.includes(prefix))) {
     const data = visView(playdate), base = VIS.GHOST_SIZE;
     rows.push(
       ['visDeviceUid', visHex(data.getUint32(base + 4, true), 8)],
@@ -6613,7 +6635,7 @@ function visCharacterLabels(prefix, bytes, name, playdate, planet, romType = pla
     info.push(prefix === 'visVisitor' ? t('visSourceDevice') + ' — ' + device : device);
   }
   info.push(t('visCharacterInfo', {
-    chara: visHex(view.getUint16(prefix === 'remotePlaydatePeer' ? 0x10a : 0x0c, true)), stage: view.getUint16(0xfc, true),
+    chara: visHex(view.getUint16(remoteSidePrefixes.includes(prefix) ? 0x10a : 0x0c, true)), stage: view.getUint16(0xfc, true),
   }));
   const fromRom = prefix === 'visVisitor' && VS.baseVisitor?.fromRom;
   const sourceRom = fromRom ? activeRom() : null;
@@ -7058,7 +7080,7 @@ $('btnVisCapture').onclick = () => {
   const date = new Date().toISOString().replace(/[:.]/g, '-');
   download(new Blob(VS.chunks, { type: 'application/octet-stream' }), 'playdate-incoming-' + date + '.bin');
 };
-function visKey() { return window.ParamixVisit.parseKey(FL.linkKey); }
+function visKey() { return window.ParaLabVisit.parseKey(FL.linkKey); }
 const VIS_MODES = {
   playdate: ['visStat', 'visTitle'], lab: ['labStat', 'labSend'], food: ['foodStat', 'foodTitle'],
   gift: ['giftStat'], item: ['itemStat'],
@@ -7120,7 +7142,19 @@ let remotePreviewKey = '';
 try { if (remoteLoopback) remotePreviewKey = sessionStorage.getItem(remotePreviewStorage) || ''; } catch {}
 delete window.ParaLabPlaydate.invite;
 const remotePlaydateNav = $('btnRemote');
-const remoteActivity = { 1: 'Playdate', 2: 'Gifts', 3: 'Download', 4: 'Minigame', 15: 'Factory Test' };
+const remoteActivity = { 1: 'Playdate', 2: 'Gifts', 3: 'Download', 4: 'Minigame', 5: 'Special Food', 6: 'Release to My Lab', 15: 'Factory Test' };
+const remoteSidePrefixes = ['remotePlaydateLocal', 'remotePlaydatePeer'];
+for (const prefix of remoteSidePrefixes) {
+  const preview = $('remoteCharacterPreview').content.cloneNode(true);
+  for (const node of preview.querySelectorAll('[id], [aria-labelledby]')) {
+    for (const attribute of ['id', 'aria-labelledby']) {
+      if (node.hasAttribute(attribute)) {
+        node.setAttribute(attribute, node.getAttribute(attribute).replaceAll('remotePlaydatePeer', prefix));
+      }
+    }
+  }
+  $(prefix + 'Preview').append(preview);
+}
 const remoteStatus = {
   opening: 'Opening the USB adapter…',
   connecting: 'Connecting to the relay…',
@@ -7130,7 +7164,7 @@ const remoteStatus = {
   joinChallenge: 'Verification could not be completed. Try joining the room again.',
   blocked: 'The other device sent data that Remote Connection does not forward. The room was closed.',
   waiting: 'Waiting for the other player.',
-  ready: 'Both players are ready. Choose the same connection activity on both devices, then follow the device prompts.',
+  ready: 'Both players are ready. Choose the connection activity and follow the prompts on each device.',
   lost: 'Remote connection ended. Create or join a room to try again.',
   adapter: 'The USB adapter disconnected or reported a serial error.',
   port: 'Could not open the USB adapter. Check its connection and close other serial tools.',
@@ -7265,6 +7299,7 @@ function renderRemotePlaydate() {
   if (output.textContent !== label) output.textContent = label;
   $('remoteRoomsTitle').textContent = t(status === 'ready' ? 'Connection Status' : 'Room');
   $('remotePlaydateDevices').hidden = !session?.bridge;
+  $('remoteConnection').toggleAttribute('data-connected', !!session?.bridge);
   renderRemotePlaydateEditions();
   const owner = dv.opening || dv.run || dv.io ? $('deviceTabUart') :
     VS.mode ? $(({ playdate: 'deviceTabPlaydate', lab: 'deviceTabLab', food: 'deviceTabFood', ...GAME_TRANSFER_TABS })[VS.mode]) : null;
@@ -7273,12 +7308,20 @@ function renderRemotePlaydate() {
     $('remotePlaydateUartHint').hidden = false;
     $('remotePlaydateUartHint').textContent = t('The USB firmware updater is using the adapter.');
   }
+  const watchdogHint = $('remotePlaydateWatchdog');
+  watchdogHint.hidden = !session?.watchdog;
+  watchdogHint.textContent = session?.watchdog ? t('Debug mode: a connection watchdog was triggered. The room stays open. See the UART log for details.') : '';
   const handshakeHint = $('remotePlaydateHandshakeHint');
-  const handshakeSide = remotePlaydate.findings?.handshakeSide;
-  handshakeHint.hidden = handshakeSide === undefined;
+  const { handshakeSide, protocolMismatch } = remotePlaydate.findings || {};
+  handshakeHint.hidden = handshakeSide === undefined || !!protocolMismatch;
   handshakeHint.textContent = handshakeSide === undefined ? '' : t(handshakeSide === 0
     ? 'The other device did not acknowledge the first packet. Check its connection screen and UART adapter.'
     : 'This device did not acknowledge the first packet. Check its connection screen and UART adapter.');
+  if (!handshakeHint.hidden) {
+    const slot = $(remoteSidePrefixes[1 - handshakeSide] + 'Preview');
+    if (slot.previousElementSibling !== handshakeHint) slot.before(handshakeHint);
+  }
+  renderRemoteDeviceProtocols();
   const input = $('remotePlaydateInviteUrl');
   if (input.value !== (session?.inviteUrl || '')) input.value = session?.inviteUrl || '';
   $('remotePlaydateInvite').hidden = !input.value;
@@ -7301,9 +7344,13 @@ function renderRemotePlaydate() {
 }
 
 function renderRemotePlaydateEditions() {
-  const editions = remotePlaydate.findings?.editions;
+  const { editions, paradiseSide } = remotePlaydate.findings || {};
   for (const [side, id] of ['remotePlaydateLocalEdition', 'remotePlaydatePeerEdition'].entries()) {
-    const edition = editions?.[side];
+    let edition = editions?.[side];
+    if (paradiseSide !== undefined) {
+      if (side !== paradiseSide) edition = 'my-lab';
+      else if (!edition || edition === 'my-lab') edition = 'paradise';
+    }
     const output = $(id);
     const name = edition ? I18n.edition(edition) : t('Edition not detected yet');
     if (output.textContent === name && output.firstElementChild?.dataset.edition === edition) continue;
@@ -7312,16 +7359,45 @@ function renderRemotePlaydateEditions() {
   }
 }
 
+function remoteProtocolLabel(kind) {
+  return remoteActivity[kind] ? t(remoteActivity[kind]) : t('Protocol type {type}', { type: visHex(kind, 1) });
+}
+
+function renderRemoteDeviceProtocols() {
+  const { protocolMismatch, protocolAttempts, protocolKinds } = remotePlaydate.findings || {};
+  $('remoteProtocolMismatch').hidden = !protocolMismatch;
+  $('remotePlaydateDevices').toggleAttribute('data-mismatch', !!protocolMismatch);
+  for (const [side, suffix] of ['Local', 'Peer'].entries()) {
+    const attempt = protocolAttempts?.[side];
+    const kind = protocolMismatch?.[side] || attempt?.kind || protocolKinds?.[side];
+    const field = $(side === 0 ? 'remoteLocalProtocol' : 'remoteOtherProtocol');
+    const label = kind ? remoteProtocolLabel(kind) : t('No activity detected');
+    if (field.textContent !== label) field.textContent = label;
+    const hint = $('remote' + suffix + 'Attempt');
+    const pending = !protocolMismatch && attempt && (!attempt.kind || protocolKinds?.[side] !== attempt.kind);
+    const message = pending ? t('Attempting connection…') : '';
+    hint.hidden = !message;
+    if (hint.textContent !== message) hint.textContent = message;
+  }
+}
+
 function renderRemotePlaydateFindings() {
   const { findings } = remotePlaydate;
   const kind = findings?.activity;
-  $('remotePlaydateFindings').hidden = !kind;
-  if (!kind) return;
-  $('remotePlaydateActivities').textContent = remoteActivity[kind] ? t(remoteActivity[kind]) :
-    t('Protocol type {type}', { type: visHex(kind, 1) });
-  const items = $('remotePlaydateItems');
-  items.hidden = !findings.items.size;
-  items.replaceChildren(...Array.from(findings.items.values(), ({ side, id, item }) => {
+  const visible = !!kind && !findings.protocolMismatch;
+  $('remotePlaydateFindings').hidden = !visible;
+  const result = $('remoteSpecialFoodResult');
+  result.hidden = !visible || findings.foodResult === undefined;
+  if (visible) {
+    $('remotePlaydateActivities').textContent = remoteProtocolLabel(kind);
+    if (!result.hidden) {
+      result.textContent = t(findings.foodResult ? 'Special Food accepted.' : 'Special Food declined.');
+      const slot = $(remoteSidePrefixes[findings.paradiseSide] + 'Preview');
+      if (slot.previousElementSibling !== result) slot.before(result);
+    }
+  }
+  const entries = [[], []];
+  if (visible) for (const { side, id, item } of findings.items.values()) {
     const entry = document.createElement('li');
     const icon = document.createElement('span'), content = document.createElement('div');
     const row = GIFT_BY_ID.get(id)?.row;
@@ -7332,11 +7408,10 @@ function renderRemotePlaydateFindings() {
     else if (id) renderGiftIcon(icon, id);
     if (item || id) entry.append(icon);
     entry.append(content);
-    const from = t(side === 0 ? 'Local device' : 'Other device');
     const name = item ? itemDisplayName(item) : id ? giftDisplayName(row, edition) : t('No gift given');
     const label = t(item ? 'Lab Item #{id}' : 'Gift #{id}', { id });
     const description = document.createElement('strong');
-    description.textContent = from + ' · ' + label + (name ? ' · ' + name : '');
+    description.textContent = label + (name ? ' · ' + name : '');
     content.append(description);
     if (item) {
       const catalog = deviceCatalogs.lab.data;
@@ -7354,33 +7429,60 @@ function renderRemotePlaydateFindings() {
       fillReferenceFacts(facts, giftPriceFacts(row, edition));
       content.append(facts);
     }
-    return entry;
-  }));
+    entries[side].push(entry);
+  }
+  for (const [side, id] of ['remotePlaydateLocalItems', 'remotePlaydateItems'].entries()) {
+    const items = $(id);
+    items.hidden = !entries[side].length;
+    items.replaceChildren(...entries[side]);
+  }
+}
+
+function resetRemoteCharacterPreviews() {
+  for (const prefix of remoteSidePrefixes) {
+    visStopAnimation(prefix);
+    $(prefix).hidden = true;
+  }
 }
 
 function noteRemotePlaydateActivity(session, kind, start = false) {
   const { findings, trace } = session;
   if (remotePlaydate.findings !== findings || (!start && kind === findings.activity)) return;
   findings.activity = kind;
+  findings.paradiseSide = undefined;
+  findings.foodResult = undefined;
   findings.items.clear();
-  findings.peer = null;
-  visStopAnimation('remotePlaydatePeer');
-  $('remotePlaydatePeer').hidden = true;
+  findings.previews.length = 0;
+  findings.protocolKinds.length = 0;
+  resetRemoteCharacterPreviews();
+  renderRemoteDeviceProtocols();
   if (kind) trace.add('ACTIVITY', undefined, remoteActivity[kind] || visHex(kind, 1));
+  renderRemotePlaydateEditions();
   renderRemotePlaydateFindings();
 }
 
 function renderRemotePlaydatePeerLabels() {
-  const peer = remotePlaydate.findings?.peer;
-  const prefix = 'remotePlaydatePeer';
-  if (!peer?.rendered) return;
-  visCharacterLabels(prefix, peer.bytes, null, peer.bytes, peer.planet);
-  visPlaybackLabel(prefix);
+  for (const [side, prefix] of remoteSidePrefixes.entries()) {
+    const preview = remotePlaydate.findings?.previews[side];
+    if (!preview?.rendered) continue;
+    for (const label of $(prefix).querySelectorAll('[data-t]')) {
+      const translated = t(label.dataset.t);
+      if (label.textContent !== translated) label.textContent = translated;
+    }
+    const playdate = preview.kind === 1 ? preview.bytes : undefined;
+    $(prefix + 'Title').textContent = t(playdate ? 'visCharacterPreview' :
+      preview.food ? 'Special Food Growth Result' : 'Character Sent to My Lab');
+    visCharacterLabels(prefix, preview.bytes, null, playdate, preview.planet);
+    if (preview.food) {
+      $(prefix + 'FoodName').textContent = displayName(fallback => RL.name(preview.food.names, gameLocale(), { fallback })) || t('Special Food');
+    }
+    visPlaybackLabel(prefix);
+  }
 }
 
-function inspectRemotePlaydatePacket(session, { side, kind, payload, romType }) {
+function inspectRemotePlaydatePacket(session, { side, kind, length, payload, romType, startsSession }) {
   const { findings, trace } = session;
-  if (!kind || remotePlaydate.findings !== findings) return;
+  if (!kind || remotePlaydate.findings !== findings || findings.protocolMismatch) return;
   if (romType !== undefined) {
     const edition = Object.keys(VIS.ED).find(key => VIS.ED[key] === romType);
     if (edition && findings.editions[side] !== edition) {
@@ -7390,25 +7492,61 @@ function inspectRemotePlaydatePacket(session, { side, kind, payload, romType }) 
     }
   }
   noteRemotePlaydateActivity(session, kind);
-  if (kind === 1) {
-    if (side !== 1 || !payload) return;
-    if (!VIS.verifyGhost(payload.subarray(0, VIS.GHOST_SIZE))) {
-      trace.add('PLAYDATE PREVIEW', undefined, 'Invalid character checksum or sprite table');
+  if (findings.protocolKinds[side] !== kind) {
+    findings.protocolKinds[side] = kind;
+    renderRemoteDeviceProtocols();
+  }
+  if ((kind === 5 || kind === 6) && startsSession && length === 2) {
+    findings.paradiseSide = side;
+    renderRemotePlaydateEditions();
+  }
+  if (kind === 5 && payload?.length === 2) {
+    const result = visView(payload).getUint16(0, true);
+    if (findings.previews[1 - side]?.kind === 5 && side === findings.paradiseSide && (result === 0 || result === 1)) {
+      findings.foodResult = result;
+      renderRemotePlaydateFindings();
+    }
+    return;
+  }
+  if (kind === 1 || kind === 5 || kind === 6) {
+    if (!payload) return;
+    let food;
+    if (kind === 5) {
+      try { food = VIS.readSpecialFood(payload, C); }
+      catch (error) {
+        trace.add('SPECIAL FOOD PREVIEW', undefined, error.message);
+        return;
+      }
+    }
+    const character = food ? food.ghost : payload.subarray(0, VIS.GHOST_SIZE);
+    if (!VIS.verifyGhost(character)) {
+      const event = { 1: 'PLAYDATE PREVIEW', 5: 'SPECIAL FOOD PREVIEW', 6: 'MY LAB RELEASE PREVIEW' }[kind];
+      trace.add(event, undefined, 'Invalid character checksum or sprite table');
       return;
     }
-    const peer = findings.peer = { bytes: payload };
+    const paradiseSide = kind === 5 ? 1 - side : side;
+    if (kind !== 1 && findings.paradiseSide !== paradiseSide) {
+      findings.paradiseSide = paradiseSide;
+      renderRemotePlaydateEditions();
+    }
+    const prefix = remoteSidePrefixes[side];
+    const peer = findings.previews[side] = { bytes: food ? character : payload, kind, food };
     // The preview must never delay the UART write path.
     window.requestIdleCallback(() => {
-      if (remotePlaydate.findings !== findings || findings.peer !== peer) return;
-      peer.planet = visPlanetImage(payload);
-      visCharacterImages('remotePlaydatePeer', payload, peer.planet);
+      if (remotePlaydate.findings !== findings || findings.previews[side] !== peer) return;
+      peer.planet = kind === 1 ? visPlanetImage(payload) : null;
+      visCharacterImages(prefix, peer.bytes, peer.planet);
+      const foodImage = food?.sprite ? visDecodeSprite(food.sprite)?.[0] : null;
+      visPicture(prefix + 'Food', foodImage);
+      $(prefix + 'Food').hidden = !food;
+      $(prefix + 'Food').querySelector('canvas').hidden = !foodImage;
       peer.rendered = true;
       renderRemotePlaydatePeerLabels();
-      $('remotePlaydatePeer').hidden = false;
+      $(prefix).hidden = false;
     });
     return;
   }
-  if (!payload || findings.items.size >= 32) return;
+  if (!payload || (kind !== 2 && kind !== 3) || findings.items.size >= 32) return;
   const item = kind === 3 ? LI.forTransfer(payload, C) : null;
   if (kind === 3 && !item) {
     trace.add('DOWNLOAD', undefined, 'No valid Lab Item ARC');
@@ -7458,21 +7596,32 @@ function formatRemoteBytes(bytes) {
 function renderRemotePlaydateStats() {
   const { session } = remotePlaydate;
   const stats = session?.bridge?.stats;
-  const output = $('remotePlaydateStats');
-  output.hidden = !stats;
-  if (!stats) {
-    output.textContent = '';
-    output.removeAttribute('title');
-    return;
+  const latency = $('remotePlaydateStats');
+  const rtt = stats && session.rtt !== undefined ? session.rtt + ' ms' : '—';
+  if (latency.textContent !== rtt) latency.textContent = rtt;
+  const now = performance.now();
+  const directions = [
+    ['remoteLocalTraffic', 'remoteTxLane', stats?.sentBytes, stats?.sentFrames],
+    ['remotePeerTraffic', 'remoteRxLane', stats?.receivedBytes, stats?.receivedFrames],
+  ];
+  for (const [side, [outputId, laneId, bytes, frames]] of directions.entries()) {
+    const lane = $(laneId);
+    if (stats && session.flowBytes[side] !== bytes) {
+      session.flowBytes[side] = bytes;
+      session.flowUntil[side] = now + 540;
+    }
+    lane.toggleAttribute('data-active', !!stats && session.flowUntil[side] > now);
+    const output = $(outputId);
+    const trafficKey = stats ? [locale(), bytes, frames].join('|') : '';
+    if (output.dataset.traffic === trafficKey) continue;
+    output.dataset.traffic = trafficKey;
+    const summary = stats ? t(frames === 1 ? '{bytes} · {count} frame' : '{bytes} · {count} frames', {
+      bytes: formatRemoteBytes(bytes), count: formatNumber(frames),
+    }) : '';
+    if (output.textContent !== summary) output.textContent = summary;
+    const exact = stats ? formatNumber(bytes) + ' B' : '';
+    if (output.title !== exact) output.title = exact;
   }
-  const counts = { txFrames: formatNumber(stats.sentFrames), rxFrames: formatNumber(stats.receivedFrames), rtt: session.rtt ?? '–' };
-  const summary = t('UART sent {tx} in {txFrames} frames and received {rx} in {rxFrames} frames. Relay RTT {rtt} ms.', {
-    ...counts, tx: formatRemoteBytes(stats.sentBytes), rx: formatRemoteBytes(stats.receivedBytes),
-  });
-  output.title = t('UART sent {tx} bytes in {txFrames} frames and received {rx} bytes in {rxFrames} frames. Relay RTT {rtt} ms.', {
-    ...counts, tx: formatNumber(stats.sentBytes), rx: formatNumber(stats.receivedBytes),
-  });
-  if (output.textContent !== summary) output.textContent = summary;
 }
 
 async function stopRemotePlaydate(status, { resetAt, navigating = false } = {}) {
@@ -7489,6 +7638,7 @@ async function stopRemotePlaydate(status, { resetAt, navigating = false } = {}) 
   clearTimeout(session.timeout);
   clearInterval(session.heartbeat);
   clearInterval(session.statsTimer);
+  clearInterval(session.flowTimer);
   const stats = session.bridge?.stats;
   if (remoteUartDebug && stats) session.trace.add('UART WINDOW PEAK', undefined,
     stats.peakInFlightUart + ' B in flight · ' + stats.peakQueuedUart + ' B queued for USB');
@@ -7496,8 +7646,7 @@ async function stopRemotePlaydate(status, { resetAt, navigating = false } = {}) 
   session.bridge?.stop();
   session.bridge = null;
   remotePlaydate.findings = null;
-  visStopAnimation('remotePlaydatePeer');
-  $('remotePlaydatePeer').hidden = true;
+  resetRemoteCharacterPreviews();
   session.inviteUrl = '';
   if (session.socket && session.socket.readyState < WebSocket.CLOSING) session.socket.close(navigating ? 4010 : 1000);
   if (status === 'unauthorized') remotePlaydate.invite = null;
@@ -7590,6 +7739,23 @@ async function verifyRemoteRoom(relay, signal, join = false) {
   }
 }
 
+// Loopback debug builds report watchdog limits and keep the room open.
+function remoteWatchdog(session, reason, detail = '') {
+  if (remotePlaydate.session !== session || session.stopping) return;
+  const now = performance.now();
+  const warnings = session.watchdogWarnings ??= new Map();
+  const last = warnings.get(reason);
+  warnings.set(reason, { at: now, count: (last?.count ?? 0) + 1 });
+  if (last && now - last.at < 1000) return;
+  session.trace.add('WATCHDOG WARNING', undefined, reason + (detail ? ' · ' + detail : '') +
+    (last ? ' · ' + (last.count + 1) + ' times' : ''));
+  console.warn('[ParaLab Remote] watchdog', reason, detail);
+  if (!session.watchdog) {
+    session.watchdog = true;
+    renderRemotePlaydate();
+  }
+}
+
 function connectRemotePlaydate(session, room, token) {
   const url = new URL('/v1/rooms/' + room, remotePlaydate.relay);
   const socketUrl = new URL(url);
@@ -7623,9 +7789,11 @@ function connectRemotePlaydate(session, room, token) {
     if (session.ping !== undefined) {
       if (performance.now() - session.ping >= 45000) {
         session.trace.add('WS HEARTBEAT TIMEOUT');
-        fail('lost');
-      }
-      return;
+        if (!remoteUartDebug) return fail('lost');
+        remoteWatchdog(session, 'heartbeat', Math.round(performance.now() - session.ping) + ' ms without pong');
+        // Send a new ping. The socket close event still ends a closed connection.
+        session.ping = undefined;
+      } else return;
     }
     session.ping = Math.round(performance.now());
     try { socket.send(JSON.stringify({ type: 'ping', id: session.ping })); } catch { fail('lost'); }
@@ -7641,6 +7809,10 @@ function connectRemotePlaydate(session, room, token) {
     try { control = JSON.parse(event.data); } catch { fail('unavailable'); return; }
     if (['quota', 'quotaBusy', 'quotaStale'].includes(control.type)) return fail(control.type, control.resetAt);
     if (control.type === 'credit') { session.bridge?.credit(control); return; }
+    if (control.type === 'watchdog') {
+      remoteWatchdog(session, 'relay ' + String(control.reason).slice(0, 32), 'close code ' + Number(control.code));
+      return;
+    }
     if (control.type === 'pong' && control.id === session.ping) {
       session.rtt = Math.round(performance.now() - session.ping);
       session.trace.add('RELAY RTT', undefined, session.rtt + ' ms');
@@ -7671,8 +7843,13 @@ function connectRemotePlaydate(session, room, token) {
         const guard = window.ParaLabPlaydate.createUartGuard({
           decrypt: (nonce, data) => VIS.crypt(nonce, key, data),
           blockedPayload: FL.buildPdlo(new Uint8Array(0)).slice(0, 4),
+          onHeld: remoteUartDebug ? bytes => remoteWatchdog(session, 'held', bytes + ' B waiting for the local device') : undefined,
         });
-        session.bridge = window.ParaLabPlaydate.bridge(socket, session.io, fail, undefined, session.trace, agreed, guard);
+        session.bridge = window.ParaLabPlaydate.bridge(socket, session.io, fail, undefined, session.trace, agreed, guard,
+          remoteUartDebug ? (reason, detail) => remoteWatchdog(session, reason, detail) : undefined);
+        session.flowBytes = [0, 0];
+        session.flowUntil = [0, 0];
+        session.flowTimer = setInterval(renderRemotePlaydateStats, 100);
         session.io.onData = session.bridge.feed;
       }
     }
@@ -7706,13 +7883,41 @@ async function startRemotePlaydate(join) {
     try { sessionStorage.setItem(remotePreviewStorage, remotePreviewKey); } catch {}
   }
   if (!join) remotePlaydate.invite = null;
-  visStopAnimation('remotePlaydatePeer');
-  $('remotePlaydatePeer').hidden = true;
-  const findings = remotePlaydate.findings = { items: new Map(), editions: [] };
+  resetRemoteCharacterPreviews();
+  const findings = remotePlaydate.findings = { items: new Map(), editions: [], protocolAttempts: [], protocolKinds: [], previews: [] };
   const inspector = VIS.createInspector({
     key: visKey(),
     onActivity: (kind, start) => noteRemotePlaydateActivity(session, kind, start),
     onPacket: packet => inspectRemotePlaydatePacket(session, packet),
+    onProtocol({ side, kind }) {
+      if (remotePlaydate.findings !== findings || findings.protocolMismatch || findings.protocolKinds[side] === kind) return;
+      findings.protocolKinds[side] = kind;
+      renderRemoteDeviceProtocols();
+    },
+    onProtocolAttempt(attempt) {
+      if (remotePlaydate.findings !== findings) return;
+      if (attempt) {
+        const previous = findings.protocolAttempts[attempt.side];
+        if (previous && previous.kind === attempt.kind) return;
+        findings.protocolAttempts[attempt.side] = attempt;
+      } else {
+        if (!findings.protocolAttempts.length) return;
+        findings.protocolAttempts.length = 0;
+      }
+      renderRemotePlaydate();
+    },
+    onProtocolMismatch(kinds) {
+      if (remotePlaydate.findings !== findings) return;
+      findings.protocolMismatch = kinds;
+      if (kinds) {
+        trace.add('PROTOCOL MISMATCH', undefined, kinds.map(kind => visHex(kind, 1)).join(' / '));
+        findings.previews.length = 0;
+        findings.protocolKinds.length = 0;
+        findings.paradiseSide = undefined;
+        resetRemoteCharacterPreviews();
+      }
+      renderRemotePlaydate();
+    },
     onHandshake(side, attempts) {
       if (remotePlaydate.findings !== findings) return;
       if (attempts) trace.add('UART HANDSHAKE TIMEOUT', undefined, (side === 0 ? 'other device' : 'local device') + ' did not acknowledge ' + attempts + ' attempts');
@@ -7728,10 +7933,7 @@ async function startRemotePlaydate(join) {
   $('remotePlaydateTraceOutput').textContent = '';
   $('remotePlaydateTraceStatus').textContent = '';
   const session = remotePlaydate.session = { abort: new AbortController(), trace, findings };
-  session.statsTimer = setInterval(() => {
-    renderRemotePlaydateStats();
-    renderRemotePlaydateTrace();
-  }, 1000);
+  session.statsTimer = setInterval(renderRemotePlaydateTrace, 1000);
   remotePlaydate.status = 'opening';
   visRender();
   try {
@@ -7925,7 +8127,7 @@ function visArm() {
   const ghost = options.preset ? VIS.prepareUnlockGhost(VS.visitor.bytes, options.preset.edition) : VS.visitor?.bytes;
   const playdateFields = options.preset && ghost ? VIS.playdateFields(null, ghost, VIS.ED[options.preset.edition]) :
     VS.visitor && VS.playdateFields;
-  VS.v = window.ParamixVisit.createVisitor({
+  VS.v = window.ParaLabVisit.createVisitor({
     edition: $('visEd').value, key: visKey(),
     ghost, playdateFields,
     breed: options.breed,
@@ -8883,7 +9085,8 @@ async function reviewGameTransfer(mode) {
   const paradiseModels = VIS_ED.filter(edition => edition !== 'my-lab');
   const targets = [$('giftEdition'), $('itemEdition')];
   let savedEdition;
-  try { savedEdition = localStorage.getItem('pmxLastParadiseEd'); } catch {}
+  moveStorageKey('pmxLastParadiseEd', 'plLastParadiseEd');
+  try { savedEdition = localStorage.getItem('plLastParadiseEd'); } catch {}
   const initialEdition = paradiseModels.includes(savedEdition) ? savedEdition : paradiseModels[0];
 
   function applyTarget(edition) {
@@ -8896,7 +9099,7 @@ async function reviewGameTransfer(mode) {
     target.replaceChildren(...paradiseModels.map(editionOption));
     target.onchange = () => {
       applyTarget(target.value);
-      try { localStorage.setItem('pmxLastParadiseEd', target.value); } catch {}
+      try { localStorage.setItem('plLastParadiseEd', target.value); } catch {}
       renderGiftChoices();
     };
   }
@@ -9403,8 +9606,52 @@ function t18Bases(img, fe) {
   return out;
 }
 /* test15: the image being written, kept in the browser until the write is done (a cut write goes on from there) */
-const STASH_DB = 'pmxStash';
-function stashDb() { return new Promise((ok, no) => { try { const q = indexedDB.open(STASH_DB, 1); q.onupgradeneeded = () => q.result.createObjectStore('img'); q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); } catch (e) { no(e); } }); }
+// ParaLab 0.2.178 and earlier used pmx names for browser storage. Move those
+// values once and keep the newer value when both exist.
+function moveStorageKey(from, to) {
+  try {
+    const value = localStorage.getItem(from);
+    if (value === null) return;
+    if (localStorage.getItem(to) === null) localStorage.setItem(to, value);
+    localStorage.removeItem(from);
+  } catch {}
+}
+const STASH_DB = 'plStash', LEGACY_STASH_DB = 'pmxStash';
+// With create false, a missing database is not created and resolves to null.
+function openStash(name, create) {
+  return new Promise((ok, no) => {
+    try {
+      const q = indexedDB.open(name, 1);
+      q.onupgradeneeded = () => { if (create) q.result.createObjectStore('img'); else q.transaction.abort(); };
+      q.onsuccess = () => ok(q.result);
+      q.onerror = () => create ? no(q.error) : ok(null);
+    } catch (e) { create ? no(e) : ok(null); }
+  });
+}
+const idbRequest = (q) => new Promise((ok) => { q.onsuccess = () => ok(q.result); q.onerror = () => ok(undefined); });
+async function moveLegacyStash(db) {
+  const old = await openStash(LEGACY_STASH_DB, false);
+  if (!old) return;
+  let value;
+  try { value = await idbRequest(old.transaction('img', 'readonly').objectStore('img').get('last')); }
+  finally { old.close(); }
+  if (value !== undefined) {
+    await new Promise((ok, no) => {
+      const tx = db.transaction('img', 'readwrite'), st = tx.objectStore('img'), q = st.get('last');
+      q.onsuccess = () => { if (q.result === undefined) st.put(value, 'last'); };
+      tx.oncomplete = ok;
+      tx.onerror = () => no(tx.error);
+    });
+  }
+  await new Promise((ok) => { const q = indexedDB.deleteDatabase(LEGACY_STASH_DB); q.onsuccess = q.onerror = q.onblocked = () => ok(); });
+}
+let stashMoved;
+async function stashDb() {
+  const db = await openStash(STASH_DB, true);
+  stashMoved ||= moveLegacyStash(db).catch(() => {});
+  await stashMoved;
+  return db;
+}
 async function stashOp(mode, fn) { try { const db = await stashDb(); return await new Promise((ok, no) => { const tx = db.transaction('img', mode), st = tx.objectStore('img'), q = fn(st); tx.oncomplete = () => ok(q && q.result); tx.onerror = () => no(tx.error); }); } catch (e) { return null; } }
 const stashPut = (img) => stashOp('readwrite', (st) => st.put({ img, time: Date.now() }, 'last'));
 const stashGet = () => stashOp('readonly', (st) => st.get('last'));
@@ -9434,7 +9681,8 @@ $('btnResume').onclick = () => devWriteTask(async () => {
 
 /* 1.6.13 test13: test of the rescue start on the device (only with #rettung in the address, see flash.js) */
 $('rescueBox').hidden = !/rettung|rescue/.test(location.hash);
-const RES_KEY = 'pmxRescueHdr';
+const RES_KEY = 'plRescueHdr';
+moveStorageKey('pmxRescueHdr', RES_KEY);
 $('btnRescueTest').onclick = async () => { if (!await confirmFlashOperation(t('resSure'))) return; devWriteTask(async () => {
   const hdr = await dv.d.rescueTest(FL.embedded(), devProg, () => dv.cancel);
   try { localStorage.setItem(RES_KEY, Array.from(hdr, (b) => b.toString(16).padStart(2, '0')).join('')); } catch (e) {}
@@ -9451,7 +9699,7 @@ $('btnRescueBack').onclick = () => devWriteTask(async () => {
 });
 
 // ------------------------------------------------------------- save games
-const SV = window.ParamixSaves;
+const SV = window.ParaLabSaves;
 const stamp = () => { const d = new Date(), z = (n) => String(n).padStart(2, '0'); return d.getFullYear() + z(d.getMonth() + 1) + z(d.getDate()) + '-' + z(d.getHours()) + z(d.getMinutes()); };
 const edSlug = (id) => (FL.EDITIONS[id] || 'paradise').toLowerCase().replace(/[ /]/g, '-');
 function saveMsg(x) {
@@ -9583,7 +9831,7 @@ function residentPortrait(slot) {
   if (!slot.bytes) return null;
   const donor = residentCharacters?.adults.get(slot.id);
   try {
-    const bytes = window.ParamixResidents.preview(slot.bytes, donor, C);
+    const bytes = window.ParaLabResidents.preview(slot.bytes, donor, C);
     return bytes && gardenPortrait(bytes);
   } catch (_) { return null; }
 }
@@ -9653,7 +9901,7 @@ function renderResidents() {
   $('residentFieldLabel').textContent = t(neon ? 'Planet' : 'Field');
   const rom = residentSourceRom();
   if (residentView?.rom !== rom) {
-    try { residentView = { rom, ...window.ParamixResidents.inspect(rom) }; }
+    try { residentView = { rom, ...window.ParaLabResidents.inspect(rom) }; }
     catch (error) { residentView = { rom, fields: [], reason: em(error) }; }
   }
   const fields = residentView.fields || [];
@@ -9683,7 +9931,7 @@ function renderResidents() {
 }
 function applyResidentChange(change) {
   try {
-    const { rom, ranges } = window.ParamixResidents.apply(residentSourceRom(), change);
+    const { rom, ranges } = window.ParaLabResidents.apply(residentSourceRom(), change);
     if (residentBackup) {
       residentBackup.rom = rom;
       residentBackup.dirty = true;
@@ -9712,7 +9960,7 @@ $('residentPut').onclick = () => {
   const slot = currentResident(), visitor = residentCharacters?.adults.get(Number($('residentBody').value));
   if (!slot || !visitor) return;
   try {
-    const bytes = window.ParamixResidents.build(visitor, C);
+    const bytes = window.ParaLabResidents.build(visitor, C);
     applyResidentChange({ type: 'put', field: slot.field, slot: slot.slot, bytes });
   } catch (error) { $('residentStatus').textContent = t(em(error)); }
 };
@@ -10572,14 +10820,18 @@ $('fileSave').onchange = async (e) => {
   });
 };
 
-// Recheck the on-device menu geometry and live slot before writing a slot.
-async function readSlotTarget(d, view, f, slot) {
-  const c = f.off + 0x140, size = f.version >= 11 ? 620 : 372;
-  const menu = (await d.read(f.off, 0x1000)).subarray(0x140, 0x140 + size);
+async function checkSlotGeometry(d, rom, f) {
+  const menu = (await d.read(f.off, 0x1000)).subarray(0x140);
   const fields = [0, 4, 8, 12, 16, 28, 36, 364, 368];
   if (f.version >= 11) fields.push(612, 616);
-  if (fields.some(o => rd32(menu, o) !== rd32(view, c + o)))
+  if (f.version >= 12) fields.push(624, 628, 632, 636);
+  if (fields.some(o => rd32(menu, o) !== rd32(rom, f.off + 0x140 + o)))
     throw new Error(t('slotDevOther'));
+}
+
+// Recheck the on-device menu geometry and live slot before writing a slot.
+async function readSlotTarget(d, view, f, slot) {
+  await checkSlotGeometry(d, view, f);
   if (f.flags & F.F_NEON_SAVES) {
     const from = f.slotOff - 0x2000;
     view.set(await d.read(from, 0x2000), from);
@@ -10611,8 +10863,7 @@ async function slotWrite(save, chk, i, warn) {
   if (!await confirmFlashOperation(t('slotSure', { n: slotLabel(ss, i) }) + (warn ? '\n\n' + warn : ''))) return;
   devWriteTask(async () => {
     const d = dv.d, f = ss.f, [a, b] = SV.region(ed);
-    const mine = rom.subarray(f.off + 0x140, f.off + 0x140 + 620), dev = (await d.read(f.off, 0x1000)).subarray(0x140, 0x140 + 620);
-    for (const o of [0, 4, 8, 12, 16, 36, 364, 368, ...(f.version >= 11 ? [612, 616] : [])]) if (mine[o] !== dev[o] || mine[o + 1] !== dev[o + 1] || mine[o + 2] !== dev[o + 2] || mine[o + 3] !== dev[o + 3]) throw new Error(t('slotDevOther'));
+    await checkSlotGeometry(d, rom, f);
     const img = new Uint8Array(0x1000000).fill(0xFF);
     if (f.flags & F.F_NEON_SAVES) {
       const from = f.slotOff - 0x2000;
@@ -10667,5 +10918,5 @@ async function restoreNavigation() {
   }
 }
 void restoreNavigation();
-Object.defineProperty(window, '__paramix', { get: () => state }); // for tests
+Object.defineProperty(window, '__paralab', { get: () => state }); // for tests
 })();

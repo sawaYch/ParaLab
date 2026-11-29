@@ -400,7 +400,7 @@ static void lab_garden_edit(u32 slot){
       message("NO APPEARANCE CHANGES","",""); return;
     }
     if(lab_garden_commit(&draft)) done_screen("APPEARANCE SAVED",GOLD);
-    else message("GARDEN SAVE INCOMPLETE","REOPEN PARAMIX TO RESUME","");
+    else message("GARDEN SAVE INCOMPLETE","REOPEN PARALAB TO RESUME","");
     return;
   }
 }

@@ -9,8 +9,8 @@
 @ Autostart (v1.2.8): with AUTO set, the stub decides once per boot (first home screen call)
 @ whether to start the emulator right away. Mailbox word 0x20000FFC (kept over a restart and
 @ the reset button, lost in the Paradise's deep sleep):
-@   "PMXL"  written by the emulator when going back: stay in the Paradise
-@   "PMXR"  written here: any later restart with it (reset button) starts the emulator
+@   "PLBL"  written by the emulator when going back: stay in the Paradise
+@   "PLBR"  written here: any later restart with it (reset button) starts the emulator
 @   other   power-on or waking from deep sleep: the Paradise's seconds counter tells them
 @           apart (it starts at 0 after power-on and when the clock is set)
 @ Holding B skips the emulator. "Decided this boot" is kept in the UsageFault priority
@@ -32,10 +32,10 @@
   cbz r3, 7f               @ cannot keep the flag: never autostart
   ldr r2, =0x20000FFC
   ldr r3, [r2]
-  ldr r0, =0x4C584D50      @ "PMXL": back from the emulator
+  ldr r0, =0x4C424C50      @ "PLBL": back from the emulator
   cmp r3, r0
   beq 8f
-  ldr r0, =0x52584D50      @ "PMXR": restart while running
+  ldr r0, =0x52424C50      @ "PLBR": restart while running
   cmp r3, r0
   beq 9f
   ldr r0, =0x45000304      @ mailbox lost: deep sleep (clock ran) or power-on (clock new)
@@ -43,13 +43,13 @@
   cmp r0, #30
   bhs 8f
 9:
-  ldr r0, =0x52584D50
+  ldr r0, =0x52424C50
   str r0, [r2]
   tst r1, #0x800           @ B (P0.11) held: stay in the Paradise
   beq 7f
   b start
 8:
-  ldr r0, =0x52584D50
+  ldr r0, =0x52424C50
   str r0, [r2]
 7:
   ldr r0, =0x40018000
@@ -58,7 +58,7 @@
 @ 1.7.2 test19 (BFALL): C held when the Paradise comes up after switching on (or after the reset button) starts
 @ the flash app of the write protection (0xFF0000, its load table at 0xFFE000), a way back when a program or a
 @ save leaves the screen black. Once per boot (BusFault priority byte as the flag, the firmware does not use it);
-@ not when back from a program on purpose ("PMXL") and not after waking from deep sleep (mailbox lost, clock ran).
+@ not when back from a program on purpose ("PLBL") and not after waking from deep sleep (mailbox lost, clock ran).
 #ifndef NO_BFALL
   .macro BFALL
   ldr r2, =0xE000ED19
@@ -78,17 +78,17 @@
 #endif
   ldr r2, =0x20000FFC
   ldr r2, [r2]
-  ldr r0, =0x4C584D50
+  ldr r0, =0x4C424C50
   cmp r2, r0
   beq 7f
   ldr r0, =0x45000304
   ldr r0, [r0]
   cmp r0, #30
   blo 6f
-  ldr r0, =0x52584D50      @ "PMXR" / "PMXM": a reset, the mailbox was kept
+  ldr r0, =0x52424C50      @ "PLBR" / "PLBM": a reset, the mailbox was kept
   cmp r2, r0
   beq 6f
-  ldr r0, =0x4D584D50
+  ldr r0, =0x4D424C50
   cmp r2, r0
   bne 7f
 6:ldr r0, =0x60FFE000      @ load table of the flash app, uncached flash

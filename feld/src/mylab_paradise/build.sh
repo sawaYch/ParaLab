@@ -8,7 +8,7 @@ case "${2:-}" in
   *) printf 'Usage: %s output.bin [--without-b-wake | --without-extra-clock]\n' "$0" >&2; exit 2 ;;
 esac
 cd "$(dirname "$0")"
-work=$(mktemp -d "${TMPDIR:-/tmp}/paramix-mylab-game.XXXXXX")
+work=$(mktemp -d "${TMPDIR:-/tmp}/paralab-mylab-game.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 clang --target=thumbv7m-none-eabi -mcpu=cortex-m3 -mthumb -ffreestanding -fropi -Oz $test_flag -c game.c -o "$work/game.o"
 clang --target=thumbv7m-none-eabi -c launch.S -o "$work/launch.o"

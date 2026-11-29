@@ -1,14 +1,14 @@
 /* Generated from feld/VERSION by gen_version.py. */
-#ifndef PARAMIX_VERSION_H
-#define PARAMIX_VERSION_H
-#define PARAMIX_VERSION "0.2.166"
+#ifndef PARALAB_VERSION_H
+#define PARALAB_VERSION_H
+#define PARALAB_VERSION "0.2.186"
 #ifndef HOST
 #ifdef __ELF__
-#define PARAMIX_VERSION_SECTION __attribute__((section(".pmxversion")))
+#define PARALAB_VERSION_SECTION __attribute__((section(".plversion")))
 #else
-#define PARAMIX_VERSION_SECTION
+#define PARALAB_VERSION_SECTION
 #endif
-static const char paramix_version_tag[] __attribute__((used)) PARAMIX_VERSION_SECTION = "PMXVER:0.2.166";
-#undef PARAMIX_VERSION_SECTION
+static const char paralab_version_tag[] __attribute__((used)) PARALAB_VERSION_SECTION = "PLVER:0.2.186";
+#undef PARALAB_VERSION_SECTION
 #endif
 #endif

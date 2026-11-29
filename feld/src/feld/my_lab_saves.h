@@ -9,7 +9,7 @@
 #define LS_SLOTS 2u
 #define LS_CONTROL (LS_FIRST + LS_BANKS * LS_BANK)
 #define LS_JOURNAL (LS_CONTROL + PAGE)
-#define LS_MARKER 0x4C4D5850u  /* PXMLSV01 */
+#define LS_MARKER 0x4C4D4C50u  /* PLMLSV01; PXMLSV01 from ParaLab 0.2.178 and earlier is also accepted */
 #define LS_HEADER 0x42534C4Du  /* MLSB */
 #define LS_LOAD 0x4A534C4Du    /* MLSJ */
 #define LS_CLEAR 1u
@@ -22,7 +22,7 @@ static u32 ls_live(u32 off){
   return off<LS_GARDEN?LG_FIRST+off:LAB_SAVE_FIRST+off-LS_GARDEN;
 }
 static int ls_supported(void){
-  return rd32(LS_CONTROL)==LS_MARKER && rd32(LS_CONTROL+4)==0x31305653u;
+  return (rd32(LS_CONTROL)==LS_MARKER || rd32(LS_CONTROL)==0x4C4D5850u) && rd32(LS_CONTROL+4)==0x31305653u;
 }
 static u32 ls_header_crc(void){
   return crc16arc(g_page,0,28);

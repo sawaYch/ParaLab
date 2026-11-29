@@ -1,8 +1,8 @@
 // Firmware profiles supported by the Paradise port.
 (function (root) {
 'use strict';
-const C = root.ParamixCore || (typeof require === 'function' ? require('./core') : null);
-const M = root.ParamixMyLab || (typeof require === 'function' ? require('./mylab') : null);
+const C = root.ParaLabCore || (typeof require === 'function' ? require('./core') : null);
+const M = root.ParaLabMyLab || (typeof require === 'function' ? require('./mylab') : null);
 const SIZE = 0x1000000, HEADER = 0x100000, CHUNK = 0x4000;
 const crc = (rom, start, length) => C.crc32(rom.subarray(start, start + length));
 const text = (rom, offset, length) => String.fromCharCode(...rom.subarray(offset, offset + length));
@@ -50,8 +50,9 @@ const adapterCrcs = [
   0xE0722EA2, 0x8D1A5666, 0x23F0417B, 0x59D8A174, 0x752BE1D5, 0x365F6437,
   0x33A78456, 0xE7EE2CF1, 0xB5EC9F70, 0x4E6E4393, 0x36E7C760, 0xF04D170E, 0x3756C98E,
   0xF1F45280, 0xD716BE79, 0xD0EAC738, 0xEEDB0921, 0x36F205C2, 0x3D7CD023,
-  0xCF6CBD0B, 0xBBB6F193, 0x5F943511, 0x7F72C36B,
+  0xCF6CBD0B, 0xBBB6F193, 0x5F943511, 0x7F72C36B, 0xEE2CECFC,
 ];
+const isKnownAdapterCrc = crc => adapterCrcs.includes(crc);
 const profiles = new Map([
   ['1.0.00', [{
     id: 'mylab-1.0.00-retail',
@@ -68,7 +69,7 @@ const profiles = new Map([
     sleepDiagnostic: { offset: 0x19D108, crc: 0xD24EFE8B },
     xip: 0x111000,
     gameChunks,
-    adapter: { game: 0x19E000, boot: 0x45000, crcs: adapterCrcs, legacyCrc: 0xCF4A0E9D },
+    adapter: { game: 0x19E000, boot: 0x45000, legacyCrc: 0xCF4A0E9D },
     display: { entry: 0x1647A4, native: 0xB082B580, paradise: 0xBC2CF039 },
   }]],
 ]);
@@ -86,7 +87,7 @@ function candidates(rom) {
 }
 function archive(rom, offset, count, limit) {
   const v = view(rom);
-  if (offset + 16 + count * 16 > limit || text(rom, offset, 4) !== 'ARC' ||
+  if (offset + 16 + count * 16 > limit || text(rom, offset, 4) !== 'ARC2' ||
       v.getUint32(offset + 12, true) !== count) return false;
   const length = v.getUint32(offset + 8, true);
   const end = offset + 16 + length;
@@ -139,7 +140,7 @@ function inspectProfile(rom, profile, version, operations, firmwareOnly) {
     const source = port ? 'paradise' : mode === 'install' ? 'stock' : 'native-menu';
     const { pram, pramCrc, sleepPage, sleepCrc, sleepDiagnostic, xip, gameChunks, adapter, display } = profile;
     const sleepHandler = crc(rom, sleepPage, 4096);
-    const diagnostic = port && text(rom, sleepDiagnostic.offset, 8) === 'PXMLSLPD' &&
+    const diagnostic = port && /^P[LX]MLSLPD$/.test(text(rom, sleepDiagnostic.offset, 8)) &&
       sleepHandler === sleepDiagnostic.crc;
     if (crc(rom, pram, sleepPage - pram) !== pramCrc[port ? 'paradise' : 'native'] ||
         (sleepHandler !== sleepCrc && !diagnostic) || crc(rom, xip, CHUNK) !== gameChunks[0][0])
@@ -154,7 +155,7 @@ function inspectProfile(rom, profile, version, operations, firmwareOnly) {
     if (port) {
       const gameAdapter = crc(normalized, adapter.game, 4096);
       legacyPort = gameAdapter === adapter.legacyCrc;
-      if ((!legacyPort && !adapter.crcs.includes(gameAdapter)) || gameAdapter !== crc(normalized, adapter.boot, 4096))
+      if ((!legacyPort && !isKnownAdapterCrc(gameAdapter)) || gameAdapter !== crc(normalized, adapter.boot, 4096))
         return fail('Unrecognized Paradise display adapter');
       if (legacyPort) operations.upgradeLegacyGameCode(normalized);
       operations.normalizeSceneWheel(normalized);
@@ -183,6 +184,6 @@ function inspectProfile(rom, profile, version, operations, firmwareOnly) {
     return fail(error instanceof Error ? error.message : 'Unrecognized My Lab screen layout');
   }
 }
-root.ParamixMyLabScreenSupport = {inspect};
-if (typeof module !== 'undefined') module.exports = root.ParamixMyLabScreenSupport;
+root.ParaLabMyLabScreenSupport = {inspect, isKnownAdapterCrc};
+if (typeof module !== 'undefined') module.exports = root.ParaLabMyLabScreenSupport;
 })(typeof window !== 'undefined' ? window : globalThis);

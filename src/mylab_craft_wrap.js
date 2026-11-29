@@ -1,7 +1,7 @@
 /* Toys and accessories share the same insufficient-materials message. */
 (function (root) {
 'use strict';
-const C = root.ParamixCore || (typeof require === 'function' ? require('./core') : null);
+const C = root.ParaLabCore || (typeof require === 'function' ? require('./core') : null);
 const STRING_ID = 0x26d;
 const extraGlyphs = {
   '\n': 0xf000, '-': 317, À: 400, Á: 401, Ã: 403, Ä: 404, É: 407, È: 408, Ê: 409,
@@ -64,5 +64,5 @@ const api = {
   apply
 };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
-root.ParamixMyLabCraftWrap = api;
+root.ParaLabMyLabCraftWrap = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

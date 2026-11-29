@@ -72,9 +72,15 @@
   const chunkPrefix = 20;
   const heldLimit = 0x1010 + 4096;
 
-  function createUartGuard({ decrypt, blockedPayload }) {
+  // Replies the peer sends for the local packet. They can precede a chunk when both
+  // devices open at the same time.
+  const controlLine = /^(?:(?:ACK|NAK)(?: \d+)?|CAN|ENQ \d+)\r?$/;
+  const controlLead = 12;
+
+  // `onHeld` keeps holding past the limit and reports it. Use it only for local debugging.
+  function createUartGuard({ decrypt, blockedPayload, onHeld }) {
     const lines = { peer: '', local: '' };
-    let mode = 'line', packet = null, got = 0, size = 0;
+    let mode = 'line', packet = null, got = 0, size = 0, lead = '';
     let held = [], heldBytes = 0, waiting = null, decision = null, release = [], prefix = [];
 
     function blocked(reason) {
@@ -83,13 +89,17 @@
     function hold(bytes, reason) {
       if (!bytes.length) return;
       heldBytes += bytes.length;
-      if (heldBytes > heldLimit) throw blocked('held');
+      if (heldBytes > heldLimit) {
+        if (!onHeld) throw blocked('held');
+        onHeld(heldBytes);
+      }
       held.push(bytes.slice());
       waiting = reason;
     }
     function startChunk() {
       mode = 'chunk';
       got = 0;
+      lead = '';
       size = 16 + Math.min(0x1000, packet.length - packet.index * 0x1000);
     }
     function peerLine(line) {
@@ -104,6 +114,28 @@
       for (let offset = 0; offset < bytes.length;) {
         if (waiting) {
           hold(bytes.subarray(offset), waiting);
+          return;
+        }
+        if (mode === 'chunk' && !got && lead !== null) {
+          const byte = bytes[offset];
+          if (byte === 10 && controlLine.test(lead)) {
+            out.push(Uint8Array.from(lead + '\n', character => character.charCodeAt(0)));
+            lead = '';
+            offset++;
+            continue;
+          }
+          if (byte !== 10 && (textByte(byte) || byte === 13) && lead.length < controlLead) {
+            lead += String.fromCharCode(byte);
+            offset++;
+            continue;
+          }
+          // The bytes start the chunk. Count them as chunk data.
+          const replay = Uint8Array.from(lead, character => character.charCodeAt(0));
+          lead = null;
+          const rest = new Uint8Array(replay.length + bytes.length - offset);
+          rest.set(replay);
+          rest.set(bytes.subarray(offset), replay.length);
+          scan(rest, out);
           return;
         }
         if (mode === 'chunk') {
@@ -180,10 +212,12 @@
       local(bytes) {
         for (const byte of bytes) {
           if (byte === 10) {
-            if (lines.local !== null) localLine(lines.local);
+            // The local device can reply right after the last byte of its own chunk.
+            const reply = /(?:(?:ACK|NAK)(?: \d+)?|CAN|ENQ \d+)$/.exec(lines.local);
+            if (reply) localLine(reply[0]);
             lines.local = '';
           } else if (byte !== 13 && byte !== 0) {
-            lines.local = textByte(byte) && lines.local !== null && lines.local.length < 24 ? lines.local + String.fromCharCode(byte) : null;
+            lines.local = textByte(byte) ? (lines.local + String.fromCharCode(byte)).slice(-24) : '';
           }
         }
       },
@@ -289,7 +323,8 @@
     return { add, format, get revision() { return revision; } };
   }
 
-  function bridge(socket, serial, onFailure, delay = batchDelay, trace, codec, guard) {
+  // With `onWatchdog`, flow-control limits report a warning and the bridge stays open.
+  function bridge(socket, serial, onFailure, delay = batchDelay, trace, codec, guard, onWatchdog) {
     const encoded = codec === codecName;
     const batch = new Uint8Array(frameLimit - Number(encoded));
     const queue = [], outgoing = [];
@@ -313,9 +348,19 @@
       stop();
       onFailure(reason);
     }
+    // Returns true when the bridge closes.
+    function limit(reason, detail) {
+      if (!onWatchdog) {
+        fail('buffer');
+        return true;
+      }
+      onWatchdog(reason, detail);
+      return false;
+    }
     function sendFrame(frame, original) {
       if (socket.readyState !== 1) return fail('lost');
-      if (socket.bufferedAmount + frame.length > windowBytes + 4096) return fail('buffer');
+      if (socket.bufferedAmount + frame.length > windowBytes + 4096 &&
+          limit('send buffer', socket.bufferedAmount + ' B buffered')) return;
       try { socket.send(frame); } catch { return fail('lost'); }
       inflightBytes += frame.length;
       inflightUart += original;
@@ -347,11 +392,12 @@
     function credit({ bytes, uartBytes, frames }) {
       if (!active) return;
       if (!Number.isInteger(bytes) || !Number.isInteger(uartBytes) || !Number.isInteger(frames) ||
-          frames < 1 || bytes < frames || uartBytes < frames || bytes > inflightBytes ||
-          uartBytes > inflightUart || frames > inflightFrames) return fail('buffer');
-      inflightBytes -= bytes;
-      inflightUart -= uartBytes;
-      inflightFrames -= frames;
+          frames < 1 || bytes < frames || uartBytes < frames) return fail('buffer');
+      if ((bytes > inflightBytes || uartBytes > inflightUart || frames > inflightFrames) &&
+          limit('credit', frames + ' frames for ' + inflightFrames + ' in flight')) return;
+      inflightBytes = Math.max(0, inflightBytes - bytes);
+      inflightUart = Math.max(0, inflightUart - uartBytes);
+      inflightFrames = Math.max(0, inflightFrames - frames);
       void sendQueue();
     }
     function flush() {
@@ -361,7 +407,7 @@
       if (socket.readyState !== 1) return fail('lost');
       if (outgoingBytes + size + Number(encoded) > stagingBytes || outgoing.length >= windowFrames) {
         trace?.add('WS TX BUFFER FULL', undefined, outgoingBytes + ' B queued, ' + size + ' B pending');
-        return fail('buffer');
+        if (limit('staging', outgoingBytes + ' B queued')) return;
       }
       outgoing.push({ bytes: batch.slice(0, size) });
       outgoingBytes += size + Number(encoded);
@@ -458,10 +504,15 @@
       if (!active) return;
       const frame = new Uint8Array(data);
       const length = !encoded ? frame.length : frameSize(frame);
-      if (!length || frame.length > frameLimit || queuedBytes + length > windowBytes || queue.length >= windowFrames) {
-        trace?.add('WS RX REJECTED', undefined, frame.length + ' B incoming, ' + queuedBytes + ' B in ' + queue.length + ' queued frames');
+      if (!length || frame.length > frameLimit) {
+        trace?.add('WS RX REJECTED', undefined, frame.length + ' B malformed frame');
         fail('buffer');
         return;
+      }
+      if (queuedBytes + length > windowBytes || queue.length >= windowFrames) {
+        const detail = frame.length + ' B incoming, ' + queuedBytes + ' B in ' + queue.length + ' queued frames';
+        trace?.add(onWatchdog ? 'WS RX OVER WINDOW' : 'WS RX REJECTED', undefined, detail);
+        if (limit('receive window', detail)) return;
       }
       queue.push({ frame, length });
       queuedBytes += length;

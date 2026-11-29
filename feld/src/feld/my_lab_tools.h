@@ -640,7 +640,7 @@ static void lab_main_menu(void){
   u32 sel=0, n=sizeof(names)/sizeof(names[0])-(flash?0u:1u), top=0;
   for(;;){
     char points[12];
-    const char *status[]={"MANAGE GAME SLOTS","MANAGE BAG",points,"EDIT TAMA SLOTS","LEVEL / TAMA FILE","PC FLASH",PARAMIX_VERSION};
+    const char *status[]={"MANAGE GAME SLOTS","MANAGE BAG",points,"EDIT TAMA SLOTS","LEVEL / TAMA FILE","PC FLASH",PARALAB_VERSION};
     if(save) utoa_(lab_u32(LAB_POINTS),points);
     else lab_copy_label(points,"NO SAVE");
     rect(0,0,FELD_SCREEN_W,FELD_SCREEN_H,BG);

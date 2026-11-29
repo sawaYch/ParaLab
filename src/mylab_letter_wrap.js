@@ -2,7 +2,7 @@
  * languages and the birthday and New Year greetings use separate strings. */
 (function (root) {
 'use strict';
-const C = root.ParamixCore || (typeof require === 'function' ? require('./core') : null);
+const C = root.ParaLabCore || (typeof require === 'function' ? require('./core') : null);
 const BREAK = 0xf000;
 
 function letter(image) {
@@ -42,5 +42,5 @@ function apply(image, enabled) {
 }
 const api = { has, apply, applicable: image => letter(image) !== null };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
-root.ParamixMyLabLetterWrap = api;
+root.ParaLabMyLabLetterWrap = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

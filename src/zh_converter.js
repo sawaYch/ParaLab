@@ -910,7 +910,7 @@ function extraLanguageTables(rom) {
 }
 const otherAssets = (rom) => rom.top.filter((_, i) => i !== ENTRY_SPRITES && i !== ENTRY_STRINGS);
 
-// Installed Paramix menu catalogs may hold absolute sprite addresses.
+// Installed ParaLab menu catalogs may hold absolute sprite addresses.
 function usesSpriteAddresses(bytes) {
   for (let off = 0x90000; off < 0x110000; off += 0x1000) {
     const c = off + 0x140, ptr = u32At(bytes, c + 272);
@@ -919,12 +919,12 @@ function usesSpriteAddresses(bytes) {
   return false;
 }
 
-// Rebase the external Paramix SIXB rain cell pointers after the sprite pack moved.
+// Rebase the external ParaLab menu SIXB rain cell pointers after the sprite pack moved.
 function sixRainRelocate(original, archive) {
   const HELPER = 0x10F000, REGION = 0xF00000, REGION_END = 0xFF0000, CELLS = 64, RECORD = 4 + CELLS * 4;
   const sites = new Map();
   if (!startsWith(original, HELPER, ascii('SIX1')) || !startsWith(original, REGION, ascii('SIXB'))) return sites;
-  const bad = () => fmtErr('invalid Paramix SIXB rain relocation table');
+  const bad = () => fmtErr('invalid ParaLab menu SIXB rain relocation table');
   const read = (d, at) => { const v = u32At(d, at); return v === null ? bad() : v; };
   const count = read(original, REGION + 4), externalEnd = Math.min(REGION_END, original.length);
   if (count === 0 || count > Math.floor((externalEnd - REGION - 8) / RECORD) || ASSET_BASE + archive.length > REGION) bad();
@@ -1383,7 +1383,7 @@ function verifyArchive(a, b, mapping) {
   const tail = Math.min(ia.assetBase + Math.max(ia.assetLen, ib.assetLen), original.length);
   if (original.length === patched.length && !bytesEqual(original.subarray(tail), patched.subarray(tail))) issues.push('data after the asset archive changed');
   if (ia.zhTable !== ib.zhTable || ia.fontSprite !== ib.fontSprite) issues.push('table or font location changed');
-  if (usesSpriteAddresses(original) && a.blobs[ia.fontSprite].length !== b.blobs[ib.fontSprite].length) issues.push('font extent changed with an installed Paramix catalog');
+  if (usesSpriteAddresses(original) && a.blobs[ia.fontSprite].length !== b.blobs[ib.fontSprite].length) issues.push('font extent changed with an installed ParaLab menu catalog');
   const oa = otherAssets(a), ob = otherAssets(b);
   if (oa.length !== ob.length || oa.some((f, i) => f.flags !== ob[i].flags || !bytesEqual(f.data, ob[i].data))) issues.push('unrelated asset archive entries changed');
   if (ia.spriteCount !== ib.spriteCount) issues.push('sprite count changed');

@@ -1380,9 +1380,9 @@ function characterSprites(ctx) {
     if (animations.length + 1 !== ctx.groups.length || !animations.every((a, i) => a === i + 27)) return [];
     return chars.map(c => ({ ...c, group: ctx.groups[c.animation - 26] }));
   }
-  const transplant = root.ParamixNeonTransplant ||
+  const transplant = root.ParaLabNeonTransplant ||
     (typeof require !== 'undefined' && u32(ctx.rom, 0x107000) === 0x5747524E ? require('../six/experimental-neon/transplant.js') : null);
-  if (transplant?.installed(ctx.rom) || root.ParamixSpecialFood?.installed(ctx.rom)) {
+  if (transplant?.installed(ctx.rom) || root.ParaLabSpecialFood?.installed(ctx.rom)) {
     // Imported animations can reuse individual sprites from unrelated groups.
     // The pre-existing figures still occupy the original contiguous groups.
     const legacy = chars.filter(c => c.field < 7);
@@ -1507,7 +1507,7 @@ function textApply(rom, edits) {
   return out;
 }
 
-root.ParamixCore = { paraLayers, faceFirst, facePoses, layersMove, EYE_V2, smaDetect, smaLoad, eyeFirst, eyeRelGet, shiftEyes, textClean, textGet, textApply, textTablesOf, nativeTextEntry, txtWords, TXT_ENC,
+root.ParaLabCore = { paraLayers, faceFirst, facePoses, layersMove, EYE_V2, smaDetect, smaLoad, eyeFirst, eyeRelGet, shiftEyes, textClean, textGet, textApply, textTablesOf, nativeTextEntry, txtWords, TXT_ENC,
   fieldSets, charTable, characterSprites, FIELD_NAMES,
   ASSET_BASE, EDITIONS, editionIdOf, GROUP_PARTS, GROUP_SHEET_W, GROUP_SHEET_H,
   arcParse, arcFiles, arcBuild, arcChecksum, packSplit, packJoin, spriteHeader, characterPaletteVariants, spriteDecode, spriteEncode, spriteBlank, spriteTiny, spriteAlign, partOptions, launcherKeep, launcherChanges, isLauncher,
@@ -1515,5 +1515,5 @@ root.ParamixCore = { paraLayers, faceFirst, facePoses, layersMove, EYE_V2, smaDe
   sheetLayout, sheetFromSubs, subsFromSheet, groupSheet, groupFromSheet, emptyImage, sameImage, crop,
   dimLoad, dimCharParts, dimEggSubs, dimCharPartsWithEyes, dimGuessEye, eyeRectAt, eyeVariants, setEyeOffset, hideEyes, dimEyePreset, DIM_EYE_PRESETS, place, numberImage, zipBuild, zipRead, zipLimits, crc32,
 };
-if (typeof module !== 'undefined') module.exports = root.ParamixCore;
+if (typeof module !== 'undefined') module.exports = root.ParaLabCore;
 })(typeof window !== 'undefined' ? window : globalThis);

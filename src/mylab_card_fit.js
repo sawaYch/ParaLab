@@ -1,7 +1,7 @@
 /* Fit the five My Lab researcher cards to Paradise's 128-pixel display. */
 (function (root) {
 'use strict';
-const C = root.ParamixCore || (typeof require === 'function' ? require('./core') : null);
+const C = root.ParaLabCore || (typeof require === 'function' ? require('./core') : null);
 const ASSETS = 0x211000, BACKUP = 0x1C0000, CAPACITY = 0xB000, HEADER = 20;
 const LEGACY = 0x3144434D, MAGIC = 0x3244434D; // MCD1, MCD2
 const view = bytes => new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -162,6 +162,6 @@ function apply(image, enable) {
   return image;
 }
 
-root.ParamixMyLabCardFit = {apply, has, enabled};
-if (typeof module !== 'undefined') module.exports = root.ParamixMyLabCardFit;
+root.ParaLabMyLabCardFit = {apply, has, enabled};
+if (typeof module !== 'undefined') module.exports = root.ParaLabMyLabCardFit;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1,6 +1,236 @@
 {
   "releases": [
     {
+      "version": "0.2.186",
+      "changes": [
+        {
+          "kind": "bug",
+          "text": {
+            "en": "Fixed updates for existing My Lab on Paradise ROMs that were incorrectly flagged as unsupported.",
+            "zh-Hant": "修正既有的巨型樂園塔麻歌子移植版 ROM 被誤判為不支援更新的問題。",
+            "zh-Hans": "修正已有的巨型乐园塔麻歌子移植版 ROM 被误判为不支持更新的问题。",
+            "ja": "既存の My Lab on Paradise ROM が非対応と誤判定され、更新できない問題を修正しました。",
+            "ko": "기존 My Lab on Paradise ROM이 지원되지 않는 것으로 잘못 표시되어 업데이트할 수 없던 문제를 수정했습니다.",
+            "fr": "Correction de la mise à jour des ROM My Lab on Paradise existantes signalées à tort comme incompatibles.",
+            "de": "Updates vorhandener My Lab on Paradise-ROMs funktionieren wieder, wenn diese fälschlich als nicht unterstützt erkannt wurden.",
+            "es": "Se corrigió la actualización de las ROM existentes de My Lab on Paradise que se marcaban erróneamente como incompatibles.",
+            "it": "Corretto l’aggiornamento delle ROM My Lab on Paradise esistenti segnalate per errore come non supportate.",
+            "pt": "Foi corrigida a atualização de ROMs existentes do My Lab on Paradise identificadas incorretamente como incompatíveis."
+          }
+        },
+        {
+          "kind": "bug",
+          "text": {
+            "en": "Flash Tool clears leftover low-battery warning text above the progress bar when the status changes.",
+            "zh-Hant": "Flash Tool 切換狀態時會清除進度條上方殘留的低電量警告文字。",
+            "zh-Hans": "Flash Tool 切换状态时会清除进度条上方残留的低电量警告文字。",
+            "ja": "Flash Tool は状態が変わると、進行バーの上に残った電池残量の警告を消去します。",
+            "ko": "Flash Tool의 상태가 바뀌면 진행률 표시줄 위에 남은 배터리 부족 경고가 지워집니다.",
+            "fr": "Flash Tool efface le texte d’alerte de batterie faible au-dessus de la barre de progression lors d’un changement d’état.",
+            "de": "Beim Statuswechsel entfernt Flash Tool verbliebenen Warntext zum niedrigen Batteriestand über der Fortschrittsleiste.",
+            "es": "Flash Tool borra el aviso de batería baja que quedaba sobre la barra de progreso al cambiar de estado.",
+            "it": "Al cambio di stato, Flash Tool rimuove il testo residuo dell’avviso di batteria scarica sopra la barra di avanzamento.",
+            "pt": "O Flash Tool limpa o aviso de bateria fraca que permanecia acima da barra de progresso ao mudar de estado."
+          }
+        },
+        {
+          "kind": "bug",
+          "text": {
+            "en": "Six-field ROMs use leftover flash pages for the shared save pool, so more existing slots fit when updating.",
+            "zh-Hant": "六原野 ROM 將剩餘的快閃記憶體頁面納入共用存檔池，更新時可容納更多既有存檔。",
+            "zh-Hans": "六原野 ROM 将剩余的闪存页纳入共用存档池，更新时可容纳更多已有存档。",
+            "ja": "6 フィールド ROM は未使用のフラッシュページを共用セーブ領域に加え、更新時により多くの既存スロットを保持できます。",
+            "ko": "6개 필드 ROM은 남은 플래시 페이지를 공용 저장 공간에 포함해 업데이트 시 기존 슬롯을 더 많이 보존할 수 있습니다.",
+            "fr": "Les ROM à six terrains utilisent les pages flash libres pour l’espace de sauvegarde partagé, ce qui permet de conserver davantage d’emplacements existants lors d’une mise à jour.",
+            "de": "ROMs mit sechs Feldern nutzen freie Flash-Seiten für den gemeinsamen Speicherbereich und können beim Update mehr vorhandene Spielstände behalten.",
+            "es": "Las ROM de seis campos usan las páginas flash libres para el espacio de guardado compartido y pueden conservar más ranuras al actualizar.",
+            "it": "Le ROM con sei campi usano le pagine flash libere per l’area di salvataggio condivisa e possono conservare più slot durante l’aggiornamento.",
+            "pt": "As ROMs de seis campos usam as páginas flash livres na área de dados guardados partilhada, permitindo conservar mais espaços existentes durante a atualização."
+          }
+        },
+        {
+          "kind": "improvement",
+          "text": {
+            "en": "Remote Connection shows each device’s edition, protocol, traffic and sent content in its own card. A two-way activity indicator follows the actual UART traffic.",
+            "zh-Hant": "遠端連線以我方和對方卡片分別顯示裝置版本、協定、傳輸量與送出的內容，中間的雙向動畫會隨實際 UART 資料流動。",
+            "zh-Hans": "远程连接以我方和对方卡片分别显示设备版本、协议、传输量与发送的内容，中间的双向动画会随实际 UART 数据流动。",
+            "ja": "リモート接続では、各機器の機種、プロトコル、通信量、送信内容を個別に表示します。双方向の表示は実際の UART 通信に連動します。",
+            "ko": "원격 연결에서는 각 기기의 에디션, 프로토콜, 전송량, 보낸 콘텐츠를 별도로 표시합니다. 양방향 표시기는 실제 UART 통신을 반영합니다.",
+            "fr": "La connexion à distance affiche l’édition, le protocole, le trafic et le contenu envoyé dans une fiche par appareil. Un indicateur bidirectionnel suit le trafic UART réel.",
+            "de": "Die Fernverbindung zeigt Edition, Protokoll, Datenverkehr und gesendete Inhalte für jedes Gerät separat. Eine Anzeige folgt dem tatsächlichen UART-Verkehr in beide Richtungen.",
+            "es": "La conexión remota muestra la edición, el protocolo, el tráfico y el contenido enviado en una ficha para cada dispositivo. El indicador bidireccional sigue el tráfico UART real.",
+            "it": "La connessione remota mostra edizione, protocollo, traffico e contenuto inviato in una scheda per dispositivo. Un indicatore bidirezionale segue il traffico UART effettivo.",
+            "pt": "A ligação remota apresenta edição, protocolo, tráfego e conteúdo enviado num cartão por dispositivo. Um indicador bidirecional acompanha o tráfego UART real."
+          }
+        },
+        {
+          "kind": "bug",
+          "text": {
+            "en": "Six-field ROMs restore the Catching Poop vacuum, use the original Cleaning Dust and Matching Meals result animations, and show the right field artwork in Shirotamas and older egg-hunt cutscenes. Water uses rain effects.",
+            "zh-Hant": "六原野 ROM 修復捕便便的吸塵器、Cleaning Dust 與 Matching Meals 的結算動畫，並更正 Shirotamas 和舊版尋蛋過場的原野素材。水域會顯示下雨特效。",
+            "zh-Hans": "六原野 ROM 修复捕便便的吸尘器、Cleaning Dust 与 Matching Meals 的结算动画，并更正 Shirotamas 和旧版寻蛋过场的原野素材。水域会显示下雨特效。",
+            "ja": "6 フィールド ROM で Catching Poop の掃除機、Cleaning Dust と Matching Meals の結果アニメーションを復元し、Shirotamas と旧版のたまご探しの演出で正しいフィールド素材を表示します。水のフィールドでは雨が降ります。",
+            "ko": "6개 필드 ROM에서 Catching Poop의 청소기, Cleaning Dust와 Matching Meals의 결과 애니메이션을 복원했습니다. Shirotamas와 이전 달걀 찾기 장면에는 올바른 필드 이미지가 표시되고 물 필드에는 비 효과가 적용됩니다.",
+            "fr": "Les ROM à six terrains rétablissent l’aspirateur de Catching Poop et les animations de résultat d’origine de Cleaning Dust et Matching Meals. Les scènes de Shirotamas et des anciennes chasses aux œufs affichent les bons décors. Le terrain aquatique utilise la pluie.",
+            "de": "ROMs mit sechs Feldern stellen den Staubsauger in Catching Poop und die ursprünglichen Ergebnisanimationen in Cleaning Dust und Matching Meals wieder her. Shirotamas und ältere Eiersuchsequenzen zeigen passende Feldgrafiken. Im Wasserfeld regnet es.",
+            "es": "Las ROM de seis campos recuperan la aspiradora de Catching Poop y las animaciones originales de resultados de Cleaning Dust y Matching Meals. Shirotamas y las escenas antiguas de búsqueda de huevos muestran los gráficos correctos. El campo acuático usa lluvia.",
+            "it": "Le ROM con sei campi ripristinano l’aspirapolvere di Catching Poop e le animazioni originali dei risultati di Cleaning Dust e Matching Meals. Shirotamas e le vecchie scene di ricerca delle uova mostrano le immagini corrette. Nel campo acquatico piove.",
+            "pt": "As ROMs de seis campos recuperam o aspirador de Catching Poop e as animações originais de resultado de Cleaning Dust e Matching Meals. Shirotamas e as cenas antigas da caça aos ovos mostram as imagens corretas. O campo aquático usa efeitos de chuva."
+          }
+        },
+        {
+          "kind": "improvement",
+          "text": {
+            "en": "Tropical and Glacier ROMs can display the original Neon Planets food cell icons when importing Neon content.",
+            "zh-Hant": "熱帶與冰原 ROM 匯入霓虹星球內容後，可顯示原版的食物細胞圖示。",
+            "zh-Hans": "热带与冰原 ROM 导入霓虹星球内容后，可显示原版的食物细胞图标。",
+            "ja": "Tropical と Glacier の ROM に Neon コンテンツを取り込むと、Neon Planets 本来の食べ物セルのアイコンを表示できます。",
+            "ko": "Tropical 및 Glacier ROM에 Neon 콘텐츠를 가져오면 Neon Planets의 원래 음식 세포 아이콘을 표시할 수 있습니다.",
+            "fr": "Après importation de contenu Neon, les ROM Tropical et Glacier peuvent afficher les icônes d’origine des cellules alimentaires de Neon Planets.",
+            "de": "Tropical- und Glacier-ROMs können beim Import von Neon-Inhalten die originalen Nahrungszellen-Symbole aus Neon Planets anzeigen.",
+            "es": "Las ROM Tropical y Glacier pueden mostrar los iconos originales de células de comida de Neon Planets al importar contenido Neon.",
+            "it": "Le ROM Tropical e Glacier possono mostrare le icone originali delle cellule del cibo di Neon Planets importando contenuti Neon.",
+            "pt": "As ROMs Tropical e Glacier podem mostrar os ícones originais das células de comida de Neon Planets ao importar conteúdo Neon."
+          }
+        },
+        {
+          "kind": "improvement",
+          "text": {
+            "en": "Remote Connection shows which activity the other device is attempting and lists both protocols when they differ. It identifies both devices during Release to My Lab and Special Food, with previews of the character or food and its growth result.",
+            "zh-Hant": "遠端連線會顯示對方正在嘗試的活動。雙方協定不一致時，會列出各自的協定。釋放到 My Lab 和特殊食物也會辨識雙方裝置，並預覽傳送的角色、食物或預期養成結果。",
+            "zh-Hans": "远程连接会显示对方正在尝试的活动。双方协议不一致时，会列出各自的协议。释放到 My Lab 和特殊食物也会识别双方设备，并预览传送的角色、食物或预期养成结果。",
+            "ja": "リモート接続は相手が開始しようとしている遊びを表示し、プロトコルが異なる場合は双方の選択を表示します。My Lab へのリリースと特別な食べ物では両方の機器を識別し、キャラクターや食べ物、成長後の姿をプレビューします。",
+            "ko": "원격 연결은 상대 기기가 시도 중인 활동을 표시하고 프로토콜이 다르면 양쪽을 모두 보여 줍니다. My Lab으로 보내기와 특별한 음식에서는 양쪽 기기를 식별하고 캐릭터나 음식, 성장 결과를 미리 보여 줍니다.",
+            "fr": "La connexion à distance indique l’activité tentée par l’autre appareil et affiche les deux protocoles s’ils diffèrent. Elle identifie les appareils lors de l’envoi vers My Lab ou d’un transfert de nourriture spéciale et affiche un aperçu du personnage ou de la nourriture et du résultat de croissance.",
+            "de": "Die Fernverbindung zeigt die versuchte Aktivität des anderen Geräts und bei Abweichungen beide Protokolle. Beim Freilassen zu My Lab und bei Spezialfutter erkennt sie beide Geräte und zeigt eine Vorschau der Figur beziehungsweise des Futters und des Wachstumsergebnisses.",
+            "es": "La conexión remota muestra la actividad que intenta iniciar el otro dispositivo y enumera ambos protocolos si difieren. Identifica ambos dispositivos al liberar un personaje hacia My Lab o enviar comida especial y muestra una vista previa del personaje o de la comida y su resultado de crecimiento.",
+            "it": "La connessione remota mostra l’attività tentata dall’altro dispositivo ed entrambi i protocolli se sono diversi. Identifica entrambi i dispositivi durante il rilascio verso My Lab e l’invio di cibo speciale, con un’anteprima del personaggio o del cibo e del risultato di crescita.",
+            "pt": "A ligação remota mostra a atividade que o outro dispositivo está a tentar iniciar e apresenta os dois protocolos se forem diferentes. Identifica ambos durante a libertação para My Lab e o envio de comida especial, com pré-visualizações da personagem ou da comida e do resultado de crescimento."
+          }
+        },
+        {
+          "kind": "improvement",
+          "text": {
+            "en": "The ParaLink materials list links to board specifications, cable and connector examples, a 3D model, and a 3D printing service.",
+            "zh-Hant": "ParaLink 材料清單新增開發板規格、線材及接點範例、3D 模型和代印服務的參考連結。",
+            "zh-Hans": "ParaLink 材料清单新增开发板规格、线材及触点示例、3D 模型和代印服务的参考链接。",
+            "ja": "ParaLink の材料一覧に、ボードの仕様、ケーブルと端子の例、3D モデル、3D プリントサービスへのリンクを追加しました。",
+            "ko": "ParaLink 준비물 목록에 보드 사양, 케이블과 접점 예시, 3D 모델, 3D 프린팅 서비스 링크를 추가했습니다.",
+            "fr": "La liste du matériel ParaLink contient des liens vers les fiches des cartes, des exemples de câbles et de contacts, un modèle 3D et un service d’impression 3D.",
+            "de": "Die ParaLink-Materialliste verlinkt auf Platinendaten, Beispiele für Kabel und Kontakte, ein 3D-Modell und einen 3D-Druckservice.",
+            "es": "La lista de materiales de ParaLink incluye enlaces a las especificaciones de las placas, ejemplos de cables y contactos, un modelo 3D y un servicio de impresión 3D.",
+            "it": "L’elenco dei materiali di ParaLink include link alle specifiche delle schede, a esempi di cavi e contatti, a un modello 3D e a un servizio di stampa 3D.",
+            "pt": "A lista de materiais do ParaLink inclui ligações para as especificações das placas, exemplos de cabos e contactos, um modelo 3D e um serviço de impressão 3D."
+          }
+        },
+        {
+          "kind": "bug",
+          "text": {
+            "en": "Remote Connection no longer stalls when both devices start the connection at the same time or partway through a two-way transfer such as a Playdate.",
+            "zh-Hant": "修正遠端連線在雙方裝置同時開始連線，或在玩耍等雙向傳輸途中卡住的問題。",
+            "zh-Hans": "修正远程连接在双方设备同时开始连接，或在玩耍等双向传输途中卡住的问题。",
+            "ja": "両方の機器が同時に接続を開始したときや、プレイデートなどの双方向転送中にリモート接続が止まる問題を修正しました。",
+            "ko": "두 기기가 동시에 연결을 시작하거나 플레이데이트 같은 양방향 전송 도중 원격 연결이 멈추는 문제를 수정했습니다.",
+            "fr": "La connexion à distance ne se bloque plus lorsque les deux appareils démarrent en même temps ou pendant un transfert bidirectionnel, comme une rencontre.",
+            "de": "Die Fernverbindung bleibt nicht mehr hängen, wenn beide Geräte gleichzeitig starten oder bei einer beidseitigen Übertragung wie einem Spieltreffen.",
+            "es": "La conexión remota ya no se bloquea cuando ambos dispositivos empiezan al mismo tiempo ni durante una transferencia bidireccional, como una cita de juego.",
+            "it": "La connessione remota non si blocca più quando entrambi i dispositivi iniziano insieme o durante un trasferimento bidirezionale, come un incontro di gioco.",
+            "pt": "A ligação remota deixou de bloquear quando ambos os dispositivos iniciam a ligação ao mesmo tempo ou durante uma transferência bidirecional, como um encontro."
+          }
+        },
+        {
+          "kind": "improvement",
+          "text": {
+            "en": "Remote Connection keeps its illustration and instructions visible after both players connect.",
+            "zh-Hant": "遠端連線在雙方連上後仍保留插圖與說明，連線前後外觀一致。",
+            "zh-Hans": "远程连接在双方连上后仍保留插图与说明，连接前后外观一致。",
+            "ja": "リモート接続は双方の接続後もイラストと案内を表示します。",
+            "ko": "원격 연결은 두 사용자가 접속한 후에도 그림과 안내를 계속 표시합니다.",
+            "fr": "La connexion à distance conserve l’illustration et les instructions une fois les deux joueurs connectés.",
+            "de": "Die Illustration und die Anleitung bleiben sichtbar, wenn beide Spieler verbunden sind.",
+            "es": "La conexión remota mantiene visibles la ilustración y las instrucciones tras conectarse ambos jugadores.",
+            "it": "La connessione remota mantiene visibili illustrazione e istruzioni dopo il collegamento di entrambi i giocatori.",
+            "pt": "A ligação remota mantém a ilustração e as instruções visíveis depois de ambos os jogadores se ligarem."
+          }
+        },
+        {
+          "kind": "improvement",
+          "text": {
+            "en": "Game, DOOM and bridge instructions now refer to the ParaLab menu and the ParaLab bridge.",
+            "zh-Hant": "遊戲、DOOM 與連線橋接的說明改用「ParaLab 選單」與「ParaLab 連線橋接」名稱。",
+            "zh-Hans": "游戏、DOOM 与连接桥接的说明改用“ParaLab 菜单”与“ParaLab 连接桥接”名称。",
+            "ja": "ゲーム、DOOM、ブリッジの案内で「ParaLab メニュー」と「ParaLab ブリッジ」の名称を使用します。",
+            "ko": "게임, DOOM, 브리지 안내에 ParaLab 메뉴와 ParaLab 브리지라는 이름을 사용합니다.",
+            "fr": "Les instructions des jeux, de DOOM et du pont utilisent désormais les noms menu ParaLab et pont ParaLab.",
+            "de": "Die Anleitungen für Spiele, DOOM und die Brücke verwenden jetzt die Namen ParaLab-Menü und ParaLab-Brücke.",
+            "es": "Las instrucciones de juegos, DOOM y el puente usan ahora los nombres menú de ParaLab y puente de ParaLab.",
+            "it": "Le istruzioni per giochi, DOOM e bridge usano ora i nomi menu ParaLab e bridge ParaLab.",
+            "pt": "As instruções dos jogos, DOOM e ponte usam agora os nomes menu ParaLab e ponte ParaLab."
+          }
+        },
+        {
+          "kind": "improvement",
+          "text": {
+            "en": "The device menu, Flash Tool, sent planet names and exported ROM names now use the ParaLab name. Existing ROMs, saves, clocks, backups and browser data from earlier versions are still recognized and move to the new format automatically where possible.",
+            "zh-Hant": "裝置選單、Flash Tool、送出的行星名稱與匯出的 ROM 檔名改用 ParaLab 名稱。先前版本的 ROM、存檔、時鐘、備份與瀏覽器資料仍可辨識，並在可行時自動轉為新格式。",
+            "zh-Hans": "设备菜单、Flash Tool、发送的行星名称与导出的 ROM 文件名改用 ParaLab 名称。先前版本的 ROM、存档、时钟、备份与浏览器数据仍可识别，并在可行时自动转为新格式。",
+            "ja": "機器のメニュー、Flash Tool、送信する惑星名、書き出した ROM 名に ParaLab の名称を使用します。以前の ROM、セーブ、時計、バックアップ、ブラウザデータも認識し、可能な場合は新形式に自動移行します。",
+            "ko": "기기 메뉴, Flash Tool, 전송하는 행성 이름, 내보낸 ROM 이름에 ParaLab을 사용합니다. 이전 ROM, 저장 데이터, 시계, 백업, 브라우저 데이터도 인식하며 가능한 경우 새 형식으로 자동 전환합니다.",
+            "fr": "Le menu de l’appareil, Flash Tool, les noms de planètes envoyés et les noms des ROM exportées utilisent désormais ParaLab. Les anciennes ROM, sauvegardes, horloges, copies de secours et données du navigateur sont reconnues et migrent automatiquement quand c’est possible.",
+            "de": "Gerätemenü, Flash Tool, gesendete Planetennamen und exportierte ROM-Namen verwenden jetzt ParaLab. Ältere ROMs, Spielstände, Uhrdaten, Sicherungen und Browserdaten werden erkannt und wenn möglich automatisch umgestellt.",
+            "es": "El menú del dispositivo, Flash Tool, los nombres de planetas enviados y los nombres de ROM exportadas usan ahora ParaLab. Las ROM, partidas, datos de reloj, copias y datos del navegador anteriores se reconocen y se migran automáticamente cuando es posible.",
+            "it": "Il menu del dispositivo, Flash Tool, i nomi dei pianeti inviati e delle ROM esportate usano ora ParaLab. Le vecchie ROM, i salvataggi, gli orologi, i backup e i dati del browser sono riconosciuti e migrano automaticamente quando possibile.",
+            "pt": "O menu do dispositivo, o Flash Tool, os nomes de planetas enviados e os nomes das ROMs exportadas usam agora ParaLab. ROMs, jogos guardados, relógios, cópias e dados do navegador anteriores são reconhecidos e migram automaticamente quando possível."
+          }
+        },
+        {
+          "kind": "improvement",
+          "text": {
+            "en": "In Remote Connection, the answering device shows its protocol as soon as its data starts instead of after the transfer finishes.",
+            "zh-Hant": "遠端連線中，回應的一方在開始傳送資料時就會顯示協定，不必等傳輸完成。",
+            "zh-Hans": "远程连接中，回应的一方在开始发送数据时就会显示协议，不必等传输完成。",
+            "ja": "リモート接続では、応答側の機器がデータの送信を始めた時点でプロトコルを表示します。",
+            "ko": "원격 연결에서는 응답 기기가 데이터 전송을 시작하는 즉시 프로토콜이 표시됩니다.",
+            "fr": "Dans la connexion à distance, le protocole de l’appareil qui répond s’affiche dès le début de son envoi.",
+            "de": "Bei der Fernverbindung erscheint das Protokoll des antwortenden Geräts, sobald es Daten sendet.",
+            "es": "La conexión remota muestra el protocolo del dispositivo que responde en cuanto empieza a enviar datos.",
+            "it": "Nella connessione remota il protocollo del dispositivo che risponde appare appena questo inizia a inviare dati.",
+            "pt": "Na ligação remota, o protocolo do dispositivo que responde aparece assim que começa a enviar dados."
+          }
+        },
+        {
+          "kind": "bug",
+          "text": {
+            "en": "Tropical and Glacier ROMs with compressed six-field sprites now send minigame characters in the native format, so their eyes display correctly on the other device. Open and save an existing ROM to update it.",
+            "zh-Hant": "使用壓縮六場地圖片的 Tropical 與 Glacier ROM，玩小遊戲時改以原生格式送出角色，對方裝置上的眼睛不再破圖。開啟現有 ROM 並重新儲存即可更新。",
+            "zh-Hans": "使用压缩六场地图片的 Tropical 与 Glacier ROM，玩小游戏时改以原生格式发送角色，对方设备上的眼睛不再破图。打开现有 ROM 并重新保存即可更新。",
+            "ja": "6 フィールドのスプライトを圧縮した Tropical と Glacier の ROM は、ミニゲームのキャラクターを本来の形式で送信し、相手機器で目を正しく表示します。既存の ROM は開いて保存し直すと更新できます。",
+            "ko": "6개 필드 스프라이트를 압축한 Tropical 및 Glacier ROM은 미니게임 캐릭터를 기본 형식으로 보내 상대 기기에서 눈이 올바르게 표시됩니다. 기존 ROM은 열어서 다시 저장하면 업데이트됩니다.",
+            "fr": "Les ROM Tropical et Glacier à six terrains avec sprites compressés envoient les personnages de mini-jeu au format d’origine. Leurs yeux s’affichent correctement sur l’autre appareil. Ouvrez et enregistrez une ROM existante pour la mettre à jour.",
+            "de": "Tropical- und Glacier-ROMs mit komprimierten Sprites für sechs Felder senden Minispiel-Figuren im Originalformat. Auf dem anderen Gerät werden ihre Augen korrekt dargestellt. Zum Aktualisieren ein vorhandenes ROM öffnen und speichern.",
+            "es": "Las ROM Tropical y Glacier con sprites comprimidos de seis campos envían los personajes de minijuego en el formato original, por lo que sus ojos se muestran bien en el otro dispositivo. Para actualizar una ROM existente, ábrela y guárdala.",
+            "it": "Le ROM Tropical e Glacier con sprite compressi per sei campi inviano i personaggi dei minigiochi nel formato nativo, così gli occhi sono visualizzati correttamente sull’altro dispositivo. Apri e salva una ROM esistente per aggiornarla.",
+            "pt": "As ROMs Tropical e Glacier com imagens comprimidas de seis campos enviam as personagens de minijogo no formato nativo, para que os olhos apareçam corretamente no outro dispositivo. Abre e guarda uma ROM existente para a atualizar."
+          }
+        },
+        {
+          "kind": "bug",
+          "text": {
+            "en": "A ROM already converted to Traditional Chinese opens again when the Chinese interface is selected before the translation fonts have loaded.",
+            "zh-Hant": "修正在翻譯字型尚未載入時，以中文介面開啟已轉為繁體中文的 ROM 會失敗的問題。",
+            "zh-Hans": "修正在翻译字型尚未加载时，以中文界面打开已转为繁体中文的 ROM 会失败的问题。",
+            "ja": "中国語の UI を選択した状態でも、翻訳フォントの読み込み前に繁体字中国語へ変換済みの ROM を開けるようにしました。",
+            "ko": "중국어 인터페이스를 선택한 상태에서 번역 글꼴을 불러오기 전에도 번체 중국어로 변환된 ROM을 열 수 있습니다.",
+            "fr": "Avec l’interface en chinois, une ROM déjà convertie en chinois traditionnel s’ouvre même avant le chargement des polices de traduction.",
+            "de": "Bei chinesischer Oberfläche lässt sich ein bereits in traditionelles Chinesisch konvertiertes ROM öffnen, bevor die Übersetzungsschriften geladen sind.",
+            "es": "Con la interfaz en chino, una ROM ya convertida a chino tradicional se abre aunque aún no se hayan cargado las fuentes de traducción.",
+            "it": "Con l’interfaccia in cinese, una ROM già convertita in cinese tradizionale si apre anche prima del caricamento dei caratteri della traduzione.",
+            "pt": "Com a interface em chinês, uma ROM já convertida para chinês tradicional abre mesmo antes de serem carregadas as fontes da tradução."
+          }
+        }
+      ]
+    },
+    {
       "version": "0.2.166",
       "changes": [
         {

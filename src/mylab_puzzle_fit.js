@@ -1,7 +1,7 @@
 // Draw the adjacent-pair cursor for My Lab's sorting puzzle at Paradise pixel size.
 (function (root) {
 'use strict';
-const C = root.ParamixCore || (typeof require === 'function' ? require('./core') : null);
+const C = root.ParaLabCore || (typeof require === 'function' ? require('./core') : null);
 const assets = 0x211000, sector = 0x1AA000, hook = 0x111000 + 0x48FC4;
 const magic = 0x315A5550; // PUZ1
 const codeAt = 32, backupAt = 64;
@@ -94,6 +94,6 @@ function apply(image,enabled) {
   return image;
 }
 
-root.ParamixMyLabPuzzleFit={has,apply};
-if (typeof module!=='undefined') module.exports=root.ParamixMyLabPuzzleFit;
+root.ParaLabMyLabPuzzleFit={has,apply};
+if (typeof module!=='undefined') module.exports=root.ParaLabMyLabPuzzleFit;
 })(typeof window!=='undefined'?window:globalThis);

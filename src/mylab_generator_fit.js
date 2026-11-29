@@ -1,7 +1,7 @@
 /* Keep the two generator assemblies and its working meter visible on Paradise. */
 (function (root) {
 'use strict';
-const C = root.ParamixCore || (typeof require === 'function' ? require('./core') : null);
+const C = root.ParaLabCore || (typeof require === 'function' ? require('./core') : null);
 const assets = 0x211000, backup = 0x1D0000, capacity = 0x1000;
 const legacyMagic = 0x3146474D, magic = 0x3246474D; // MGF1, MGF2
 const view = b => new DataView(b.buffer, b.byteOffset, b.byteLength);
@@ -114,6 +114,6 @@ function apply(image, enable) {
   for (const [at, n] of changes) d.setInt16(at, n, true);
   return image;
 }
-root.ParamixMyLabGeneratorFit = { apply, has, enabled: installed };
-if (typeof module !== 'undefined') module.exports = root.ParamixMyLabGeneratorFit;
+root.ParaLabMyLabGeneratorFit = { apply, has, enabled: installed };
+if (typeof module !== 'undefined') module.exports = root.ParaLabMyLabGeneratorFit;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

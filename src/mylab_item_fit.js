@@ -2,7 +2,7 @@
 (function (root) {
 'use strict';
 
-const C = root.ParamixCore || (typeof require === 'function' ? require('./core') : null);
+const C = root.ParaLabCore || (typeof require === 'function' ? require('./core') : null);
 const ASSETS = 0x211000, XIP = 0x111000, STUB = 0x1A5000;
 const bytes = hex => Uint8Array.from(hex.match(/../g), pair => parseInt(pair, 16));
 const legacyThumb = bytes(
@@ -185,6 +185,6 @@ function apply(image, enabled) {
   return image;
 }
 
-root.ParamixMyLabItemFit = { apply, has, enabled: installed };
-if (typeof module !== 'undefined') module.exports = root.ParamixMyLabItemFit;
+root.ParaLabMyLabItemFit = { apply, has, enabled: installed };
+if (typeof module !== 'undefined') module.exports = root.ParaLabMyLabItemFit;
 })(typeof window !== 'undefined' ? window : globalThis);

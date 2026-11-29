@@ -7,7 +7,7 @@ const RB = require('../src/paradise_resident_banks.js');
 const F = require('../src/feld.js');
 const FL = require('../src/flash.js');
 require('../src/saves.js');
-const SV = globalThis.ParamixSaves;
+const SV = globalThis.ParaLabSaves;
 
 const ROM_SIZE = 0x1000000, PAGE = 0x1000;
 const BANK_FLAG = 0xF04, DNA_MARK = 0xF0F, MASK_LIVE = 0x1F9, MASK_STASH = 0xF65;
@@ -127,6 +127,18 @@ async function keepSavesCapacity() {
     return keep({ info: { edition: 5 }, read: async (a, n) => device.subarray(a, a + n) }, image, changed);
   };
   await assert.rejects(plan(old, target), { code: 'slotResidentBankSpace', p: { f: 3 } });
+  const roomier = target.slice();
+  for (const [offset, value] of [[4, 12], [12, 0x2000], [16, 6], [620, 0x5000], [624, 0x10A000], [628, 1], [632, 0xC0C000], [636, 1]])
+    w32(roomier, cfg + offset, value);
+  const roomierLayout = F.feldFind(roomier, stub);
+  assert.equal(F.poolCount(roomierLayout), 8);
+  const expanded = await plan(old, roomier);
+  assert.deepEqual(F.feldSlots(expanded.image, stub).map(s => [s.index, F.slotPages(s)]),
+    F.feldSlots(old, stub).map(s => [s.index, F.slotPages(s)]));
+  assert(F.feldSlots(expanded.image, stub).find(s => s.field === 3).list.includes(0x10A000));
+  const overlapsSlot = roomier.slice();
+  w32(overlapsSlot, cfg + 632, slots);
+  assert.equal(F.feldFind(overlapsSlot, stub), null);
   const fallback = RB.strip(target);
   setLayout(fallback, 0x5000);
   const kept = await plan(old, fallback);

@@ -2,9 +2,9 @@
 (function (root) {
 'use strict';
 
-const C = root.ParamixCore || require('../../src/core');
-const F = root.ParamixFeld || require('../../src/feld');
-const Six = root.ParamixSix || require('../../src/six');
+const C = root.ParaLabCore || require('../../src/core');
+const F = root.ParaLabFeld || require('../../src/feld');
+const Six = root.ParaLabSix || require('../../src/six');
 
 const read32 = (b, i) => (b[i] | b[i + 1] << 8 | b[i + 2] << 16 | b[i + 3] << 24) >>> 0;
 const put16 = (b, i, n) => { b[i] = n & 255; b[i + 1] = n >>> 8 & 255; };
@@ -25,6 +25,9 @@ const VERSION = Uint8Array.of(80, 76, 90, 50); // PLZ2
 const PLAYDATE_ENTRY = PROGRAM + 0x100;
 const PLAYDATE_MARK = hex('504c5044'); // PLPD
 const PLAYDATE_PROLOGUE = hex('80b58ab08df8250008919df825000146');
+// Tropical and Glacier send minigame ghosts through two other callbacks.
+const MINIGAME_MARK = hex('504c4d47'); // PLMG
+const MINIGAME_ENTRIES = [PROGRAM + 0x110, PROGRAM + 0x114];
 const OLDER_ENTRY = 'f0b581b00d46b1f1c04f0446';
 const OLDER_DISPATCH = '45f65841c1f600012a780868';
 const PROFILES = {
@@ -36,7 +39,8 @@ const PROFILES = {
     [0x7F11C, OLDER_ENTRY, PROGRAM],
     [0x7F14C, OLDER_DISPATCH, PROGRAM + 0x40],
   ] },
-  gen3: { code: '__LEGACY_LZ4_B64__', first: 0x41F0E92D, playdate: 0x9E7B0, sites: [
+  gen3: { code: '__LEGACY_LZ4_B64__', first: 0x41F0E92D, playdate: 0x9E7B0,
+    minigame: [[0x9EDD0, '80b586b08df817000491'], [0x9EE84, '80b586b08df815000491']], sites: [
     [0x8C9F4, '2de9f04182b0b1f1c04f0446', PROGRAM],
     [0x8CA22, '45f61852c1f6000210680b78', PROGRAM + 0x40],
   ] },
@@ -75,12 +79,29 @@ function checkPlaydate(rom, profile) {
     throw new Error('native Playdate sender does not match the known firmware');
 }
 
+function hasMinigameHooks(rom, profile) {
+  return (profile.minigame || []).every(([at], i) => same(rom.subarray(at, at + 4), branch(at, MINIGAME_ENTRIES[i])));
+}
+
+function checkMinigame(rom, profile) {
+  for (const [i, [at, prologue]] of (profile.minigame || []).entries()) {
+    if (!same(rom.subarray(at, at + 4), branch(at, MINIGAME_ENTRIES[i])) &&
+        !same(rom.subarray(at, at + prologue.length / 2), hex(prologue)))
+      throw new Error('native minigame sender does not match the known firmware');
+  }
+}
+
+function installMinigame(image, profile) {
+  for (const [i, [at]] of (profile.minigame || []).entries()) image.set(branch(at, MINIGAME_ENTRIES[i]), at);
+}
+
 function checkHelper(helper, profile) {
   const tag = C.LEGACY_LZ4_TAG;
   if (!helper || helper.length < 0x60 || helper.length > PAGE || !profile || read32(helper, 0) !== profile.first ||
       (profile.profileId && read32(helper, 0x38) !== profile.profileId) ||
       !same(helper.subarray(VERSION_OFFSET, VERSION_OFFSET + VERSION.length), VERSION) ||
       !same(helper.subarray(0x104, 0x108), PLAYDATE_MARK) ||
+      (profile.minigame && !same(helper.subarray(0x118, 0x11C), MINIGAME_MARK)) ||
       !helper.some((_, i) => same(helper.subarray(i, i + tag.length), tag))) {
     throw new Error('expected the compiled LZ4 helper for this firmware');
   }
@@ -98,6 +119,7 @@ function checkFirmware(rom, helper, stub) {
   }
   checkHelper(helper, profile);
   checkPlaydate(rom, profile);
+  checkMinigame(rom, profile);
   const menu = stub && F.feldFind(rom, stub);
   const reserved = menu ? [...F.slotRanges(menu), [menu.off, menu.off + 0x10000], [menu.stubOff, menu.stubOff + PAGE]] : [];
   if (F.languagePatchPages(rom).includes(PROGRAM) || reserved.some(([a, b]) => PROGRAM < b && PROGRAM + PAGE > a) ||
@@ -112,8 +134,10 @@ function refresh(rom, helper) {
   checkHelper(helper, profile);
   if (!isInstalled(rom)) throw new Error('legacy LZ4 hook is missing');
   checkPlaydate(rom, profile);
+  checkMinigame(rom, profile);
   const current = same(rom.subarray(PROGRAM, PROGRAM + helper.length), helper);
-  if (current && hasPlaydateHook(rom, profile)) return rom;
+  const minigame = usesLz4(rom);
+  if (current && hasPlaydateHook(rom, profile) && (!minigame || hasMinigameHooks(rom, profile))) return rom;
   const previousExtent = same(rom.subarray(PLAYDATE_ENTRY + 4, PLAYDATE_ENTRY + 8), PLAYDATE_MARK) ? helper.length : 0x400;
   if (!current && !rom.subarray(PROGRAM + previousExtent, PROGRAM + PAGE).every(byte => byte === 255))
     throw new Error('unexpected data in the legacy LZ4 helper page');
@@ -121,6 +145,7 @@ function refresh(rom, helper) {
   out.fill(255, PROGRAM, PROGRAM + PAGE);
   out.set(helper, PROGRAM);
   out.set(branch(profile.playdate, PLAYDATE_ENTRY), profile.playdate);
+  if (minigame) installMinigame(out, profile);
   return out;
 }
 
@@ -133,11 +158,25 @@ function embedded(rom) {
   return typeof require === 'undefined' ? null : require('node:fs').readFileSync(__dirname + '/' + file + '.bin');
 }
 
+// True when the asset archive still stores at least one cell as tagged LZ4.
+// Other flash areas, such as the outgoing ghost copy, are not checked.
+function usesLz4(rom) {
+  try {
+    const length = C.arcParse(rom, C.ASSET_BASE).length;
+    const stored = C.LEGACY_LZ4_TAG.map(byte => byte ^ 0x53);
+    const archive = rom.subarray(C.ASSET_BASE, Math.min(rom.length, C.ASSET_BASE + length));
+    for (let at = archive.indexOf(stored[0]); at >= 0; at = archive.indexOf(stored[0], at + 1))
+      if (same(archive.subarray(at, at + stored.length), stored)) return true;
+  } catch {}
+  return false;
+}
+
+// A ROM that no longer stores LZ4 cells keeps its installed helper unchanged.
 function updateNeeded(rom) {
-  if (!isInstalled(rom)) return false;
+  if (!isInstalled(rom) || !usesLz4(rom)) return false;
   const helper = embedded(rom);
   return !!helper && (!same(rom.subarray(PROGRAM, PROGRAM + helper.length), helper) ||
-    !hasPlaydateHook(rom, PROFILES[codecKind(rom)]));
+    !hasPlaydateHook(rom, PROFILES[codecKind(rom)]) || !hasMinigameHooks(rom, PROFILES[codecKind(rom)]));
 }
 
 function wrapSprite(entry, compact = false) {
@@ -245,6 +284,7 @@ function patch(rom, helper, indices, compact = false, stub) {
   image.set(helper, PROGRAM);
   for (const [site, , destination] of profile.sites) image.set(branch(site, destination), site);
   image.set(branch(profile.playdate, PLAYDATE_ENTRY), profile.playdate);
+  installMinigame(image, profile);
   C.verifyRom(image, changed.map(item => item.sprite));
   return { rom: image, changed, reclaimed, entries };
 }
@@ -274,6 +314,6 @@ if (typeof module !== 'undefined' && require.main === module) {
   }
 }
 
-root.ParamixLegacyLz4 = { patch, wrapSprite, embedded, isInstalled, refresh, updateNeeded, helperPage: PROGRAM };
-if (typeof module !== 'undefined') module.exports = root.ParamixLegacyLz4;
+root.ParaLabLegacyLz4 = { patch, wrapSprite, embedded, isInstalled, usesLz4, refresh, updateNeeded, helperPage: PROGRAM };
+if (typeof module !== 'undefined') module.exports = root.ParaLabLegacyLz4;
 })(typeof window !== 'undefined' ? window : globalThis);

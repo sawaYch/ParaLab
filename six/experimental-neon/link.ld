@@ -10,5 +10,6 @@ SECTIONS {
         FILL(0x00000000)
         . += 330;
     }
+    .cellicons 0x100F6D00 : { *(.cellicons) }
     /DISCARD/ : { *(.ARM.exidx*) *(.ARM.extab*) *(.comment) }
 }

@@ -51,7 +51,7 @@ function applyLegacy(image, enabled) {
   view.setUint16(depth, enabled ? 8 : 50, true);
   return image;
 }
-const C = root.ParamixCore || (typeof require === 'function' ? require('./core') : null);
+const C = root.ParaLabCore || (typeof require === 'function' ? require('./core') : null);
 const TILE_CODE = 0x1a46e0, TILE_START = 0x1d8000, TILE_SIZE = 0x8000;
 const CHECKSUM = 0xbc;
 const tilePatches = [
@@ -201,5 +201,5 @@ function apply(image, enabled) {
 const api = { has, enabled: installed, apply };
 
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
-root.ParamixMyLabFoodFit = api;
+root.ParaLabMyLabFoodFit = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -3,10 +3,10 @@
 (function (root) {
 'use strict';
 
-const core = root.ParamixCore || (typeof require === 'function' && require('./core.js'));
+const core = root.ParaLabCore || (typeof require === 'function' && require('./core.js'));
 const items = root.ParaLabItems || (typeof require === 'function' && require('./lab_items.js'));
 const nodeZh = typeof require === 'function' ? require('./zh_converter.js') : null;
-const neon = root.ParamixNeonTransplant ||
+const neon = root.ParaLabNeonTransplant ||
   (typeof require === 'function' && require('../six/experimental-neon/transplant.js'));
 
 // Reference menu text from stock Paradise (Land), Neon Planets and My Lab.
@@ -125,7 +125,12 @@ function name(names, locale, options = {}) {
 function chineseGlyph(rom, data) {
   const zh = root.ParaLabZh || nodeZh;
   if (zh && data.glyph === undefined) {
-    try { data.glyph = zh.romTraditionalGlyph(rom, { boot: data.base === myLabBootBase }); }
+    try {
+      // The decoder reads glyph packs when a name is decoded. Without the
+      // translation fonts it returns null so the ROM still opens.
+      const decoder = zh.romTraditionalGlyph(rom, { boot: data.base === myLabBootBase });
+      data.glyph = decoder && (code => { try { return decoder(code); } catch (_) { return null; } });
+    }
     catch (_) { data.glyph = null; }
   }
   return data.glyph;
@@ -174,7 +179,7 @@ function term(rom, key, locale) {
   let row = Object.hasOwn(rows, key) ? rows[key] : 0;
   if (rows === paradiseRows && key === 'gotchiPoints') row = gotchiPointsRows[edition];
   if (rows === paradiseRows && (key === 'specialFood' || key === 'getFood')) {
-    const installed = root.ParamixSpecialFood?.inspect(rom);
+    const installed = root.ParaLabSpecialFood?.inspect(rom);
     const firstRow = edition === 8 ? 80 : installed ? installed.label + 1 : 0;
     if (firstRow) row = firstRow + Number(key === 'getFood');
   }

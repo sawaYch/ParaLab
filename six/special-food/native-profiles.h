@@ -1,5 +1,5 @@
-#ifndef PARAMIX_SPECIAL_FOOD_NATIVE_PROFILES_H
-#define PARAMIX_SPECIAL_FOOD_NATIVE_PROFILES_H
+#ifndef PARALAB_SPECIAL_FOOD_NATIVE_PROFILES_H
+#define PARALAB_SPECIAL_FOOD_NATIVE_PROFILES_H
 
 /* Firmware-family entry points shared with Lab Invite and the native Playdate receiver. */
 #if FIRMWARE == 1

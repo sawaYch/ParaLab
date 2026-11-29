@@ -386,80 +386,111 @@ __ANALYTICS_CARD__
     <div id="changelogEntries" role="region" aria-labelledby="changelogTitle" tabindex="0"></div>
   </section>
   <section id="linkPage" hidden aria-labelledby="linkTitle">
-    <h1 id="linkTitle">ParaLink</h1>
-    <p data-t="Send gifts, invite Playdate visitors and look up Lab Codes on ParaLink. Connect it to a computer to use it as a USB–UART bridge for Paradise."></p>
-    <div class="link-controls">
-      <section class="guide-card" aria-labelledby="linkPreviewTitle">
-        <h2 id="linkPreviewTitle" data-t="Screen Preview"></h2>
+    <header class="link-hero">
+      <div class="link-intro">
+        <h1 id="linkTitle">ParaLink</h1>
+        <p data-t="Send gifts, invite Playdate visitors and look up Lab Codes on ParaLink. Connect it to a computer to use it as a USB–UART bridge for Paradise."></p>
+      </div>
+      <section class="link-preview" aria-labelledby="linkPreviewTitle">
+        <div class="link-preview-heading">
+          <h2 id="linkPreviewTitle" data-t="Screen Preview"></h2>
+          <span>H717</span>
+        </div>
         <div id="linkScreens">
           <img src="__LINK_SCREEN_home__" alt="ParaLink H717 preview · Home" width="536" height="240">
           <img src="__LINK_SCREEN_catalog__" alt="ParaLink H717 preview · Catalog" width="536" height="240" hidden>
           <img src="__LINK_SCREEN_bridge__" alt="ParaLink H717 preview · USB Bridge" width="536" height="240" hidden>
         </div>
-        <div id="linkScreenButtons"><button type="button" class="btn small" aria-pressed="true" data-t="Home"></button>
-          <button type="button" class="btn small" aria-pressed="false" data-t="Item Catalog"></button>
-          <button type="button" class="btn small" aria-pressed="false" data-t="USB Bridge">USB Bridge</button></div>
-      </section>
-      <section class="guide-card" aria-labelledby="linkUpdateTitle">
-        <h2 id="linkUpdateTitle"><span data-t="USB Firmware Update"></span> <small>v__LINK_VERSION__</small></h2>
-        <div class="link-update-copy">
-          <p data-t="USB OTA shows progress on both the device and this page. Use ROM mode to install or recover firmware, or to update the catalog assets."></p>
-          <p data-t="Disconnect Paradise and close other serial connections. Choose the board model and use the MAC suffix in the title bar to identify its USB port. To enter download mode manually, hold BOOT, tap RESET, then release BOOT."></p>
+        <div id="linkScreenButtons">
+          <button type="button" class="btn small" aria-controls="linkScreens" aria-pressed="true" data-t="Home"></button>
+          <button type="button" class="btn small" aria-controls="linkScreens" aria-pressed="false" data-t="Item Catalog"></button>
+          <button type="button" class="btn small" aria-controls="linkScreens" aria-pressed="false" data-t="USB Bridge">USB Bridge</button>
         </div>
-        <div class="link-update-actions">
+      </section>
+    </header>
+    <section class="guide-card link-update" aria-labelledby="linkUpdateTitle">
+      <div class="link-update-copy">
+        <h2 id="linkUpdateTitle"><span data-t="USB Firmware Update"></span></h2>
+        <p data-t="USB OTA shows progress on both the device and this page. Use ROM mode to install or recover firmware, or to update the catalog assets."></p>
+        <p data-t="Disconnect Paradise and close other serial connections. Choose the board model and use the MAC suffix in the title bar to identify its USB port. To enter download mode manually, hold BOOT, tap RESET, then release BOOT."></p>
+        <a id="linkSource" href="https://github.com/x43x61x69/ParaLab-Link" target="_blank" rel="noopener noreferrer"><span data-t="Source Code">Source Code</span> · GPL-3.0</a>
+      </div>
+      <div class="link-update-actions">
+        <div class="link-update-field">
           <label for="linkBoard" data-t="Hardware"></label>
           <select id="linkBoard"><option value="h717" data-t="H717 · AMOLED Touch">H717 · AMOLED Touch</option><option value="k191">K191 · T-QT Pro</option></select>
+        </div>
+        <div class="link-update-field">
           <label for="linkMode" data-t="Update method"></label>
           <select id="linkMode"><option value="ota" data-t="USB OTA · keep settings and favorites"></option><option value="update" data-t="ROM update firmware and assets · keep settings and favorites"></option><option value="factory" data-t="First installation or recovery · erase all device data"></option></select>
-          <button id="linkConnect" class="btn primary" type="button" data-t="Connect ParaLink via USB"></button>
-          <p id="linkVersions" aria-live="polite"></p>
-          <div class="transfer-progress" id="linkProgress" hidden>
-            <div class="flash" id="linkMeter" role="progressbar" aria-label="USB Firmware Update" aria-valuemin="0" aria-valuemax="100"><span class="seg emu" id="linkBar"></span></div>
-            <span id="linkPercent" aria-hidden="true"></span>
-          </div>
-          <p role="status" id="linkStatus"></p>
-          <a id="linkSource" href="https://github.com/x43x61x69/ParaLab-Link" target="_blank" rel="noopener noreferrer"><span data-t="Source Code">Source Code</span> · GPL-3.0</a>
         </div>
-      </section>
-    </div>
+        <p id="linkVersions" aria-live="polite"></p>
+        <button id="linkConnect" class="btn primary" type="button" data-t="Connect ParaLink via USB"></button>
+        <div class="transfer-progress" id="linkProgress" hidden>
+          <div class="flash" id="linkMeter" role="progressbar" aria-label="USB Firmware Update" aria-valuemin="0" aria-valuemax="100"><span class="seg emu" id="linkBar"></span></div>
+          <span id="linkPercent" aria-hidden="true"></span>
+        </div>
+        <p role="status" id="linkStatus"></p>
+      </div>
+    </section>
     <section class="guide-card link-wiring" aria-labelledby="linkWiringTitle">
       <h2 id="linkWiringTitle" data-t="Materials and Wiring"></h2>
-      <ul class="link-materials">
-        <li>H717 · LILYGO T-Display-S3 AMOLED Touch 1.91″ · 16 MiB</li>
-        <li>K191 · LILYGO T-QT Pro · 8 MiB</li>
-        <li data-t="USB-C data cable"></li>
-        <li data-t="JST-SH 1.0 mm 4-pin plug with bare leads"></li>
-        <li data-t="Paradise 3-contact UART adapter"></li>
-      </ul>
-      <div class="guide-grid link-wiring-figures">
-        <figure>
-          <img src="__LINK_WIRING_h717__" alt="" width="900" height="520">
-          <figcaption><strong>H717 UART</strong>
+      <div class="link-wiring-figures">
+        <figure aria-labelledby="linkH717Wiring">
+          <img src="__LINK_WIRING_h717__" alt="" width="720" height="400">
+          <figcaption>
+            <h3 id="linkH717Wiring">H717 UART</h3>
             <p data-t="Face the back of the H717 with USB-C at the bottom. Use the four-hole socket to the right of USB-C and count from left to right as shown."></p>
             <a href="https://cdn.shopify.com/s/files/1/0617/7190/7253/files/T-Display-S3-AMOLED-Touch_1.jpg?v=1736151639" target="_blank" rel="noopener noreferrer" data-t="LILYGO pinout photo"></a>
           </figcaption>
         </figure>
-        <figure>
-          <img src="__LINK_WIRING_paradise__" alt="" width="900" height="520">
-          <figcaption><strong data-edition-label="paradise">Tamagotchi Paradise</strong>
+        <figure aria-labelledby="linkParadiseWiring">
+          <img src="__LINK_WIRING_paradise__" alt="" width="720" height="400">
+          <figcaption>
+            <h3 id="linkParadiseWiring" data-edition-label="paradise">Tamagotchi Paradise</h3>
             <p data-t="Open the top cover and hold the device with the screen facing you and the buttons below it."></p>
             <a href="https://github.com/GMMan/tama-para-research/blob/master/hardware/prongs.jpg" target="_blank" rel="noopener noreferrer" data-t="Paradise contacts photo"></a>
           </figcaption>
         </figure>
       </div>
-      <p data-t="On K191, use the four-pin JH socket. The signals are GND, 3V3, IO43 (TX), and IO44 (RX). Leave 3V3 disconnected."></p>
-      <p data-t="K191 buttons: tap A to move and B to choose. Hold A to go back. Hold B to scroll lists or favorite an item."></p>
-      <table aria-labelledby="linkWiringTitle">
-        <thead><tr><th scope="col">H717 UART</th><th scope="col" data-edition-label="paradise">Tamagotchi Paradise</th></tr></thead>
-        <tbody>
-          <tr><th scope="row">1 · GND</th><td>2 · <span data-t="Center">Center</span> · GND</td></tr>
-          <tr class="link-wiring-power"><th scope="row">2 · 3V3</th><td data-t="Leave disconnected"></td></tr>
-          <tr><th scope="row">3 · TX (GPIO43)</th><td>3 · <span data-t="Right">Right</span> · RX</td></tr>
-          <tr><th scope="row">4 · RX (GPIO44)</th><td>1 · <span data-t="Left">Left</span> · TX</td></tr>
-        </tbody>
-      </table>
-      <p class="hint" data-t="Count from the board view shown. The cable plug looks reversed from its mating face. Check pin labels or continuity instead of wire colors."></p>
-      <p class="hint" data-t="Power ParaLink by USB and Paradise with its own batteries. Connect the signal wires after ParaLink starts and insulate the unused 3V3 lead."></p>
+      <div class="link-wiring-details">
+        <table aria-labelledby="linkWiringTitle">
+          <thead><tr><th scope="col">H717 UART</th><th scope="col" data-edition-label="paradise">Tamagotchi Paradise</th></tr></thead>
+          <tbody>
+            <tr class="link-wire-ground"><th scope="row">1 · GND</th><td>2 · <span data-t="Center">Center</span> · GND</td></tr>
+            <tr class="link-wiring-power"><th scope="row">2 · 3V3</th><td data-t="Leave disconnected"></td></tr>
+            <tr class="link-wire-tx"><th scope="row">3 · TX (GPIO43)</th><td>3 · <span data-t="Right">Right</span> · RX</td></tr>
+            <tr class="link-wire-rx"><th scope="row">4 · RX (GPIO44)</th><td>1 · <span data-t="Left">Left</span> · TX</td></tr>
+          </tbody>
+        </table>
+        <div class="link-wiring-notes">
+          <p data-t="Power ParaLink by USB and Paradise with its own batteries. Connect the signal wires after ParaLink starts and insulate the unused 3V3 lead."></p>
+          <p data-t="Count from the board view shown. The cable plug looks reversed from its mating face. Check pin labels or continuity instead of wire colors."></p>
+          <p data-t="On K191, use the four-pin JH socket. The signals are GND, 3V3, IO43 (TX), and IO44 (RX). Leave 3V3 disconnected."></p>
+          <p data-t="K191 buttons: tap A to move and B to choose. Hold A to go back. Hold B to scroll lists or favorite an item."></p>
+        </div>
+      </div>
+      <div class="link-parts">
+        <h3 data-t="Parts List">Parts List</h3>
+        <ul class="link-materials">
+          <li>
+            <a href="https://lilygo.cc/products/t-display-s3-amoled" target="_blank" rel="noopener noreferrer">H717 · LILYGO T-Display-S3 AMOLED Touch 1.91″ · 16 MiB</a>
+            <a href="https://lilygo.cc/products/t-qt-pro" target="_blank" rel="noopener noreferrer">K191 · LILYGO T-QT Pro (ESP32-S3FN8) · 8 MiB</a>
+          </li>
+          <li>
+            <strong data-t="USB-C data cable"></strong>
+            <span data-t="JST-SH 1.0 mm 4-pin cable with individual leads"></span>
+            <a href="https://www.sparkfun.com/flexible-qwiic-cable-breadboard-jumper-4-pin.html" target="_blank" rel="noopener noreferrer">SparkFun Qwiic</a>
+          </li>
+          <li>
+            <strong data-t="Paradise 3-contact UART adapter"></strong>
+            <a href="https://www.thingiverse.com/thing:7310297" target="_blank" rel="noopener noreferrer" data-t="Thingiverse 3D model">Thingiverse 3D model</a>
+            <a href="https://jlcpcb.com/3d-printing" target="_blank" rel="noopener noreferrer" data-t="JLCPCB 3D printing service">JLCPCB 3D printing service</a>
+            <a href="https://www.digikey.com/en/products/detail/mill-max-manufacturing-corp/0284-0-15-15-16-27-10-0/433449" target="_blank" rel="noopener noreferrer">DigiKey · Mill-Max 0284-0-15-15-16-27-10-0</a>
+          </li>
+        </ul>
+        <p class="hint" data-t="These links are examples for reference only. They are not advertisements. ParaLab does not recommend buying from any seller or using any service provider.">These links are examples for reference only. They are not advertisements. ParaLab does not recommend buying from any seller or using any service provider.</p>
+      </div>
     </section>
   </section>
   <section class="plan help" id="helpBox" hidden>
@@ -482,8 +513,8 @@ __ANALYTICS_CARD__
         <summary><span data-t="Paradise Menu">Paradise Menu</span></summary>
         <div class="task-layout"><ol>
           <li data-frame="open-rom.png"><button type="button" class="task-step"><span data-t="Open ROM">Open ROM</span></button><p><span data-t="Open your Paradise ROM and choose Menu in Workspace.">Open your Paradise ROM and choose Menu in Workspace.</span></p></li>
-          <li data-frame="menu-tools.png"><button type="button" class="task-step"><span data-t="Gameplay Tools">Gameplay Tools</span></button><p><span data-t="Select the tools to install.">Select the tools to install.</span> <span data-t="paramixShortcutHint">paramixShortcutHint</span></p></li>
-          <li data-frame="menu-shortcut.png"><button type="button" class="task-step"><span data-t="Menu Shortcut">Menu Shortcut</span></button><p><span data-t="paramixShortcut">paramixShortcut</span> <span data-t="Export the ROM and write it to the device.">Export the ROM and write it to the device.</span></p></li>
+          <li data-frame="menu-tools.png"><button type="button" class="task-step"><span data-t="Gameplay Tools">Gameplay Tools</span></button><p><span data-t="Select the tools to install.">Select the tools to install.</span> <span data-t="paralabShortcutHint">paralabShortcutHint</span></p></li>
+          <li data-frame="menu-shortcut.png"><button type="button" class="task-step"><span data-t="Menu Shortcut">Menu Shortcut</span></button><p><span data-t="paralabShortcut">paralabShortcut</span> <span data-t="Export the ROM and write it to the device.">Export the ROM and write it to the device.</span></p></li>
           <li data-frame="shortcut.png" data-clip="__GUIDE_shortcut.gif__"><button type="button" class="task-step"><span data-t="Menu Shortcut">Menu Shortcut</span></button><p data-t="With the PARALAB game-menu entry enabled, press A to open the game menu. Turn the wheel to select PARALAB, then press B.">With the PARALAB game-menu entry enabled, press A to open the game menu. Turn the wheel to select PARALAB, then press B.</p></li>
         </ol></div>
         <a class="btn" data-view-link="menu" href="#tool-feld"><span data-t="tabFeld">tabFeld</span> ↗</a>
@@ -1327,7 +1358,7 @@ __ANALYTICS_CARD__
     <header class="launch remote-heading">
       <div class="launch-copy">
         <h1 id="remoteConnectionTitle" tabindex="-1" data-t="Remote Connection"></h1>
-        <p data-t="Connect each Paradise to its own computer with a USB–UART adapter while the game is running."></p>
+        <p data-t="Keep both devices in the game and connect each one to its computer with a USB–UART adapter."></p>
       </div>
       <div class="instrument"><img src="__DEVICE_ART_remote-connection__" width="1200" height="800" alt=""></div>
     </header>
@@ -1375,68 +1406,102 @@ __ANALYTICS_CARD__
           <p id="remotePlaydateCopyStatus" role="status"></p>
         </div>
         <div id="remotePlaydateChallenge" class="cf-turnstile" data-action="turnstile-spin-v2" hidden></div>
-        <dl class="remote-device-editions" id="remotePlaydateDevices" hidden>
-          <div>
-            <dt data-t="Local device"></dt>
-            <dd id="remotePlaydateLocalEdition"></dd>
-          </div>
-          <div>
-            <dt data-t="Other device"></dt>
-            <dd id="remotePlaydatePeerEdition"></dd>
-          </div>
-        </dl>
         <p id="remotePlaydateUartHint" class="hint" hidden></p>
-        <p id="remotePlaydateHandshakeHint" class="uartwarn" role="status" hidden></p>
-        <div id="remotePlaydateFindings" aria-labelledby="remotePlaydateFindingsLabel" hidden>
-          <h3 id="remotePlaydateFindingsLabel" data-t="Detected Connection Activity"></h3>
-          <p id="remotePlaydateActivities"></p>
-          <ul id="remotePlaydateItems" class="remote-items" hidden></ul>
-        </div>
-        <p id="remotePlaydateStats" hidden></p>
+        <p id="remotePlaydateWatchdog" class="uartwarn" role="status" hidden></p>
       </section>
     </div>
-    <section class="session-card session-result remote-peer" id="remotePlaydatePeer" aria-labelledby="remotePlaydatePeerTitle" hidden>
-      <h2 id="remotePlaydatePeerTitle" data-t="visPeerTitle"></h2>
-      <p id="remotePlaydatePeerName" role="status"></p>
-      <p class="hint" id="remotePlaydatePeerInfo"></p>
-      <div class="playdate-pictures">
-        <figure id="remotePlaydatePeerCharacter" hidden>
-          <canvas aria-labelledby="remotePlaydatePeerCharacterCaption"></canvas>
-          <figcaption id="remotePlaydatePeerCharacterCaption" data-t="visCharacterPreview"></figcaption>
-          <div class="playdate-animation">
-            <div class="tools">
-              <label><span data-t="visAnimationView"></span>
-                <select id="remotePlaydatePeerZoom">
-                  <option value="0" data-t="visTamaZoom"></option>
-                  <option value="1" data-t="visFieldZoom"></option>
-                </select>
-              </label>
-              <label><span data-t="visAnimationLayer"></span>
-                <select id="remotePlaydatePeerLayer">
-                  <option value="pose" data-t="visAllLayers"></option>
-                  <option value="0" data-t="visBody"></option>
-                  <option value="1" data-t="visEyes"></option>
-                  <option value="2" data-t="visMouth"></option>
-                </select>
-              </label>
-            </div>
-            <div class="tools">
-              <button class="btn small" id="remotePlaydatePeerPlayback" type="button" disabled></button>
-              <span class="hint" id="remotePlaydatePeerFrame"></span>
-            </div>
-          </div>
-        </figure>
-        <figure id="remotePlaydatePeerPlanet" hidden>
-          <canvas aria-labelledby="remotePlaydatePeerPlanetCaption"></canvas>
-          <figcaption id="remotePlaydatePeerPlanetCaption"><span data-t="visPlanetPreview"></span><span id="remotePlaydatePeerPlanetName"></span></figcaption>
-        </figure>
+    <section id="remotePlaydateDevices" class="remote-link-board" aria-label="UART" hidden>
+      <article class="remote-endpoint" data-side="local" aria-labelledby="remoteLocalTitle">
+        <h2 id="remoteLocalTitle" data-t="Your side"></h2>
+        <dl class="remote-endpoint-data">
+          <div><dt data-t="Device edition"></dt><dd id="remotePlaydateLocalEdition"></dd></div>
+          <div><dt data-t="Protocol"></dt><dd id="remoteLocalProtocol"></dd></div>
+          <div><dt data-t="Sent via UART"></dt><dd id="remoteLocalTraffic"></dd></div>
+        </dl>
+        <p id="remoteLocalAttempt" class="remote-endpoint-hint" role="status" hidden></p>
+        <ul id="remotePlaydateLocalItems" class="remote-items" hidden></ul>
+        <div id="remotePlaydateLocalPreview"></div>
+      </article>
+      <div class="remote-link-flow">
+        <div class="remote-lanes" aria-hidden="true">
+          <span class="remote-lane" id="remoteTxLane"><i></i></span>
+          <span class="remote-lane" id="remoteRxLane"><i></i></span>
+        </div>
+        <dl class="remote-latency">
+          <dt data-t="Relay RTT"></dt>
+          <dd id="remotePlaydateStats"></dd>
+        </dl>
       </div>
-      <p class="hint" id="remotePlaydatePeerImageStatus" data-t="visNoImage" hidden></p>
-      <details class="playdate-details">
-        <summary data-t="visParameters"></summary>
-        <dl id="remotePlaydatePeerParameters"></dl>
-      </details>
+      <article class="remote-endpoint" data-side="peer" aria-labelledby="remotePeerTitle">
+        <h2 id="remotePeerTitle" data-t="Other side"></h2>
+        <dl class="remote-endpoint-data">
+          <div><dt data-t="Device edition"></dt><dd id="remotePlaydatePeerEdition"></dd></div>
+          <div><dt data-t="Protocol"></dt><dd id="remoteOtherProtocol"></dd></div>
+          <div><dt data-t="Sent via UART"></dt><dd id="remotePeerTraffic"></dd></div>
+        </dl>
+        <p id="remotePeerAttempt" class="remote-endpoint-hint" role="status" hidden></p>
+        <ul id="remotePlaydateItems" class="remote-items" hidden></ul>
+        <div id="remotePlaydatePeerPreview"></div>
+      </article>
+      <p id="remotePlaydateHandshakeHint" class="uartwarn" role="status" hidden></p>
+      <p id="remoteProtocolMismatch" class="uartwarn" role="status" hidden>
+        <strong data-t="The devices selected different connection protocols."></strong>
+        <span data-t="Return to the connection menu on both devices and choose matching activities."></span>
+      </p>
+      <div id="remotePlaydateFindings" class="remote-activity" aria-labelledby="remotePlaydateFindingsLabel" hidden>
+        <h3 id="remotePlaydateFindingsLabel" data-t="Detected Connection Activity"></h3>
+        <p id="remotePlaydateActivities"></p>
+      </div>
+      <p id="remoteSpecialFoodResult" role="status" hidden></p>
     </section>
+    <template id="remoteCharacterPreview">
+      <section class="remote-peer" id="remotePlaydatePeer" aria-labelledby="remotePlaydatePeerTitle" hidden>
+        <h3 id="remotePlaydatePeerTitle"></h3>
+        <p id="remotePlaydatePeerName" role="status"></p>
+        <p class="hint" id="remotePlaydatePeerInfo"></p>
+        <div class="playdate-pictures">
+          <figure id="remotePlaydatePeerFood" hidden>
+            <canvas aria-labelledby="remotePlaydatePeerFoodName"></canvas>
+            <figcaption id="remotePlaydatePeerFoodName"></figcaption>
+          </figure>
+          <figure id="remotePlaydatePeerCharacter" hidden>
+            <canvas aria-labelledby="remotePlaydatePeerCharacterCaption"></canvas>
+            <figcaption id="remotePlaydatePeerCharacterCaption" data-t="visCharacterPreview"></figcaption>
+            <div class="playdate-animation">
+              <div class="tools">
+                <label><span data-t="visAnimationView"></span>
+                  <select id="remotePlaydatePeerZoom">
+                    <option value="0" data-t="visTamaZoom"></option>
+                    <option value="1" data-t="visFieldZoom"></option>
+                  </select>
+                </label>
+                <label><span data-t="visAnimationLayer"></span>
+                  <select id="remotePlaydatePeerLayer">
+                    <option value="pose" data-t="visAllLayers"></option>
+                    <option value="0" data-t="visBody"></option>
+                    <option value="1" data-t="visEyes"></option>
+                    <option value="2" data-t="visMouth"></option>
+                  </select>
+                </label>
+              </div>
+              <div class="tools">
+                <button class="btn small" id="remotePlaydatePeerPlayback" type="button" disabled></button>
+                <span class="hint" id="remotePlaydatePeerFrame"></span>
+              </div>
+            </div>
+          </figure>
+          <figure id="remotePlaydatePeerPlanet" hidden>
+            <canvas aria-labelledby="remotePlaydatePeerPlanetCaption"></canvas>
+            <figcaption id="remotePlaydatePeerPlanetCaption"><span data-t="visPlanetPreview"></span><span id="remotePlaydatePeerPlanetName"></span></figcaption>
+          </figure>
+        </div>
+        <p class="hint" id="remotePlaydatePeerImageStatus" data-t="visNoImage" hidden></p>
+        <details class="playdate-details">
+          <summary data-t="visParameters"></summary>
+          <dl id="remotePlaydatePeerParameters"></dl>
+        </details>
+      </section>
+    </template>
     <details id="remotePlaydateTrace" class="session-card remote-log" hidden>
       <summary id="remotePlaydateTraceLabel" data-t="UART Log"></summary>
       <p data-t="The page shows recent UART events. Copy or download the log for all retained bytes. The log stays in this tab and may contain game data."></p>
@@ -1470,8 +1535,11 @@ __ANALYTICS_CARD__
 
   <section class="plan" id="myLabRom" aria-label="My Lab workspace" hidden>
     <div class="menu-update-notice" id="myLabUpdateNotice" hidden>
-      <strong role="status"><span aria-hidden="true">↑</span> ParaLab Menu Update Available</strong>
-      <button type="button" id="myLabReviewUpdate">Review Update →</button>
+      <strong class="menu-update-label" role="status">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4v5h-5M4 20v-5h5M20 9A8 8 0 0 0 6 6l-2 3m16 6-2 3A8 8 0 0 1 4 15"/></svg>
+        <span data-t="ParaLab Menu Update Available">ParaLab Menu Update Available</span>
+      </strong>
+      <button class="btn" type="button" id="myLabReviewUpdate" data-t="Review Update">Review Update</button>
     </div>
     <details class="inspector" open>
       <summary><span class="inspector-label">ROM Details</span><span class="info" id="myLabInfo"></span></summary>
@@ -2020,9 +2088,9 @@ __ANALYTICS_CARD__
         <div class="menu-option"><label class="check"><input type="checkbox" id="feldOn" aria-describedby="feldHint"> <span data-t="feldOn"></span></label><p class="hint" id="feldHint">Start a save in a field of your choice and switch between saves.</p></div>
         <div class="menu-option"><label class="check"><input type="checkbox" id="bagOn" aria-describedby="bagOnHelp"> <span data-t="bagOn"></span></label><p class="hint" id="bagOnHelp">Add items to the bag and adjust the Tamapoint balance.</p></div>
         <div class="menu-option"><label class="check"><input type="checkbox" id="tamaOn" aria-describedby="tamaOnHelp"> <span data-t="tamaOn"></span></label><p class="hint" id="tamaOnHelp" data-t="tamaOnHelp"></p></div>
-        <div class="tools" id="paramixShortcutRow">
-          <label class="check"><input type="checkbox" id="paramixShortcut"> <span data-t="paramixShortcut"></span></label>
-          <span class="hint" data-t="paramixShortcutHint"></span>
+        <div class="tools" id="paralabShortcutRow">
+          <label class="check"><input type="checkbox" id="paralabShortcut"> <span data-t="paralabShortcut"></span></label>
+          <span class="hint" data-t="paralabShortcutHint"></span>
         </div>
       </section>
       <section class="menu-group">

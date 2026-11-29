@@ -10,10 +10,10 @@ assert.deepEqual(fs.readFileSync(header),before,'version generation must be dete
 for (const name of ['feld.bin', 'feldc.bin', 'feld-mylab.bin', 'feld-mylab-paradise.bin']) {
   const binary=fs.readFileSync(path.join(root,'feld',name));
   assert.equal(F.menuVersion(binary,0),menuVersion,name+' Menu version');
-  assert.equal(binary.subarray(-32).toString().split('\0')[0],'PMXBLD:'+version,name+' release build');
+  assert.equal(binary.subarray(-32).toString().split('\0')[0],'PLBLD:'+version,name+' release build');
   const restamped=Buffer.from(binary);
   restamped.fill(0,restamped.length-32);
-  restamped.write('PMXBLD:99.99.99',restamped.length-32);
+  restamped.write('PLBLD:99.99.99',restamped.length-32);
   assert.deepEqual(F.menuPayload(binary),F.menuPayload(restamped),name+' installed bytes');
   assert.equal(F.menuPayload(binary).length,binary.length-32);
 }
@@ -25,9 +25,9 @@ assert.deepEqual(comparison,older);
 updated[15]^=1;
 assert.equal(F.preserveMenuVersion(older,updated,0),undefined);
 const flashBinary=fs.readFileSync(path.join(root,'flash/flashapp.bin'));
-assert(!flashBinary.includes(Buffer.from('PMXVER:')));
+assert(!flashBinary.includes(Buffer.from('PLVER:')) && !flashBinary.includes(Buffer.from('PMXVER:')));
 const flashVersion=fs.readFileSync(path.join(root,'flash/src/version.h'),'utf8');
-const flashTag=flashBinary.indexOf('PXMLVER1');
+const flashTag=flashBinary.indexOf('PLMLVER1');
 assert(flashTag>=0);
 assert.equal(flashBinary.readUInt32LE(flashTag+8),Number(flashVersion.match(/FLASH_TOOL_REVISION (0x[0-9a-f]+)u/)[1]));
 const hybridMenu = fs.readFileSync(path.join(root, 'feld/feld-mylab-paradise.bin'));

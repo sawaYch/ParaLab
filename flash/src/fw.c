@@ -2,6 +2,8 @@
 #include "version.h"
 #include "../../shared/batt.h"
 #include "../../shared/watchdog_reset.h"
+/* First word of the 8-byte My Lab tags: "PLML" since ParaLab 0.2.179, "PXML" before. */
+#define PLML_WORD(v) ((v)==0x4C4D4C50u || (v)==0x4C4D5850u)
 #ifdef FLASH_MY_LAB_ON_PARADISE
 #include "../../feld/src/stub/my_lab_paradise_entry.h"
 #endif
@@ -116,7 +118,7 @@ static u32 reset_boot_valid(void){
 static int can_return_to_menu(void){
   return !g_reset->writing &&
      REG(0x6019D070u)==0x4818B672u &&
-     REG(0x6019D100u)==0x4C4D5850u &&
+     PLML_WORD(REG(0x6019D100u)) &&
      REG(0x60037140u)==0x444C4546u;
 }
 static void return_to_menu(void){
@@ -130,7 +132,7 @@ static void return_to_menu(void){
 static int can_return_to_menu(void){
   return !*g_written_image && REG(0x60000010u)==MY_LAB_PARADISE_MENU_SOURCE &&
        REG(0x60037140u)==0x444C4546u &&
-       REG(0x6019D100u)==0x4C4D5850u && REG(0x6019D104u)==0x31504241u &&
+       PLML_WORD(REG(0x6019D100u)) && REG(0x6019D104u)==0x31504241u &&
        (REG(MY_LAB_PARADISE_LAUNCH_FROM_FLASH-1u)&0xD000F800u)==0x9000F000u;
 }
 #endif
@@ -600,6 +602,9 @@ static void paint_progress(const u8 *status,u32 num,u32 den){
   else if(status==st_verifying) color=RGB(94,225,216);
   else if(status==st_done) color=UI_GREEN;
   paint_mask(STATUS_Y,status,12,color);
+  /* The two-line low battery warning extends below the status mask. */
+  for(u32 y=STATUS_Y+12u;y<BAR_Y0;y++)
+    for(u32 x=0;x<SCR_W;x++) fb[fb_index(x,y)]=UI_BG;
   const u32 fillx=den && num<den ? BAR_X0+((BAR_X1-BAR_X0)*num)/den : BAR_X1;
   static const u8 inset[]={2,1,0,0,1,2};
   for(u32 y=BAR_Y0;y<BAR_Y1;y++){
@@ -768,13 +773,13 @@ static void drain_uart(void){
 static u32 reload_source(u32 expected){
 #ifdef FLASH_MY_LAB
   const u32 base=0xFC0000u;
-  if(REG(0x60FCF000u)!=0x4C4D5850u || REG(0x60FCF004u)!=0x31305446u ||
-     REG(0x60FC0008u)!=0x4C4D5850u || REG(0x60FC000Cu)!=0x31304453u) return 0;
+  if(!PLML_WORD(REG(0x60FCF000u)) || REG(0x60FCF004u)!=0x31305446u ||
+     !PLML_WORD(REG(0x60FC0008u)) || REG(0x60FC000Cu)!=0x31304453u) return 0;
 #else
   const u32 base=0xFF0000u;
 #ifdef FLASH_MY_LAB_ON_PARADISE
   if(REG(0x60000010u)!=MY_LAB_PARADISE_MENU_SOURCE ||
-     REG(0x6019D100u)!=0x4C4D5850u || REG(0x6019D104u)!=0x31504241u ||
+     !PLML_WORD(REG(0x6019D100u)) || REG(0x6019D104u)!=0x31504241u ||
      (REG(MY_LAB_PARADISE_LAUNCH_FROM_FLASH-1u)&0xD000F800u)!=0x9000F000u) return 0;
 #endif
 #endif
@@ -1331,18 +1336,18 @@ const void* const g_vectors[] = { (void*)0x1801F000u, (void*)Reset_Handler };
 
 __attribute__((section(".tool_version"), used))
 static const u8 tool_version_tag[] = {
-  'P', 'X', 'M', 'L', 'V', 'E', 'R', '1',
+  'P', 'L', 'M', 'L', 'V', 'E', 'R', '1',   /* PLMLVER1; PXMLVER1 before ParaLab 0.2.179 */
   FLASH_TOOL_REVISION & 255u, (FLASH_TOOL_REVISION >> 8) & 255u,
   (FLASH_TOOL_REVISION >> 16) & 255u, (FLASH_TOOL_REVISION >> 24) & 255u,
 };
 
 #ifdef FLASH_UART_BOOTSTRAP
 __attribute__((section(".capabilities"), used))
-static const char bootstrap_capability[8]="PXMLBS01";
+static const char bootstrap_capability[8]="PLMLBS01";
 #elif defined(FLASH_MY_LAB_SD)
 __attribute__((section(".capabilities"), used))
-static const char sd_capability[8]="PXMLSD01";
+static const char sd_capability[8]="PLMLSD01";
 #elif defined(FLASH_READ_ONLY)
 __attribute__((section(".capabilities"), used))
-static const char read_only_capability[8]="PXMLRO01";
+static const char read_only_capability[8]="PLMLRO01";
 #endif

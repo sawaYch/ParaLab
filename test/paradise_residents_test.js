@@ -11,7 +11,7 @@ const bankPatch = {
   markerAddress: index => 0xFB7000 + (index - 1) * 4,
   commitValue: 0x31425352,
 };
-globalThis.ParamixResidentBanks = bankPatch;
+globalThis.ParaLabResidentBanks = bankPatch;
 
 const PAGE = 0x1000;
 const RECORD = 0x4000;

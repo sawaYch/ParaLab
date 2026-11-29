@@ -1,11 +1,13 @@
 /* Optional in-game Lab Invite sender for Paradise editions 1–6. */
 (() => {
   const root = typeof window === 'undefined' ? globalThis : window;
-  const C = root.ParamixCore || require('./core.js');
-  const Home = root.ParamixHomeMenu || require('./home_menu.js');
+  const C = root.ParaLabCore || require('./core.js');
+  const Home = root.ParaLabHomeMenu || require('./home_menu.js');
   const helper = typeof module === 'undefined' ? '__LAB_RELEASE_HELPER__' : require('../six/my-lab/helper.json');
   const pageSize = 0x1000;
-  const signature = [0x50, 0x4d, 0x58, 0x4c, 0x41, 0x42, 0x02, 0x00]; // PMXLAB, version 2
+  const signature = [0x50, 0x4c, 0x42, 0x4c, 0x41, 0x42, 0x02, 0x00]; // PLBLAB, version 2
+  // ParaLab 0.2.178 and earlier wrote PMXLAB.
+  const legacySignature = [0x50, 0x4d, 0x58, 0x4c, 0x41, 0x42, 0x02, 0x00];
   const labels = [83, 288, 277]; // Release entry, confirmation, and connect instructions
   const read16 = (bytes, at) => bytes[at] | (bytes[at + 1] << 8);
   const word = (bytes, at, value) => { bytes[at] = value & 255; bytes[at + 1] = value >>> 8; };
@@ -18,7 +20,7 @@
     'connection_row', 'connection_selection', 'allocate_scene', 'release_dialog', 'release_confirmation',
     'release_link_ready', 'initialize_link', 'send_body', 'send_body', 'status_after_body', 'status_after_body',
   ];
-  // Entry offsets in the first PMXLAB v2 helper. The text manifest stays v2
+  // Entry offsets in the first PMXLAB v2 helper (now PLBLAB). The text manifest stays v2
   // so language patches can continue to recognize the existing three rows.
   const oldEntries = {
     1: [0x20, 0, 92, 136, 176, 264, 300, 440, 440, 468, 468, 328, 356],
@@ -140,7 +142,7 @@
     const profile = profileOf(rom);
     if (!profile) return null;
     for (let page = 0x10e000; page >= 0x90000; page -= pageSize) {
-      if (same(rom, page, signature) &&
+      if ((same(rom, page, signature) || same(rom, page, legacySignature)) &&
           profile.simple.every(([at, , bytes]) => same(rom, at, bytes)) &&
           profile.hooks.every(([at, , entry, oldOffset]) => same(rom, at, legacy
             ? branch(at, page + (entry === 'connection_row' ? oldOffset : 0x80 + oldOffset))
@@ -149,8 +151,8 @@
     return null;
   }
   const codePage = rom => (findInstalled(rom, false) || findInstalled(rom, true))?.page ??
-    root.ParamixSpecialFood?.inspect(rom)?.labPage ?? null;
-  const installed = rom => !!findInstalled(rom, false) || !!root.ParamixSpecialFood?.installed(rom);
+    root.ParaLabSpecialFood?.inspect(rom)?.labPage ?? null;
+  const installed = rom => !!findInstalled(rom, false) || !!root.ParaLabSpecialFood?.installed(rom);
   const needsUpgrade = rom => !!findInstalled(rom, true);
 
   function supported(rom) {
@@ -277,6 +279,6 @@
     return install(prepared.rom, prepared.label);
   }
 
-  root.ParamixLabRelease = { prepare, install, apply, installed, supported, needsUpgrade, upgrade, codePage };
-  if (typeof module !== 'undefined') module.exports = root.ParamixLabRelease;
+  root.ParaLabLabRelease = { prepare, install, apply, installed, supported, needsUpgrade, upgrade, codePage };
+  if (typeof module !== 'undefined') module.exports = root.ParaLabLabRelease;
 })();

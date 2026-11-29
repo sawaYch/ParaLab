@@ -72,5 +72,5 @@ function apply(image, enabled) {
 
 const api = { has, enabled: badgeEnabled, apply };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
-root.ParamixMyLabRecordBadge = api;
+root.ParaLabMyLabRecordBadge = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

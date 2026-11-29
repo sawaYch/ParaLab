@@ -150,7 +150,7 @@ async function exerciseOta(board, mismatch = false, framed = false, failure) {
     return (dictionary[key] || key).replace(/\{(\w+)\}/g, (_, name) => variables[name]);
   };
   const refreshLinkStatus = vm.runInNewContext(source + '\nrefreshLinkStatus;', {$,document,t:translate,deviceDialog:async()=>true,transferProgress(_,done,total){progress.push({done,total});},
-    navigator:{serial:{requestPort:async()=>port}},window:{isSecureContext:true,ParamixCore:{crc32:zlib.crc32},addEventListener(){},removeEventListener(){}},
+    navigator:{serial:{requestPort:async()=>port}},window:{isSecureContext:true,ParaLabCore:{crc32:zlib.crc32},addEventListener(){},removeEventListener(){}},
     fetch,crypto:crypto.webcrypto,setTimeout,clearTimeout,Uint8Array,DataView,TextDecoder,TextEncoder,Response,Blob,DecompressionStream});
   await $('linkConnect').onclick();
   assert(closed);

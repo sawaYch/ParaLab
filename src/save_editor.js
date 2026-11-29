@@ -2,7 +2,7 @@
 const saveEditor = { session: null, source: null, preview: null, running: false, reading: false, status: null };
 const EDITOR_PAGE = 0x1000;
 const EDITOR_LIVE = 'live';
-const editorResidents = window.ParamixResidents;
+const editorResidents = window.ParaLabResidents;
 
 function saveEditorStatus(key, params) {
   saveEditor.status = key ? () => t(key, params) : null;
@@ -1100,7 +1100,7 @@ async function readSaveEditorDeviceSource(device, showProgress = false) {
   if (lab) {
     await checkMyLabSaveRecovery(device);
     const control = await device.read(ML.MENU_SLOT_CONTROL, EDITOR_PAGE);
-    if (String.fromCharCode(...control.subarray(0, 8)) === 'PXMLSV01') {
+    if (/^P[LX]MLSV01$/.test(String.fromCharCode(...control.subarray(0, 8)))) {
       const headers = [];
       for (let i = 0; i < 3; i++) headers.push(await device.read(ML.menuSaveBank(i), EDITOR_PAGE));
       source.slots = ML.menuSaveSlots(control, headers, VIS);
@@ -1458,7 +1458,7 @@ function openSaveEditorFile(file) {
     showDestination('save-editor');
     if ($('saveEditor').hidden) return;
     const bytes = new Uint8Array(await file.arrayBuffer());
-    const lab = String.fromCharCode(...bytes.subarray(0, 8)) === 'PXMLSAVE';
+    const lab = /^P[LX]MLSAVE$/.test(String.fromCharCode(...bytes.subarray(0, 8)));   // PXML: ParaLab 0.2.178 and earlier
     const source = { kind: 'file', name: file.name, lab };
     let save;
     if (lab) save = ML.readDeviceSaveBackup(bytes, C, VIS);

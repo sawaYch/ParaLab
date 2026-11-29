@@ -1,7 +1,7 @@
 /* Narrow the shared My Lab dialogue background without resizing its colored edges. */
 (function (root) {
 'use strict';
-const C = root.ParamixCore || (typeof require === 'function' ? require('./core') : null);
+const C = root.ParaLabCore || (typeof require === 'function' ? require('./core') : null);
 const ASSETS = 0x211000, SPRITE = 134;
 const read32 = (b, i) => (b[i] | b[i + 1] << 8 | b[i + 2] << 16 | b[i + 3] << 24) >>> 0;
 
@@ -66,6 +66,6 @@ function apply(image, enabled) {
   return image;
 }
 
-root.ParamixMyLabPanelFit = {apply, has};
-if (typeof module !== 'undefined') module.exports = root.ParamixMyLabPanelFit;
+root.ParaLabMyLabPanelFit = {apply, has};
+if (typeof module !== 'undefined') module.exports = root.ParaLabMyLabPanelFit;
 })(typeof window !== 'undefined' ? window : globalThis);

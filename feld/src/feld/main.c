@@ -1,4 +1,6 @@
 #include "version.h"
+/* First word of the 8-byte My Lab tags: "PLML" since 0.2.179, "PXML" in ParaLab 0.2.178 and earlier. */
+#define PLML_WORD(v) ((v)==0x4C4D4C50u || (v)==0x4C4D5850u)
 /* Paramix menu for the Paradise (field switch, items, Tamapoints, app launch).
  *
  * Started by the stub (A+C on the home screen), runs from PRAM.
@@ -28,8 +30,8 @@
 #if defined(HOST) || defined(FELD_CLEAN)
 #include "font.h"
 #else
-__attribute__((used,section(".pmxversion")))
-static const char menu_font_tag[]="PMXFONT3";
+__attribute__((used,section(".plversion")))
+static const char menu_font_tag[]="PLFONT3";
 #endif
 #include "title_rows.h"
 #ifdef HOST
@@ -132,11 +134,13 @@ typedef struct {
    * at 0x0A0000): shown first and started by itself when vflags bit 0 is set (0 = the stub's own) */
   u32 main_src, vflags;
   /* from version 10 (1.7.2 FELD_CLEAN): a ROM without the Paradise (flag F_CLEAN): the menu's own clock sector
-   * ("PMXK": time base, seconds counter at that time, display time, check), 0 = none */
+   * ("PLBK": time base, seconds counter at that time, display time, check), 0 = none */
   u32 clock_sec;                    /* zero for ordinary Paradise menus */
   /* Version 11: extra immutable shared-pool pages reserved after SIXB assets. */
   u32 pool_extra_off, pool_extra_pages;
   u32 program_size;                /* launcher marker in the template, occupied flash bytes when installed */
+  /* Version 12: unused full pages after the two six-field slot regions. */
+  struct { u32 off, pages; } pool_gaps[2];
 } Cfg;
 
 #ifdef HOST
@@ -145,11 +149,11 @@ typedef struct {
 #define CFG_QUAL const
 #endif
 #ifndef HOST
-__attribute__((section(".pmxcfg"), used))
+__attribute__((section(".plcfg"), used))
 #endif
-#define CFG_SIZE_OK (sizeof(Cfg)==624 && offsetof(Cfg,clock_sec)==608 && offsetof(Cfg,pool_extra_off)==612 && offsetof(Cfg,pool_extra_pages)==616 && offsetof(Cfg,program_size)==620)
-#define CFG_VER 11
-#define CFG_TAIL , 0, 0, 0, 0x3256534Eu
+#define CFG_SIZE_OK (sizeof(Cfg)==640 && offsetof(Cfg,clock_sec)==608 && offsetof(Cfg,pool_extra_off)==612 && offsetof(Cfg,pool_extra_pages)==616 && offsetof(Cfg,program_size)==620 && offsetof(Cfg,pool_gaps)==624)
+#define CFG_VER 12
+#define CFG_TAIL , 0, 0, 0, 0x3256534Eu, {{0,0},{0,0}}
 volatile CFG_QUAL Cfg g_cfg = { FELD_MAGIC, CFG_VER, 0x830000u, 0x58000u, 3, 0xD4A000u, 0x1000000u, 0xD49000u, 0xB0000u,
   F_FIELDS|F_BAG, 0x70169E2Cu, 1, 4, 3, {1,2,3,0}, {"LAND","WATER","SKY",""},
   {0x5647u, 0x2BDFu, 0x7E9Fu, 0xFD45u},
@@ -484,14 +488,17 @@ static u32 slot_base(u32 i){
   if(g_cfg.slot_off2 && g_cfg.slot_n1 && i>=g_cfg.slot_n1) return g_cfg.slot_off2 + (i-g_cfg.slot_n1)*g_cfg.slot_size;
   return g_cfg.slot_off + i*g_cfg.slot_size; }
 static u32 spp(void){ return g_cfg.slot_size/PAGE - 1u; }            /* pool pages per slot */
-static u32 pool_extra(void){
-  u32 a=g_cfg.pool_extra_off,n=g_cfg.pool_extra_pages;
-  return g_cfg.version>=11u && a>=0xF00000u && !(a&(PAGE-1u)) && a<0xFF0000u && n<=(0xFF0000u-a)/PAGE?n:0u;
-}
-static u32 pool_n(void){ return g_cfg.nslots*spp()+pool_extra(); }
+/* Studio validates these ranges before installing the menu, like slot_off. */
+static u32 pool_n(void){ return g_cfg.nslots*spp()+g_cfg.pool_extra_pages+g_cfg.pool_gaps[0].pages+g_cfg.pool_gaps[1].pages; }
 static u32 pool_addr(u32 k){
   u32 base=g_cfg.nslots*spp();
-  return k>=base?g_cfg.pool_extra_off+(k-base)*PAGE:slot_base(k/spp())+(k%spp()+1u)*PAGE;
+  if(k<base) return slot_base(k/spp())+(k%spp()+1u)*PAGE;
+  k-=base;
+  u32 n=g_cfg.pool_extra_pages;
+  if(k<n) return g_cfg.pool_extra_off+k*PAGE;
+  k-=n; n=g_cfg.pool_gaps[0].pages;
+  if(k<n) return g_cfg.pool_gaps[0].off+k*PAGE;
+  return g_cfg.pool_gaps[1].off+(k-n)*PAGE;
 }
 static int slot_pool(u32 b){ return rd32(b+20)==POOL_MAGIC; }
 static int slot_valid(u32 i){
@@ -747,7 +754,7 @@ static void leave(void){
     host_exit("MY LAB RESET");
 #else
     while(hw_buttons() & BTN_C) hw_wdt_feed();
-    REG(0x20000FFCu)=0x4C584D50u;  /* Cold hook skips the rescue shortcut once. */
+    REG(0x20000FFCu)=0x4C424C50u;  /* Cold hook skips the rescue shortcut once. */
     reset_system();
 #endif
   }
@@ -877,7 +884,7 @@ static void apps_detect(void){
 }
 #ifdef FELD_AUTO
 /* 1.6.9 test13: start the main program by itself in the start device, once per switching on (as the stub's autostart,
- * same mailbox 0x20000FFC): "PMXL" a program went back on purpose, "PMXM" the menu decided already, "PMXR" restart
+ * same mailbox 0x20000FFC): "PLBL" a program went back on purpose, "PLBM" the menu decided already, "PLBR" restart
  * while the main program ran (reset button); anything else: switched on (seconds counter below 30) or woken from deep
  * sleep. B held: stay in the menu. */
 #ifdef HOST
@@ -894,17 +901,17 @@ static u32 h_seen;
 #define AUTO_GPIO REG(0x40018000u)
 #define AUTO_CNT REG(0x45000304u)
 #endif
-#define MB_L 0x4C584D50u
-#define MB_S 0x53584D50u   /* "PMXS": this "PMXL" was seen (FELD_SEEN) */
-#define MB_M 0x4D584D50u
-#define MB_R 0x52584D50u
+#define MB_L 0x4C424C50u
+#define MB_S 0x53424C50u   /* "PLBS": this "PLBL" was seen (FELD_SEEN) */
+#define MB_M 0x4D424C50u
+#define MB_R 0x52424C50u
 #ifdef FELD_CLEAN
 static int clean_mode(void);
 #endif
 #ifdef FELD_BFALL
 /* 1.7.2 test19: C held after switching on (or after the reset button) starts the flash app (B there already means: no
  * autostart) (DOWNLOAD): a way back
- * when a program or a save leaves the screen black. Not when a program went back on purpose ("PMXL"), not when the
+ * when a program or a save leaves the screen black. Not when a program went back on purpose ("PLBL"), not when the
  * Paradise woke from deep sleep (mailbox lost, clock ran). Without the Paradise the menu only starts at switching on,
  * after a reset or when a program went back. */
 static void b_fallback(void){
@@ -931,8 +938,8 @@ static int auto_go(void){
 #if defined(FELD_CLEAN) && defined(CLEAN_AUTO)
   /* 1.7.2 test19: without the Paradise the seconds counter says nothing about switching on (Bernd: the main program
    * did not start). The menu only starts at switching on, after a reset or when a program went back: start the main
-   * program unless a program went back ("PMXL"). test21: "PMXM" of an earlier menu stays in the RAM over a write and
-   * a reset (Bernd: clock set, then the menu): it no longer counts, and "PMXL" counts once. */
+   * program unless a program went back ("PLBL"). test21: "PLBM" of an earlier menu stays in the RAM over a write and
+   * a reset (Bernd: clock set, then the menu): it no longer counts, and "PLBL" counts once. */
   if(clean_mode()){
 #ifdef FELD_BSETTLE
     /* 1.7.3 test8: B is only "held" when it reads low over 5 looks a few ms apart (the pins may not have settled
@@ -945,9 +952,9 @@ static int auto_go(void){
     g_adbg[0]=m; g_adbg[1]=AUTO_GPIO; g_adbg[2]=1u+(u32)bh; g_adbg[3]=AUTO_SEEN;
 #endif
 #ifdef FELD_SEEN
-    /* 1.7.3 test9: Bernd: back from T18Emu with the wheel, then reset: the mailbox still said "PMXL" at the reset (menu
-     * instead of the autostart). The menu notes that it has shown itself for this "PMXL" in the word before the mailbox
-     * (the programs set it to 0 when they write "PMXL"); a "PMXL" seen already is an old one: a reset, autostart. */
+    /* 1.7.3 test9: Bernd: back from T18Emu with the wheel, then reset: the mailbox still said "PLBL" at the reset (menu
+     * instead of the autostart). The menu notes that it has shown itself for this "PLBL" in the word before the mailbox
+     * (the programs set it to 0 when they write "PLBL"); a "PLBL" seen already is an old one: a reset, autostart. */
     if(m==MB_L && AUTO_SEEN) m=0;   /* test12: any other word there is old too (the Paradise's stub counts in it: a device
                                       * written right after a program had gone back to the Paradise showed the menu once) */
     if(m==MB_L) AUTO_SEEN=MB_S;
@@ -956,10 +963,10 @@ static int auto_go(void){
     *mb=MB_R; return 1;
   }
 #endif
-  if(!(AUTO_GPIO & 0x800u)){ *mb=0x4D584D50u; return 0; }
-  if(m==0x4C584D50u || m==0x4D584D50u) return 0;
-  if(m!=0x52584D50u && AUTO_CNT>=30u){ *mb=0x4D584D50u; return 0; }
-  *mb=0x52584D50u; return 1;
+  if(!(AUTO_GPIO & 0x800u)){ *mb=0x4D424C50u; return 0; }
+  if(m==0x4C424C50u || m==0x4D424C50u) return 0;
+  if(m!=0x52424C50u && AUTO_CNT>=30u){ *mb=0x4D424C50u; return 0; }
+  *mb=0x52424C50u; return 1;
 }
 #endif
 #if defined(FELD_MY_LAB_ON_PARADISE) && !defined(HOST)
@@ -977,7 +984,7 @@ static void start_app_i(u32 i){
 #elif defined(FELD_MY_LAB_ON_PARADISE)
   if(i==0) launch_paradise_game();
 #elif defined(FELD_MY_LAB) && !defined(FELD_MY_LAB_ON_PARADISE)
-  if(i==0) REG(0x20000FFCu)=0x4C584D50u;  /* Intentional return, skip cold C once. */
+  if(i==0) REG(0x20000FFCu)=0x4C424C50u;  /* Intentional return, skip cold C once. */
 #endif
   stop_button_clock();
   ((void(*)(u32))(0x10000000u + g_cfg.stub_off - XIP_DEC + 0x0Cu + 1u))(g_appsrc[i]);
@@ -1148,7 +1155,7 @@ static u32 menu_battery(int y){
 #endif
 static __attribute__((noinline)) void menu_header(void){
   text(4,1,"PARALAB",ORANGE,1);
-  textn(54,1,"v" PARAMIX_VERSION,8,GOLD,1);
+  textn(54,1,"v" PARALAB_VERSION,8,GOLD,1);
   rect(4,9,FELD_SCREEN_W-4,10,RGB(59,64,92));
 #ifdef BAT_SHOW
   menu_battery(1);
@@ -1373,7 +1380,8 @@ static void set_write(const char *what){
  * Nobody else keeps the time: the menu's own clock sector holds a time base (seconds since 1970, local) and the
  * seconds counter 0x45000304 at that moment (it runs on through deep sleep and resets, it starts at 0 when the
  * batteries come in). The programs get the time through the mailbox 0x20000FC0 as before. */
-#define CK_MAGIC 0x4B584D50u                /* "PMXK" */
+#define CK_MAGIC 0x4B424C50u                /* "PLBK" */
+#define CK_MAGIC_OLD 0x4B584D50u            /* "PLBK", written by ParaLab 0.2.178 and earlier */
 typedef struct { u32 magic, t0, c0, idle, chk; } Clk;
 static int clean_mode(void){ return g_cfg.version>=10u && (g_cfg.flags & F_CLEAN) && g_cfg.clock_sec; }
 #ifdef FELD_NOCLK
@@ -1391,7 +1399,7 @@ static u32 rtc_cnt(void){ return REG(0x45000304u); }
 static int clk_load(Clk *k){
   const volatile u32 *p=(const volatile u32*)(FLASH_BASE+g_cfg.clock_sec);
   k->magic=p[0]; k->t0=p[1]; k->c0=p[2]; k->idle=p[3]; k->chk=p[4];
-  return k->magic==CK_MAGIC && k->chk==(k->magic^k->t0^k->c0^k->idle);
+  return (k->magic==CK_MAGIC || k->magic==CK_MAGIC_OLD) && k->chk==(k->magic^k->t0^k->c0^k->idle);
 }
 /* the time now (0 = not set, or the batteries were out since) */
 static u32 clk_now(void){
@@ -2705,7 +2713,7 @@ static u32 host_flash_tool_src;
 #endif
 static u32 flash_tool_pick(void){
 #ifdef LAB_FT_UPDATE
-  if(rd32(LAB_FT_UPDATE+0xF000u)==0x4C4D5850u && rd32(LAB_FT_UPDATE+0xF004u)==0x31305446u){
+  if(PLML_WORD(rd32(LAB_FT_UPDATE+0xF000u)) && rd32(LAB_FT_UPDATE+0xF004u)==0x31305446u){
     u32 updated=flash_tool_valid(LAB_FT_UPDATE);
     if(updated) return updated;
   }
@@ -2755,7 +2763,7 @@ static u32 lab_backup_time(void);
 static void flash_tool_sd_backup(u32 bank,u32 slot,u32 crc){
   if(!flash_tool_stub()){ message("CANNOT START","UPDATE MENU FIRST",""); return; }
   u32 base=flash_tool_pick();
-  if(!base || rd32(base+8)!=0x4C4D5850u || rd32(base+12)!=0x31304453u){
+  if(!base || !PLML_WORD(rd32(base+8)) || rd32(base+12)!=0x31304453u){
     message("SD BACKUP UNAVAILABLE","UPDATE FLASH TOOL",""); return;
   }
 #ifndef HOST
@@ -2779,14 +2787,14 @@ static void about_menu(void){
 #ifdef FELD_MY_LAB
   ctext(40,"PARALAB",WHITE,1);
   ctext(60,"VERSION",GREY,1);
-  ctext(74,PARAMIX_VERSION,GOLD,1);
+  ctext(74,PARALAB_VERSION,GOLD,1);
   ctext(84,"by x43x61x69",WHITE,1);
   ctext(97,"Based on work by",GREY,1);
   ctext(107,"mameise",GREY,1);
 #else
   ctext(40,"PARALAB",WHITE,1);
   ctext(60,"VERSION",GREY,1);
-  ctext(74,PARAMIX_VERSION,GOLD,1);
+  ctext(74,PARALAB_VERSION,GOLD,1);
   ctext(85,"by x43x61x69",WHITE,1);
   ctext(97,"Based on work by",GREY,1);
   ctext(107,"mameise",GREY,1);
@@ -2858,7 +2866,7 @@ static void main_menu(void){
                   main_entry(y,i==sel,"TAMA",st,RGB(120,220,120),GREY); } break;
         case 7: main_entry(y,i==sel,"PROGRESS","LEVEL / FILES / TASK",PROGRESS_COLOR,GREY); break;
         case 5: main_entry(y,i==sel,"FLASH TOOL","PC FLASH",ORANGE,GREY); break;
-        case 6: main_entry(y,i==sel,"ABOUT",PARAMIX_VERSION,ABOUT_COLOR,GREY); break;
+        case 6: main_entry(y,i==sel,"ABOUT",PARALAB_VERSION,ABOUT_COLOR,GREY); break;
         default: main_entry(y,i==sel,g_napp>1u ? "PROGRAMS" : g_appnm[0],g_napp>1u ? "CHOOSE" : "START",ORANGE,GREY); break;
       }
     }

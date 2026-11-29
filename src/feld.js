@@ -474,7 +474,7 @@ function fieldNow(rom) {
   const e = edition(rom); if (!e) return '';
   const P = profileOf(rom, e.profile);
   if (e.id === 8) {
-    const S = root.ParamixSaves || (typeof require !== 'undefined' ? require('./saves.js') : null);
+    const S = root.ParaLabSaves || (typeof require !== 'undefined' ? require('./saves.js') : null);
     const ring = new Map();
     for (let a = 0xD86000; a < 0xD8B000; a += 0x1000) ring.set(a, rom.subarray(a, a + 0x1000));
     const set = S && S.neonSettings(ring);
@@ -555,6 +555,21 @@ function feldAt(rom, stubOff, ph) {
   f.slotOff2 = version >= 4 ? u32(rom, c + 364) : 0; f.slotN1 = version >= 4 ? u32(rom, c + 368) : 0;
   f.poolExtraOff = version >= 11 ? u32(rom, c + 612) : 0;
   f.poolExtraPages = version >= 11 ? u32(rom, c + 616) : 0;
+  f.poolGaps = [];
+  if (version >= 12) {
+    if (c + 640 > rom.length) return null;
+    const slots = Array.from({ length: f.nslots <= 6 ? f.nslots : 0 }, (_, i) => [slotAddr(f, i), slotAddr(f, i) + f.slotSize]);
+    for (let i = 0; i < 2; i++) {
+      const start = u32(rom, c + 624 + i * 8), count = u32(rom, c + 628 + i * 8);
+      if (!start && !count) continue;
+      const end = start + count * 0x1000;
+      const limit = f.flags & F_RESIDENT_BANKS ? 0xD01000 : 0xD28000;
+      if (f.nslots !== 6 || !(f.flags & F_FIELDS) || !count || start % 0x1000 ||
+          (i === 0 ? start < f.off + u32(rom, c + 620) || end > CODE_END : start < SLOT_BASE || end > limit) ||
+          slots.some(([a, b]) => start < b && end > a)) return null;
+      f.poolGaps.push([start, end]);
+    }
+  }
   if ((f.flags & F_NEON_SAVES) && (f.slotOff !== NEON_SLOT_OFF || f.slotSize !== NEON_SLOT_SIZE ||
       f.nslots !== NEON_SLOT_COUNT || f.slotOff2 || f.slotN1 || f.poolExtraOff || f.poolExtraPages)) return null;
   if ((f.poolExtraOff || f.poolExtraPages) && (!poolExtraValid(f) || c + 620 > rom.length)) return null;
@@ -577,12 +592,12 @@ function feldFind(rom, tpl) {
 
 function menuVersion(rom, off, size = 0x10000) {
   return new TextDecoder().decode(rom.subarray(off, off + size))
-    .match(/PMXVER:([0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?)\x00/)?.[1] || '';
+    .match(/(?:PLVER|PMXVER):([0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?)\x00/)?.[1] || '';
 }
 
 function menuPayload(artifact) {
   const tail = String.fromCharCode(...artifact.subarray(-32));
-  return /^PMXBLD:[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?\x00+$/.test(tail)
+  return /^(?:PLBLD|PMXBLD):[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?\x00+$/.test(tail)
     ? artifact.subarray(0, -32) : artifact;
 }
 
@@ -631,15 +646,28 @@ function poolExtraValid(f) {
   const a=f.poolExtraOff||0, n=f.poolExtraPages||0;
   return Number.isInteger(a) && Number.isInteger(n) && a>=0xF00000 && a<0xFF0000 && a%0x1000===0 && n>0 && n<=Math.floor((0xFF0000-a)/0x1000);
 }
-function poolCount(f) { return f.nslots * poolPages(f) + (poolExtraValid(f) ? f.poolExtraPages : 0); }
+function poolCount(f) {
+  return f.nslots * poolPages(f) + (poolExtraValid(f) ? f.poolExtraPages : 0) +
+    (f.poolGaps || []).reduce((count, [a, b]) => count + (b - a) / 0x1000, 0);
+}
 function poolAddr(f, k) {
-  const n = poolPages(f), base=f.nslots*n;
-  return k>=base && poolExtraValid(f) ? f.poolExtraOff+(k-base)*0x1000 : slotAddr(f, Math.floor(k/n))+(k%n+1)*0x1000;
+  const n = poolPages(f), base = f.nslots * n;
+  if (k < base) return slotAddr(f, Math.floor(k / n)) + (k % n + 1) * 0x1000;
+  let offset = (k - base) * 0x1000;
+  if (poolExtraValid(f)) {
+    if (offset < f.poolExtraPages * 0x1000) return f.poolExtraOff + offset;
+    offset -= f.poolExtraPages * 0x1000;
+  }
+  for (const [a, b] of f.poolGaps || []) {
+    if (offset < b - a) return a + offset;
+    offset -= b - a;
+  }
 }
 function slotRanges(f) {
   const ranges=Array.from({length:f.nslots},(_,i)=>[slotAddr(f,i),slotAddr(f,i)+f.slotSize]);
   if(f.flags & F_NEON_SAVES) ranges.push([f.slotOff-0x2000,f.slotOff]);
   if(poolExtraValid(f)) ranges.push([f.poolExtraOff,f.poolExtraOff+f.poolExtraPages*0x1000]);
+  ranges.push(...(f.poolGaps || []));
   return ranges;
 }
 function neonActive(rom, f) {
@@ -1002,7 +1030,7 @@ function picInfo(d, P, pic) {
 }
 const NEON_ITEM_LIMITS = [0, 10, 10, 10, 10, 5, 5, 5, 1];
 function neonBagLayout(d) {
-  const save = root.ParamixSaves || (typeof require !== 'undefined' ? require('./saves.js') : null);
+  const save = root.ParaLabSaves || (typeof require !== 'undefined' ? require('./saves.js') : null);
   return !!save?.neonSaveLayout(d) && u32(d, 0x8F61C) === 0xF88DB081
     && u32(d, 0x8F648) === 0x0780F8D0 && u32(d, 0x8F670) === 0x08C0F8D0
     && NEON_ITEM_LIMITS.every((limit, type) => d[0xA6738 + type] === limit);
@@ -1118,11 +1146,11 @@ function characterPreviewData(d, C, ctx) {
   return out;
 }
 function charCatalog(d, P, withPreview = false) {
-  const C = typeof ParamixCore !== 'undefined' ? ParamixCore : (typeof require !== 'undefined' ? require('./core.js') : null);
+  const C = typeof ParaLabCore !== 'undefined' ? ParaLabCore : (typeof require !== 'undefined' ? require('./core.js') : null);
   if (!C) return [];
   let ctx; try { ctx = C.openRom(d); } catch (e) { return []; }
   const tt = textTabelle(d), out = [], previews = withPreview ? characterPreviewData(d, C, ctx) : new Map();
-  const nt = root.ParamixNeonTransplant || (typeof require !== 'undefined'
+  const nt = root.ParaLabNeonTransplant || (typeof require !== 'undefined'
     ? require('../six/experimental-neon/transplant.js') : null);
   const imported = nt?.installed(d);
   const gen3Book = P.name === 'gen3' && imported;
@@ -1257,9 +1285,9 @@ function appearanceRebuild(rom, install) {
 
 /** Remove the menu (program, catalog, slots, stub). Call feldSlots() first if the saves should be kept. */
 function feldStrip(rom, emb, E) {
-  const S = root.ParamixSettings || (typeof require !== 'undefined' ? require('./settings.js') : null);
-  const H = root.ParamixHomeMenu || (typeof require !== 'undefined' ? require('./home_menu.js') : null);
-  const Six = root.ParamixSix || (typeof require !== 'undefined' ? require('./six.js') : null);
+  const S = root.ParaLabSettings || (typeof require !== 'undefined' ? require('./settings.js') : null);
+  const H = root.ParaLabHomeMenu || (typeof require !== 'undefined' ? require('./home_menu.js') : null);
+  const Six = root.ParaLabSix || (typeof require !== 'undefined' ? require('./six.js') : null);
   const withoutHome = H ? H.stripEntry(rom) : rom;
   const out = new Uint8Array(S ? S.stripEntry(withoutHome) : withoutHome);
   const f = feldFind(out, emb.stub);
@@ -1306,6 +1334,7 @@ function feldStrip(rom, emb, E) {
     }
   }
   if(poolExtraValid(f)) out.fill(0xFF,f.poolExtraOff,f.poolExtraOff+f.poolExtraPages*0x1000);
+  for (const [start, end] of f.poolGaps) out.fill(0xFF, start, end);
   if (f.flags & F_NEON_SAVES) {
     neonGuard(out, f.stubOff, false);
     out.fill(0xFF, f.slotOff - 0x2000, f.slotOff);
@@ -1343,7 +1372,7 @@ function sixPoolTail(rom, limit = 0xFF0000) {
       end=Math.max(end,at+len);
     }
   }
-  const S=root.ParamixSix||(typeof require!=='undefined'?require('./six.js'):null),info=S&&S.sixInfo(rom);
+  const S=root.ParaLabSix||(typeof require!=='undefined'?require('./six.js'):null),info=S&&S.sixInfo(rom);
   if(!info || info.kind!=='gen3') return null;
   if(info.games){
     const rest=info.gamesRest;
@@ -1359,25 +1388,25 @@ function sixPoolTail(rom, limit = 0xFF0000) {
 /**
  * Install the menu into an image without a menu (after emulator/DOOM).
  * opts: { fields, bag, appsOnly }, saved: feldSlots() of the source ROM,
- * emb: { feld, stub } (embedded), E: ParamixEmu. Returns a new image.
+ * emb: { feld, stub } (embedded), E: ParaLabEmu. Returns a new image.
  */
 function feldApply(rom, opts, saved, emb, E, placeCatalogAfterAssets = false) {
   if (rom.length !== 0x1000000) throw new Error('the Paradise image must be 16 MB');
   const payload = menuPayload(emb.feld);
   const out = new Uint8Array(rom);
-  const S = root.ParamixSettings || (typeof require !== 'undefined' ? require('./settings.js') : null);
-  const H = root.ParamixHomeMenu || (typeof require !== 'undefined' ? require('./home_menu.js') : null);
-  const Six = root.ParamixSix || (typeof require !== 'undefined' ? require('./six.js') : null);
+  const S = root.ParaLabSettings || (typeof require !== 'undefined' ? require('./settings.js') : null);
+  const H = root.ParaLabHomeMenu || (typeof require !== 'undefined' ? require('./home_menu.js') : null);
+  const Six = root.ParaLabSix || (typeof require !== 'undefined' ? require('./six.js') : null);
   if (S) S.inspect(out); // validate existing Language helpers even when the shortcut is disabled
-  const shortcutPage = H && opts.paramixShortcut !== false && !opts.launch && !opts.clean ? H.planPage(out) : null;
+  const shortcutPage = H && opts.paralabShortcut !== false && !opts.launch && !opts.clean ? H.planPage(out) : null;
   if (shortcutPage !== null) out.set(S.prepareLabel(out).rom);
-  const legacyLz = root.ParamixLegacyLz4 || (typeof require !== 'undefined' ? require('../six/experimental-lz4/patch.js') : null);
+  const legacyLz = root.ParaLabLegacyLz4 || (typeof require !== 'undefined' ? require('../six/experimental-lz4/patch.js') : null);
   const lz4Page = legacyLz?.isInstalled(out) ? legacyLz.helperPage : CODE_END;
-  const neonGrowth = root.ParamixNeonTransplant || (typeof require !== 'undefined' ? require('../six/experimental-neon/transplant.js') : null);
+  const neonGrowth = root.ParaLabNeonTransplant || (typeof require !== 'undefined' ? require('../six/experimental-neon/transplant.js') : null);
   const neonGrowthPage = neonGrowth && (neonGrowth.installed(out) || neonGrowth.itemsInstalled(out)) ? neonGrowth.growthPage : CODE_END;
-  const lab = root.ParamixLabRelease || (typeof require !== 'undefined' ? require('./lab_release') : null);
-  const specialFood = root.ParamixSpecialFood?.inspect(out);
-  const residentBanks = root.ParamixResidentBanks || (typeof require !== 'undefined' ? require('./paradise_resident_banks.js') : null);
+  const lab = root.ParaLabLabRelease || (typeof require !== 'undefined' ? require('./lab_release') : null);
+  const specialFood = root.ParaLabSpecialFood?.inspect(out);
+  const residentBanks = root.ParaLabResidentBanks || (typeof require !== 'undefined' ? require('./paradise_resident_banks.js') : null);
   const banks = residentBanks?.inspect(out);
   const languagePages = languagePatchPages(out);
   const codeEnd = Math.min(CODE_END, lz4Page, neonGrowthPage, ...languagePages,
@@ -1395,7 +1424,7 @@ function feldApply(rom, opts, saved, emb, E, placeCatalogAfterAssets = false) {
   const neonSaves = P.ring && !!opts.fields && !launch;
   const neonBag = P.ring && !!opts.bag && !launch;
   const appsOnly = P.ring && !launch && (!!opts.appsOnly || neonSaves || neonBag || !!opts.neonTama || !!care || keepAwake || singleSlotToys);
-  const save = (appsOnly || neonLaunch) && (root.ParamixSaves || (typeof require !== 'undefined' ? require('./saves.js') : null));
+  const save = (appsOnly || neonLaunch) && (root.ParaLabSaves || (typeof require !== 'undefined' ? require('./saves.js') : null));
   const neonEdit = save && save.neonSaveLayout(out);
   const neonTama = appsOnly && !!opts.neonTama;
   if ((keepAwake || singleSlotToys) && P.ring && !neonEdit) throw new Error('Neon Planets save layout does not match this firmware');
@@ -1428,8 +1457,8 @@ function feldApply(rom, opts, saved, emb, E, placeCatalogAfterAssets = false) {
     catList.sort((a, b) => a.id - b.id);
   }
   const residentEditor = (tama || neonTama) && !opts.clean && !launch;
-  const PRes = opts.residentCatalog !== false && residentEditor && root.ParamixResidents;
-  const residentCatalog = PRes ? PRes.catalog(out, root.ParamixCore) : null;
+  const PRes = opts.residentCatalog !== false && residentEditor && root.ParaLabResidents;
+  const residentCatalog = PRes ? PRes.catalog(out, root.ParaLabCore) : null;
   const cat = bag || tama || neonTama || book9 || (neonEdit && !launch) ? catalogBlob(catList, residentCatalog) : new Uint8Array(0);
   const csz = page(cat.length);
   const doom = kind === 1;
@@ -1453,6 +1482,7 @@ function feldApply(rom, opts, saved, emb, E, placeCatalogAfterAssets = false) {
 
   const nslots = neonSaves ? NEON_SLOT_COUNT : fields ? P.ids.length : 0;
   let slotOff = 0, slotSize = 0, slotOff2 = 0, slotN1 = 0;
+  const poolGaps = [];
   if (doom) {
     if (prog + fsz + csz + tsz > doomEnd) throw new Error('no room for the menu next to DOOM and the language patch');
     if (fields) {
@@ -1471,13 +1501,22 @@ function feldApply(rom, opts, saved, emb, E, placeCatalogAfterAssets = false) {
     } else if (fields && P.six) {
       // six fields: slots behind the menu (up to the helper page) and behind the character data
       const a1 = page(prog + fsz + codeCat), r1 = codeEnd - a1, a2 = Math.max(page(assetEnd(out)), catEnd);
-      const r2 = (banks ? 0xD01000 : P.idPage - 0x1000) - a2;
+      const end2 = banks ? 0xD01000 : P.idPage - 0x1000, r2 = end2 - a2;
       // The shared pool lends data pages to any save. Slot size controls its geometry, not a per-save limit.
       for (let s = SLOT_SIZE; s >= (banks ? 0x2000 : 0x10000); s -= 0x1000) {
         const n1 = Math.max(0, Math.floor(r1 / s)), n2 = Math.max(0, Math.floor(r2 / s));
         if (n1 + n2 >= nslots) { slotSize = s; slotN1 = Math.min(n1, nslots); slotOff = slotN1 ? a1 : a2; slotOff2 = slotN1 && slotN1 < nslots ? a2 : 0; if (!slotN1) slotN1 = 0; break; }
       }
       if (!slotSize) throw new Error('no room for the saves');
+      if (P.idPage === 0xD29000 && !kind && !opts.appsLow && !opts.apps?.length && u32(payload, findWord(payload, FELD_MAGIC) + 4) >= 12) {
+        for (const [start, end] of [[a1 + slotN1 * slotSize, codeEnd], [a2 + (nslots - slotN1) * slotSize, end2]]) {
+          // Use the erased prefix of each remainder. An unrelated patch can own
+          // pages in these regions even when there is room for all slot headers.
+          let freeEnd = start;
+          while (freeEnd < end && isFF(out, freeEnd, 0x1000)) freeEnd += 0x1000;
+          poolGaps.push(freeEnd > start ? [start, freeEnd] : [0, 0]);
+        }
+      }
     } else if (fields) {
       slotOff = Math.max(SLOT_BASE, page(assetEnd(out)), catEnd);
       // the emulator's firmware starts at 0x940000, a big one (P's, 4U+) already at 0x840000 (1.3.2)
@@ -1492,6 +1531,7 @@ function feldApply(rom, opts, saved, emb, E, placeCatalogAfterAssets = false) {
     }
   }
   const fs = { slotOff, slotSize, slotOff2, slotN1, poolExtraOff:0, poolExtraPages:0 };
+  fs.poolGaps = poolGaps.filter(([start]) => start);
   if(fields && P.six && v6 && u32(emb.feld,findWord(emb.feld,FELD_MAGIC)+4)>=11 && !kind && !launch && !opts.appsLow && !(opts.apps&&opts.apps.length)){
     const tail=sixPoolTail(out, banks ? 0xFB7000 : 0xFF0000);if(tail)Object.assign(fs,tail);
   }
@@ -1506,7 +1546,7 @@ function feldApply(rom, opts, saved, emb, E, placeCatalogAfterAssets = false) {
   w32(f, ci + 8, slotOff); w32(f, ci + 12, slotSize); w32(f, ci + 16, nslots);
   w32(f, ci + 20, P.idPage + 0x1000); w32(f, ci + 24, P.six || neonSaves ? 0xF00000 : 0x1000000);
   w32(f, ci + 28, P.idPage);   // ID page (1.2.2 to 1.2.11 lost this line: Tropical/Glacier wrote the ID to 0xD49000)
-  w32(f, ci + 32, stubOff); w32(f, ci + 36, (fields ? F_FIELDS : 0) | (bag ? F_BAG : 0) | (tama ? F_TAMA : 0) | (saves ? F_SAVES : 0) | (launch ? F_LAUNCH : 0) | (gplay ? F_GPLAY : 0) | (appsOnly ? F_APPS : 0) | (neonEdit ? F_NEON_EDIT : 0) | (neonTama ? F_NEON_TAMA : 0) | (P.ring ? F_RING : 0) | (opts.paramixShortcut === false ? F_NO_SHORTCUT : 0) | (banks ? F_RESIDENT_BANKS : 0));
+  w32(f, ci + 32, stubOff); w32(f, ci + 36, (fields ? F_FIELDS : 0) | (bag ? F_BAG : 0) | (tama ? F_TAMA : 0) | (saves ? F_SAVES : 0) | (launch ? F_LAUNCH : 0) | (gplay ? F_GPLAY : 0) | (appsOnly ? F_APPS : 0) | (neonEdit ? F_NEON_EDIT : 0) | (neonTama ? F_NEON_TAMA : 0) | (P.ring ? F_RING : 0) | (opts.paralabShortcut === false ? F_NO_SHORTCUT : 0) | (banks ? F_RESIDENT_BANKS : 0));
   if (appsOnly || u32(f, ci + 4) >= 11) w32(f, ci + 620, fsz);
   if (neonSaves) w32(f, ci + 36, u32(f, ci + 36) | F_NEON_SAVES | F_SAVES);
   w32(f, ci + 40, P.c); w16(f, ci + 44, P.h[0]); w16(f, ci + 46, P.h[1]);
@@ -1558,6 +1598,10 @@ function feldApply(rom, opts, saved, emb, E, placeCatalogAfterAssets = false) {
     }
   } else if (opts.apps && opts.apps.length) throw new Error('menu program too old for more programs');
   if(u32(f,ci+4)>=11){w32(f,ci+612,fs.poolExtraOff);w32(f,ci+616,fs.poolExtraPages);}
+  for (const [i, [start, end]] of poolGaps.entries()) {
+    w32(f, ci + 624 + i * 8, start);
+    w32(f, ci + 628 + i * 8, (end - start) / 0x1000);
+  }
   // TAMA menu (1.6.8, version 6): where the pet and the planet level lie in the settings block
   if (u32(f, ci + 4) >= 6) { w32(f, ci + 492, tama || neonTama || book9 ? P.tama : 0); w32(f, ci + 496, tama || book9 ? P.level : 0); }
   // DOWNLOAD in the start device (1.6.8, version 7): the flash app placed by appsPlace
@@ -1629,7 +1673,7 @@ function feldApply(rom, opts, saved, emb, E, placeCatalogAfterAssets = false) {
     w32(out, prog + ci + 492, P.tama);
   }
   // The compiler can place this string at any byte offset after the version tag.
-  const fontVersion = new TextDecoder().decode(f).match(/PMXFONT([123])\x00/)?.[1];
+  const fontVersion = new TextDecoder().decode(f).match(/(?:PLFONT|PMXFONT)([123])\x00/)?.[1];
   if (fontVersion) {
     const font = MENU_FONT_B64.startsWith('__') && typeof require !== 'undefined'
       ? Uint8Array.from(require('node:fs').readFileSync(__dirname + '/../feld/src/feld/font.h', 'utf8').match(/0x[0-9a-f]{2}/gi), hex => Number(hex))
@@ -1752,12 +1796,12 @@ function embedded() {
 }
 
 function emuType(rom) { const m = u32(rom, APP_OFF + 0x140); return m === 0x37584D50 ? 't7' : m === 0x38584D50 ? 't18' : m === 0x31584D50 ? 'v1' : m === PMXC && appKind(rom) === 2 ? 'tama' : ''; }
-root.ParamixFeld = { F_KEEP_AWAKE, F_NEON_TRAVEL, F_SINGLE_SLOT_TOYS, keepAwakeSupport, singleSlotToysSupport, poolCount, slotRanges, sixPoolTail, F_RING, F_RESIDENT_BANKS, F_NO_SHORTCUT, F_APPS, F_NEON_EDIT, F_NEON_TAMA, F_NEON_SAVES, CARE_AUTOPILOT_PATCH, CARE_FUEL_PATCH, careOptions, careSupport, neonSlotRange, neonActive, neonSwitchPending, neonAppearance, neonBagLayout, languagePatchPages, F_GPLAY, GPLAY, CLEAN_ROM, F_CLEAN, CLOCK_SEC, cleanReserved, cleanInfo, cleanBase, cleanApply, isClean, saveSlots, fieldOfSettings, lzPack, lzUnpack, slotPages, slotExportPages, slotBuild, poolUsed, slotParse, FIELD_TEXT, characters, saveEditorRoster, F_TAMA, F_SAVES, F_LAUNCH, isLaunch, launchRestore, emuType, familyOf, isSix, slotAddr, slotReadAsync, slotPlace, poolAddr, textTabelle, zeichenkette, edition, feldId, canFields, fieldNames, fieldNow, feldFind, feldSlots, feldStrip, feldApply, feldApps, appKind, itemCatalog, embedded, NAMES, F_FIELDS, F_BAG };
-if (typeof module !== 'undefined') module.exports = root.ParamixFeld;
-root.ParamixFeld.menuPayload = menuPayload;
-root.ParamixFeld.menuVersion = menuVersion;
-root.ParamixFeld.careUsesLegacyStorage = careUsesLegacyStorage;
-root.ParamixFeld.careBookOverlap = careBookOverlap;
-root.ParamixFeld.fieldNameRows = fieldNameRows;
-root.ParamixFeld.preserveMenuVersion = preserveMenuVersion;
+root.ParaLabFeld = { F_KEEP_AWAKE, F_NEON_TRAVEL, F_SINGLE_SLOT_TOYS, keepAwakeSupport, singleSlotToysSupport, poolCount, slotRanges, sixPoolTail, F_RING, F_RESIDENT_BANKS, F_NO_SHORTCUT, F_APPS, F_NEON_EDIT, F_NEON_TAMA, F_NEON_SAVES, CARE_AUTOPILOT_PATCH, CARE_FUEL_PATCH, careOptions, careSupport, neonSlotRange, neonActive, neonSwitchPending, neonAppearance, neonBagLayout, languagePatchPages, F_GPLAY, GPLAY, CLEAN_ROM, F_CLEAN, CLOCK_SEC, cleanReserved, cleanInfo, cleanBase, cleanApply, isClean, saveSlots, fieldOfSettings, lzPack, lzUnpack, slotPages, slotExportPages, slotBuild, poolUsed, slotParse, FIELD_TEXT, characters, saveEditorRoster, F_TAMA, F_SAVES, F_LAUNCH, isLaunch, launchRestore, emuType, familyOf, isSix, slotAddr, slotReadAsync, slotPlace, poolAddr, textTabelle, zeichenkette, edition, feldId, canFields, fieldNames, fieldNow, feldFind, feldSlots, feldStrip, feldApply, feldApps, appKind, itemCatalog, embedded, NAMES, F_FIELDS, F_BAG };
+if (typeof module !== 'undefined') module.exports = root.ParaLabFeld;
+root.ParaLabFeld.menuPayload = menuPayload;
+root.ParaLabFeld.menuVersion = menuVersion;
+root.ParaLabFeld.careUsesLegacyStorage = careUsesLegacyStorage;
+root.ParaLabFeld.careBookOverlap = careBookOverlap;
+root.ParaLabFeld.fieldNameRows = fieldNameRows;
+root.ParaLabFeld.preserveMenuVersion = preserveMenuVersion;
 })(typeof window !== 'undefined' ? window : globalThis);

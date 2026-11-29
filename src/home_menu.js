@@ -1,4 +1,4 @@
-/* PARAMIX at the end of the game's Space menu (the list containing Connection).
+/* PARALAB at the end of the game's Space menu (the list containing Connection).
  * Only that list's initializer and normal scene dispatch are hooked. Original
  * descriptors, global descriptor accessor and item indices remain untouched.
  * The Space view has a fixed widget pool: one list plus two widgets per row.
@@ -15,7 +15,7 @@ const PROFILES=[
   // enough room for one extra row in the original 12-widget pool.
   {table:0xA6CD0,descriptor:0xA6B78,accessor:0x2CC8A,descriptorIndex:1,init:0x4CB6A,initTarget:0x2CC80,select:0x4CEF6,scene:0x13A5C,pool:0x2D508,poolTarget:0x1B4D4,scenes:[119,127,128,126]},
 ];
-const S=()=>root.ParamixSettings || require('./settings.js');
+const S=()=>root.ParaLabSettings || require('./settings.js');
 const U=(b,o)=>(b[o]|b[o+1]<<8|b[o+2]<<16|b[o+3]<<24)>>>0;
 function w32(b,o,v){for(let i=0;i<4;i++)b[o+i]=v>>>(i*8)&255;}
 function cat(...parts){let b=new Uint8Array(parts.reduce((n,p)=>n+p.length,0)),o=0;for(const p of parts){b.set(p,o);o+=p.length;}return b;}
@@ -33,24 +33,24 @@ function sources(b,p,pool=12){const i=p.descriptorIndex||0;return same(b,p.pool,
 function extendedPool(p){return p.scenes.length===4?12:14;}
 function originalEdits(p){return [[p.init,branch(p.init,p.initTarget)],[p.select,branch(p.select,p.scene)],[p.pool,Uint8Array.of(12,0x20)]];}
 function edits(info){const p=PROFILES[info.profileIndex];return [[p.init,branch(p.init,info.page+0x50)],[p.select,branch(p.select,info.page+0x60)],...(info.version>=2?[[p.pool,Uint8Array.of(extendedPool(p),0x20)]]:[])];}
-function installedStub(b,stub){const target=U(b,stub+0x28),entry=target>=0x10000000 && target<0x11000000?target-0x10000000+0x11000:-1,c=entry+0x140;return !(stub%PAGE) && stub>=0x90000 && stub<0x110000 && same(b,stub+0x20,Uint8Array.of(0x72,0xB6,1,0x4C)) && !(entry%PAGE) && entry>=0x90000 && entry<0x110000 && U(b,c)===0x444C4546 && U(b,c+4)>=4 && U(b,c+4)<=11 && U(b,c+32)===stub;}
+function installedStub(b,stub){const target=U(b,stub+0x28),entry=target>=0x10000000 && target<0x11000000?target-0x10000000+0x11000:-1,c=entry+0x140;return !(stub%PAGE) && stub>=0x90000 && stub<0x110000 && same(b,stub+0x20,Uint8Array.of(0x72,0xB6,1,0x4C)) && !(entry%PAGE) && entry>=0x90000 && entry<0x110000 && U(b,c)===0x444C4546 && U(b,c+4)>=4 && U(b,c+4)<=12 && U(b,c+32)===stub;}
 function payload(info){
   const p=PROFILES[info.profileIndex],b=new Uint8Array(PAGE).fill(255);
-  b.set(originalTable(p));b.set(words([info.paramixLabel,SENTINEL,0]),p.scenes.length*12);
+  b.set(originalTable(p));b.set(words([info.paralabLabel,SENTINEL,0]),p.scenes.length*12);
   b.set(words([alias(info.page),p.scenes.length+1]),0x48);
   b.set(cat(pointer(0,info.page+0x48),Uint8Array.of(0x70,0x47)),0x50);
   b.set(cat(mov(1,SENTINEL),Uint8Array.of(0x88,0x42,1,0xD0),branch(info.page+0x68,p.scene,false),Uint8Array.of(0,0x49,8,0x47),words([alias(info.stub+0x20)|1])),0x60);
   b.set(Array.from(info.version>=2?'PMHOME02':'PMHOME01',c=>c.charCodeAt(0)),0x80);
-  for(const[o,v]of[[0x88,info.version],[0x8C,info.page],[0x90,info.paramixLabel],[0x94,info.profileIndex],[0x98,PAGE],[0x9C,sum(b,0,0x80)],[0xA0,info.stub]])w32(b,o,v);
+  for(const[o,v]of[[0x88,info.version],[0x8C,info.page],[0x90,info.paralabLabel],[0x94,info.profileIndex],[0x98,PAGE],[0x9C,sum(b,0,0x80)],[0xA0,info.stub]])w32(b,o,v);
   w32(b,0xA4,sum(b,0,0xA4));return b;
 }
 function inspect(b){
   let marked=null;
   for(let page=0x90000;page<0x10F000;page+=PAGE){
     const magic=String.fromCharCode(...b.subarray(page+0x80,page+0x88));if(magic!=='PMHOME01' && magic!=='PMHOME02')continue;const version=magic==='PMHOME02'?2:1;
-    if(marked)throw new Error('multiple PARAMIX Space menu reservations');
-    const info={page,version,profileIndex:U(b,page+0x94),paramixLabel:U(b,page+0x90),stub:U(b,page+0xA0)};
-    if(info.profileIndex>=PROFILES.length || U(b,page+0x88)!==version || U(b,page+0x8C)!==page || U(b,page+0x98)!==PAGE || info.paramixLabel===0xFFFFFFFF || U(b,page+0x9C)!==sum(b,page,page+0x80) || U(b,page+0xA4)!==sum(b,page,page+0xA4) || !blank(b,page+0xA8,page+PAGE))throw new Error('damaged PARAMIX Space menu metadata');
+    if(marked)throw new Error('multiple ParaLab Space menu reservations');
+    const info={page,version,profileIndex:U(b,page+0x94),paralabLabel:U(b,page+0x90),stub:U(b,page+0xA0)};
+    if(info.profileIndex>=PROFILES.length || U(b,page+0x88)!==version || U(b,page+0x8C)!==page || U(b,page+0x98)!==PAGE || info.paralabLabel===0xFFFFFFFF || U(b,page+0x9C)!==sum(b,page,page+0x80) || U(b,page+0xA4)!==sum(b,page,page+0xA4) || !blank(b,page+0xA8,page+PAGE))throw new Error('damaged PARAMIX Space menu metadata');
     if(!sources(b,PROFILES[info.profileIndex],version>=2?extendedPool(PROFILES[info.profileIndex]):12) || !installedStub(b,info.stub) || !same(b,page,payload(info)) || !edits(info).every(([a,v])=>same(b,a,v)))throw new Error('PARAMIX Space menu code does not match its metadata');
     marked=info;
   }
@@ -60,8 +60,8 @@ function inspect(b){
 }
 function reservations(b){const ranges=S().reservations(b),settings=S().inspect(b),home=inspect(b);if(settings && !settings.original)ranges.push([settings.page,settings.page+PAGE]);if(home && !home.original)ranges.push([home.page,home.page+PAGE]);return ranges;}
 function planPage(b){const current=inspect(b);if(!current)return null;if(!current.original)return current.page;const ranges=reservations(b);for(let p=0x10E000;p>=0x90000;p-=PAGE)if(blank(b,p,p+PAGE) && !ranges.some(([a,z])=>p<z && a<p+PAGE))return p;throw new Error('no unallocated 4 KiB page for PARAMIX Space menu');}
-function apply(rom,stub,plannedPage){const before=inspect(rom);if(!before)throw new Error('Space menu does not match a supported firmware');if(!installedStub(rom,stub))throw new Error('Paramix direct-entry stub is not installed');const page=before.original?(plannedPage===undefined?planPage(rom):plannedPage):before.page;if(page%PAGE || page<0x90000 || page>=0x10F000)throw new Error('invalid PARAMIX Space menu helper page');if(before.original && (!blank(rom,page,page+PAGE) || reservations(rom).some(([a,z])=>page<z && a<page+PAGE)))throw new Error('PARAMIX Space menu page overlaps an allocation');const named=S().prepareLabel(rom),info={page,profileIndex:before.profileIndex,version:2,paramixLabel:named.label,stub},out=new Uint8Array(named.rom);out.set(payload(info),page);for(const[a,v]of edits(info))out.set(v,a);return out;}
-function stripEntry(rom){const current=inspect(rom);if(!current || current.original)return new Uint8Array(rom);const out=new Uint8Array(rom);for(const[a,v]of originalEdits(PROFILES[current.profileIndex]))out.set(v,a);out.fill(255,current.page,current.page+PAGE);const settings=S().inspect(out);return settings && !settings.original && settings.paramixLabel===current.paramixLabel?out:S().removeLastLabel(out,current.paramixLabel);}
-root.ParamixHomeMenu={inspect,planPage,apply,stripEntry,reservations,prepareLabel:(b)=>S().prepareLabel(b),PROFILES};
-if(typeof module!=='undefined')module.exports=root.ParamixHomeMenu;
+function apply(rom,stub,plannedPage){const before=inspect(rom);if(!before)throw new Error('Space menu does not match a supported firmware');if(!installedStub(rom,stub))throw new Error('ParaLab menu direct-entry stub is not installed');const page=before.original?(plannedPage===undefined?planPage(rom):plannedPage):before.page;if(page%PAGE || page<0x90000 || page>=0x10F000)throw new Error('invalid PARAMIX Space menu helper page');if(before.original && (!blank(rom,page,page+PAGE) || reservations(rom).some(([a,z])=>page<z && a<page+PAGE)))throw new Error('PARAMIX Space menu page overlaps an allocation');const named=S().prepareLabel(rom),info={page,profileIndex:before.profileIndex,version:2,paralabLabel:named.label,stub},out=new Uint8Array(named.rom);out.set(payload(info),page);for(const[a,v]of edits(info))out.set(v,a);return out;}
+function stripEntry(rom){const current=inspect(rom);if(!current || current.original)return new Uint8Array(rom);const out=new Uint8Array(rom);for(const[a,v]of originalEdits(PROFILES[current.profileIndex]))out.set(v,a);out.fill(255,current.page,current.page+PAGE);const settings=S().inspect(out);return settings && !settings.original && settings.paralabLabel===current.paralabLabel?out:S().removeLastLabel(out,current.paralabLabel);}
+root.ParaLabHomeMenu={inspect,planPage,apply,stripEntry,reservations,prepareLabel:(b)=>S().prepareLabel(b),PROFILES};
+if(typeof module!=='undefined')module.exports=root.ParaLabHomeMenu;
 })(typeof window!=='undefined'?window:globalThis);

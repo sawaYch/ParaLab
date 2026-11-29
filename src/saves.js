@@ -6,7 +6,7 @@
  * .sav (format 3 of the TamaParadise app, formerly named .tamasave): every page of that region,
  * the seconds counter of the device and an armed wake alarm, so the app
  * continues instead of starting like a fresh battery. Behind the pages a
- * Paramix trailer ("PMXE", edition, region) that the app ignores and the
+ * ParaLab trailer ("PLBE", or "PMXE" before 0.2.179; edition, region) that the app ignores and the
  * Studio uses to refuse a save of another edition.
  *
  * TamaEmu: the guest's own save is its flash. Exported as the raw image the
@@ -19,7 +19,7 @@
 'use strict';
 
 const PAGE = 0x1000;
-const MAGIC = 'TAMASAVE', VERSION = 3, TRAILER = 0x45584D50;   // "PMXE"
+const MAGIC = 'TAMASAVE', VERSION = 3, TRAILER = 0x45424C50, LEGACY_TRAILER = 0x45584D50;   // "PLBE", "PMXE"
 const SET_A = 0xEFE000, SET_B = 0xEFF000, REGION_END = 0xF00000;
 const NEON_SETTINGS = [0xD86000, 0xD87000, 0xD88000, 0xD89000, 0xD8A000];
 const NEON_GENERATION = 0xAD0;
@@ -41,7 +41,7 @@ function w32(b, o, v) { b[o] = v & 255; b[o + 1] = (v >>> 8) & 255; b[o + 2] = (
 function idPage(edition) { return edition === 8 ? 0xD85000 : edition >= 5 && edition <= 7 ? 0xD29000 : 0xD49000; }
 function region(edition) { return [idPage(edition) + PAGE, REGION_END]; }
 function residentRanges(rom) {
-  const residentBanks = root.ParamixResidentBanks || (typeof require !== 'undefined' ? require('./paradise_resident_banks.js') : null);
+  const residentBanks = root.ParaLabResidentBanks || (typeof require !== 'undefined' ? require('./paradise_resident_banks.js') : null);
   return residentBanks?.inspect(rom)?.ranges || [];
 }
 function paraRanges(rom, edition) {
@@ -148,7 +148,7 @@ function paraDecode(b) {
     pages.set(a, b.slice(o, o + n)); o += n;
   }
   let edition = 0;
-  if (o + 16 <= b.length && u32(b, o) === TRAILER) {
+  if (o + 16 <= b.length && (u32(b, o) === TRAILER || u32(b, o) === LEGACY_TRAILER)) {
     edition = u32(b, o + 4);
     const start = u32(b, o + 8), end = u32(b, o + 12);
     // The fork formerly exported Neon as 7. Its recorded region distinguishes
@@ -880,7 +880,7 @@ function t7SaveIn(img, save, base = 0xC0000) {
   return out;
 }
 
-root.ParamixSaves = { paraPet, paraPetSet, neonSaveLayout, neonSettings, neonProgress, neonProgressSet, paraClear, paraWrite, t7SaveOut, t7SaveIn, t7SaveCheck, T7_EE, idPage, region, residentRanges, paraRanges, family, settingsOk, sealSettings, crc16arc, paraFromImage, paraEncode, paraDecode, paraCheck, paraClock, emuCfg, emuGuestAsync, lzGoneApply, KINDS, NEON_SETTINGS, NEON_GENERATION, SET_A, SET_B,
+root.ParaLabSaves = { paraPet, paraPetSet, neonSaveLayout, neonSettings, neonProgress, neonProgressSet, paraClear, paraWrite, t7SaveOut, t7SaveIn, t7SaveCheck, T7_EE, idPage, region, residentRanges, paraRanges, family, settingsOk, sealSettings, crc16arc, paraFromImage, paraEncode, paraDecode, paraCheck, paraClock, emuCfg, emuGuestAsync, lzGoneApply, KINDS, NEON_SETTINGS, NEON_GENERATION, SET_A, SET_B,
   gameClock, changeGameClock, paradiseClockPage, planParadiseClock, paradiseEditorInfo, paradiseEditorSet, paradiseEditorAppearance, paradiseEditorDefaultConfig: editorLayoutConfig };
-if (typeof module !== 'undefined') module.exports = root.ParamixSaves;
+if (typeof module !== 'undefined') module.exports = root.ParaLabSaves;
 })(typeof window !== 'undefined' ? window : globalThis);

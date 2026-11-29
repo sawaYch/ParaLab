@@ -91,6 +91,6 @@ function apply(image, enabled) {
   for (const [at, before, after] of hooks) image.set(enabled ? after : before, at);
   return image;
 }
-root.ParamixMyLabLabPan = { has, apply, isLegacy, enabled: image => has(image) || isLegacy(image) };
-if (typeof module !== 'undefined') module.exports = root.ParamixMyLabLabPan;
+root.ParaLabMyLabLabPan = { has, apply, isLegacy, enabled: image => has(image) || isLegacy(image) };
+if (typeof module !== 'undefined') module.exports = root.ParaLabMyLabLabPan;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -6,13 +6,13 @@ const { createHash } = require('node:crypto');
 const v = fs.readFileSync(__dirname + '/VERSION', 'utf8').trim();
 const menuVersion = fs.readFileSync(path.join(__dirname, 'feld/VERSION'), 'utf8').trim();
 const menuBuildTag = Buffer.alloc(32);
-menuBuildTag.write('PMXBLD:' + v);
+menuBuildTag.write('PLBLD:' + v);
 const flashVersionSource = fs.readFileSync(path.join(__dirname, 'flash/src/version.h'), 'utf8');
 const flashRevision = Number(flashVersionSource.match(/^#define FLASH_TOOL_REVISION (0x[0-9a-fA-F]+)u$/m)?.[1]);
 if (!Number.isInteger(flashRevision) || flashRevision <= 0 || flashRevision > 0xFFFFFF)
   throw new Error('Invalid Flash Tool version in flash/src/version.h');
 const flashVersionTag = Buffer.alloc(12);
-flashVersionTag.write('PXMLVER1');
+flashVersionTag.write('PLMLVER1');
 flashVersionTag.writeUInt32LE(flashRevision, 8);
 
 function menuBinary(file) {
@@ -20,7 +20,7 @@ function menuBinary(file) {
   if (!binary.subarray(-32).equals(menuBuildTag))
     throw new Error(file + ' does not match VERSION; rebuild the menu binary');
   const payload = binary.subarray(0, -32);
-  if (!payload.includes(Buffer.from('PMXVER:' + menuVersion + '\0')))
+  if (!payload.includes(Buffer.from('PLVER:' + menuVersion + '\0')))
     throw new Error(file + ' does not match feld/VERSION; rebuild the menu binary');
   return payload;
 }
@@ -132,11 +132,10 @@ const webDirectory = web ? 'catalog' : null;
 const { buildCatalog, contentName } = require('./tools/build_catalog.js');
 const { config: catalogConfig, assets: catalogAssets } = buildCatalog(__dirname, webDirectory);
 const linkRelease = require('./tools/build_link')(__dirname, webDirectory, path.dirname(output));
-html = html.replaceAll('__LINK_VERSION__', linkRelease.h717.version)
-  .replace(/__LINK_SCREEN_(home|catalog|bridge)__/g, (_, screen) =>
+html = html.replace(/__LINK_SCREEN_(home|catalog|bridge)__/g, (_, screen) =>
     'data:image/png;base64,' + fs.readFileSync(path.join(__dirname, 'assets/paralink/h717', screen + '.png')).toString('base64'))
   .replace(/__LINK_WIRING_(h717|paradise)__/g, (_, device) =>
-    'data:image/webp;base64,' + fs.readFileSync(path.join(__dirname, 'assets/paralink', 'wiring-' + device + '.webp')).toString('base64'));
+    'data:image/svg+xml;base64,' + fs.readFileSync(path.join(__dirname, 'assets/paralink', 'wiring-' + device + '.svg')).toString('base64'));
 function linkManifest(releases) {
   if (web) return JSON.stringify(releases);
   const payloads = [];

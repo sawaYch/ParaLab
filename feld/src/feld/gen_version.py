@@ -15,7 +15,7 @@ def read_version(path):
 def main():
     if len(sys.argv) == 2:
         artifact = Path(sys.argv[1])
-        stamp = ('PMXBLD:' + read_version(ROOT / 'VERSION')).encode('ascii')
+        stamp = ('PLBLD:' + read_version(ROOT / 'VERSION')).encode('ascii')
         if len(stamp) >= 32 or artifact.stat().st_size > 0x10000 - 32:
             raise ValueError('Menu release tag does not fit in the artifact')
         with artifact.open('ab') as output:
@@ -26,14 +26,14 @@ def main():
         raise ValueError('About version exceeds display width')
     (HERE / 'version.h').write_text(
         '/* Generated from feld/VERSION by gen_version.py. */\n'
-        '#ifndef PARAMIX_VERSION_H\n#define PARAMIX_VERSION_H\n'
-        f'#define PARAMIX_VERSION "{version}"\n'
+        '#ifndef PARALAB_VERSION_H\n#define PARALAB_VERSION_H\n'
+        f'#define PARALAB_VERSION "{version}"\n'
         '#ifndef HOST\n'
         '#ifdef __ELF__\n'
-        '#define PARAMIX_VERSION_SECTION __attribute__((section(".pmxversion")))\n'
-        '#else\n#define PARAMIX_VERSION_SECTION\n#endif\n'
-        f'static const char paramix_version_tag[] __attribute__((used)) PARAMIX_VERSION_SECTION = "PMXVER:{version}";\n'
-        '#undef PARAMIX_VERSION_SECTION\n'
+        '#define PARALAB_VERSION_SECTION __attribute__((section(".plversion")))\n'
+        '#else\n#define PARALAB_VERSION_SECTION\n#endif\n'
+        f'static const char paralab_version_tag[] __attribute__((used)) PARALAB_VERSION_SECTION = "PLVER:{version}";\n'
+        '#undef PARALAB_VERSION_SECTION\n'
         '#endif\n#endif\n')
 
 if __name__ == '__main__':

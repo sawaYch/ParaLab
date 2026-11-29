@@ -95,3 +95,48 @@ neon_field_eye_hook:
 .org 0xd0
 neon_eye_range:
   .word 0
+
+#ifdef GROWTH_CELL_ICONS
+/* These two history renderers receive the three legacy accumulator slots.
+ * The general lookup also accepts raw Neon indices from the native tables. */
+.section .cellicons,"ax"
+.thumb_func
+.global neon_cell_icon
+neon_cell_icon:
+  cmp r0,#27
+  it hs
+  movhs r0,#0
+  adr r1,neon_cell_pictures
+  ldrh r0,[r1,r0,lsl #1]
+  bx lr
+.org 0x10
+.thumb_func
+.global neon_history_cell_icon
+neon_history_cell_icon:
+  cmp r0,#2
+  bhi neon_cell_icon
+  push {r2,r3}
+  ldr r1,=0x18000CFC          @ active character ID
+  ldrh r1,[r1]
+  ldr r2,=neon_growth_header
+  ldr r3,[r2,#12]
+  add r2,r3
+  ldrh r3,[r2]
+  cmp r1,r3
+  beq 1f
+  ldrh r3,[r2,#2]
+  cmp r1,r3
+  beq 2f
+  ldrh r3,[r2,#4]
+  cmp r1,r3
+  bne 3f
+  adds r0,#3
+2:adds r0,#3
+1:adds r0,#18
+3:pop {r2,r3}
+  b neon_cell_icon
+.ltorg
+.org 0x50
+neon_cell_pictures:
+  .space 54
+#endif

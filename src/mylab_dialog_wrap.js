@@ -1,7 +1,7 @@
 // My Lab v1.0.00 confirmation prompts and Traditional Chinese dialogue.
 (function (root) {
 'use strict';
-const C = root.ParamixCore || (typeof require === 'function' ? require('./core') : null);
+const C = root.ParaLabCore || (typeof require === 'function' ? require('./core') : null);
 const ASSETS = 0x211000, SECTOR = 0x1E2000, HOOK = 0x126D2C;
 const hex = str => Uint8Array.from(str.match(/../g), b => parseInt(b, 16));
 const marker = hex('444c475752503031'); // DLGWRP01
@@ -159,6 +159,6 @@ function apply(rom, on) {
   }
   return rom;
 }
-root.ParamixMyLabDialogWrap = {apply, has, enabled};
-if (typeof module !== 'undefined') module.exports = root.ParamixMyLabDialogWrap;
+root.ParaLabMyLabDialogWrap = {apply, has, enabled};
+if (typeof module !== 'undefined') module.exports = root.ParaLabMyLabDialogWrap;
 })(typeof window !== 'undefined' ? window : globalThis);

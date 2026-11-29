@@ -144,7 +144,7 @@ static int sd_backup_batch(SdFat *fs,SdStream *stream,u32 sectors,int writing){
 static int sd_backup_contents(SdFat *fs,u32 cluster,u32 source,u32 size,u32 version,u32 clock){
   SdStream stream={.cluster=cluster};
   u32 total=size+20, crc=0xFFFFFFFFu;
-  wr32(rxac,0x4C4D5850u); wr32(rxac+4,0x45564153u);
+  wr32(rxac,0x4C4D4C50u); wr32(rxac+4,0x45564153u);   /* "PLMLSAVE" */
   wr32(rxac+8,version); wr32(rxac+12,clock);
   sd_text(5,19,"READ SAVE",UI_WHITE);
   sd_text(5,48,"WRITE TO SD",UI_WHITE);

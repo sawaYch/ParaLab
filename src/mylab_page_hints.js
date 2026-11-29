@@ -47,5 +47,5 @@ function apply(image, enabled) {
 }
 const api = { has, apply };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
-root.ParamixMyLabPageHints = api;
+root.ParaLabMyLabPageHints = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

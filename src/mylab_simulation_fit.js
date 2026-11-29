@@ -53,5 +53,5 @@ function apply(image, enabled) {
 }
 const api = { has, enabled: installed, apply };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
-root.ParamixMyLabSimulationFit = api;
+root.ParaLabMyLabSimulationFit = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
