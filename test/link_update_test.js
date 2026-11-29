@@ -26,7 +26,7 @@ function testNodes() {
 
 async function exercise(mode, failure, board = "h717") {
   const factory = factoryFor(board), release = releases[board];
-  const written = [], progress = [];
+  const written = [], progress = [], downloads = [];
   const $ = testNodes();
   $('linkMode').value = mode;
   $('linkBoard').value = board;
@@ -78,7 +78,8 @@ async function exercise(mode, failure, board = "h717") {
       $('linkProgress').hidden = false;
     },
     navigator:{serial:{requestPort:async()=>port}}, window:{isSecureContext:true, addEventListener(){}, removeEventListener(){}},
-    fetch, crypto:crypto.webcrypto, setTimeout,clearTimeout,Uint8Array,DataView,TextDecoder});
+    fetch(url) { downloads.push(url); return fetch(url); },
+    crypto:crypto.webcrypto, setTimeout,clearTimeout,Uint8Array,DataView,TextDecoder});
   await $('linkConnect').onclick();
   if (deviceError) throw deviceError;
   if (failure) {
@@ -87,6 +88,7 @@ async function exercise(mode, failure, board = "h717") {
     assert.equal($('linkProgress').hidden, true);
     assert(progress.every(({done, total}) => !total || done < total));
   } else {
+    assert.equal(downloads.length, mode === 'update' ? 2 : 1);
     assert.deepEqual(written, mode === 'update' ? [0x20000,0x1a0000,0x320000] : [0]);
     assert.match($('linkStatus').textContent,/Write verified/);
     assert.deepEqual(progress[0], {done: 0, total: 0});

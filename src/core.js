@@ -7,8 +7,8 @@
 (function (root) {
 'use strict';
 
-const ASSET_BASE = 0x111000;          // ARC2 root in flash (all editions)
-const ARC2_MAGIC = 0x32435241;        // "ARC2"
+const ASSET_BASE = 0x111000;          // ARC root in flash (all editions)
+const ARC_MAGIC = 0x32435241;        // On-device signature shared by .ARC and .ARC2 files
 const EDITIONS = { 1: 'Land', 2: 'Water', 3: 'Sky', 4: 'Jade Forest', 5: 'Tropical', 6: 'Glacier', 7: 'Tropical/Glacier', 8: 'Neon Planets' };
 
 // ------------------------------------------------------------------ helpers
@@ -46,26 +46,35 @@ function concat(parts) {
 function rgb565ToRgb(v) { return [((v >> 11) & 31) * 255 / 31 | 0, ((v >> 5) & 63) * 255 / 63 | 0, (v & 31) * 255 / 31 | 0]; }
 function rgbTo565(r, g, b) { return (((r * 31 + 127) / 255 | 0) << 11) | (((g * 63 + 127) / 255 | 0) << 5) | ((b * 31 + 127) / 255 | 0); }
 
-// ------------------------------------------------------------------- ARC2
-function arc2Parse(buf, off) {
-  if (u32(buf, off) !== ARC2_MAGIC) throw new Error('no ARC2 archive at 0x' + off.toString(16));
+// ------------------------------------------------------------------- ARC
+function arcParse(buf, off) {
+  if (!Number.isSafeInteger(off) || off < 0 || off + 16 > buf.length || u32(buf, off) !== ARC_MAGIC)
+    throw new Error('no ARC archive at 0x' + off.toString(16));
   const chk = u32(buf, off + 4), length = u32(buf, off + 8), n = u32(buf, off + 12);
+  if (length > buf.length - off - 16 || n > 4096 || n > Math.floor(length / 16))
+    throw new Error('invalid ARC directory');
   const ents = [];
+  let total = 0;
   for (let i = 0; i < n; i++) {
     const e = off + 16 + 16 * i;
-    ents.push({ flags: u32(buf, e), offset: u32(buf, e + 4), clen: u32(buf, e + 8), ulen: u32(buf, e + 12) });
+    const entry = { flags: u32(buf, e), offset: u32(buf, e + 4), clen: u32(buf, e + 8), ulen: u32(buf, e + 12) };
+    total += entry.ulen;
+    if (entry.offset < 16 + 16 * n || entry.offset + Math.max(entry.clen, entry.ulen) > 16 + length ||
+        total > length - 16 * n)
+      throw new Error('invalid ARC entry bounds');
+    ents.push(entry);
   }
   return { chk, length, ents };
 }
-function arc2Checksum(buf, off, length) {
+function arcChecksum(buf, off, length) {
   let s = 0; const end = off + 16 + length;
   for (let i = off + 8; i < end; i++) s = (s + buf[i]) >>> 0;
   return s;
 }
-function arc2Files(buf, off) {
-  return arc2Parse(buf, off).ents.map(e => buf.slice(off + e.offset, off + e.offset + e.ulen));
+function arcFiles(buf, off) {
+  return arcParse(buf, off).ents.map(e => buf.slice(off + e.offset, off + e.offset + e.ulen));
 }
-function arc2Build(files) {
+function arcBuild(files) {
   const n = files.length;
   let pos = 16 + 16 * n;
   const ents = [], body = [];
@@ -77,18 +86,26 @@ function arc2Build(files) {
     pos += aligned;
   }
   const out = new Uint8Array(pos);
-  w32(out, 0, ARC2_MAGIC); w32(out, 8, pos - 16); w32(out, 12, n);
+  w32(out, 0, ARC_MAGIC); w32(out, 8, pos - 16); w32(out, 12, n);
   ents.forEach((e, i) => e.forEach((v, k) => w32(out, 16 + 16 * i + 4 * k, v)));
   out.set(concat(body), 16 + 16 * n);
-  w32(out, 4, arc2Checksum(out, 0, pos - 16));
+  w32(out, 4, arcChecksum(out, 0, pos - 16));
   return out;
 }
 
 // ------------------------------------------------------------ sprite pack
 function packSplit(pack) {
   const first = u32(pack, 0), n = first / 4;
-  const offs = []; for (let i = 0; i < n; i++) offs.push(u32(pack, 4 * i));
-  return offs.map((o, i) => pack.slice(o, i + 1 < n ? offs[i + 1] : pack.length));
+  if (!n || !Number.isInteger(n) || n > 65536 || first > pack.length)
+    throw new Error('invalid sprite index');
+  const entries = [];
+  for (let i = 0, offset = first; i < n; i++) {
+    const end = i + 1 < n ? u32(pack, 4 * (i + 1)) : pack.length;
+    if (end < offset || end > pack.length) throw new Error('invalid sprite entry bounds');
+    entries.push(pack.slice(offset, end));
+    offset = end;
+  }
+  return entries;
 }
 function packJoin(entries) {
   const n = entries.length; let pos = 4 * n;
@@ -611,7 +628,12 @@ function findFirstAdult(entries, groups) {
   const sigs = groups.map(g => { try { return eyeSig(entries[g + 1]); } catch (e) { return -1; } });
   const i = sigs.indexOf(ADULT_EYE_CRC);
   if (i >= 0) return groups[i];
-  let last = 0; sigs.forEach((x, k) => { if (k > 0 && sigs.indexOf(x) !== sigs.lastIndexOf(x)) last = k; });
+  const seen = new Set();
+  let last = 0;
+  for (const [index, signature] of sigs.entries()) {
+    if (seen.has(signature)) last = index;
+    seen.add(signature);
+  }
   return groups[Math.min(groups.length - 1, last + 1)];
 }
 function findEgg(entries) {
@@ -655,9 +677,9 @@ function isLauncher(ctx) {
 // ------------------------------------------------------------------ ROM
 function openRom(rom) {
   if (rom.length < ASSET_BASE + 16 || String.fromCharCode(...rom.subarray(0, 8)) !== 'SONIXDEV') throw new Error('not a Paradise flash dump (SONIXDEV header missing)');
-  const root = arc2Parse(rom, ASSET_BASE);
+  const root = arcParse(rom, ASSET_BASE);
   if (root.ents.length !== 3) throw new Error('unexpected asset archive (' + root.ents.length + ' files)');
-  const files = arc2Files(rom, ASSET_BASE);
+  const files = arcFiles(rom, ASSET_BASE);
   const entries = packSplit(files[1]);
   const end = ASSET_BASE + 16 + root.length;
   // free space ends at the first used 4 KB page after the assets (version page / user data)
@@ -679,7 +701,7 @@ function openRom(rom) {
 function buildRom(ctx, changed, dataPack) {
   const entries = ctx.entries.map((e, i) => changed.has(i) ? changed.get(i) : e);
   const files = [dataPack || ctx.files[0], packJoin(entries), ctx.files[2]];
-  const root = arc2Build(files);
+  const root = arcBuild(files);
   const end = ASSET_BASE + root.length;
   if (end > ctx.limit) throw new Error('too big: assets would end at 0x' + end.toString(16) + ', free space ends at 0x' + ctx.limit.toString(16));
   const out = ctx.rom.slice();
@@ -690,12 +712,12 @@ function buildRom(ctx, changed, dataPack) {
 }
 function verifyRom(rom, indices) {
   const check = (off) => {
-    const a = arc2Parse(rom, off);
-    if (arc2Checksum(rom, off, a.length) !== a.chk) throw new Error('checksum wrong at 0x' + off.toString(16));
-    for (const e of a.ents) if (u32(rom, off + e.offset) === ARC2_MAGIC) check(off + e.offset);
+    const a = arcParse(rom, off);
+    if (arcChecksum(rom, off, a.length) !== a.chk) throw new Error('checksum wrong at 0x' + off.toString(16));
+    for (const e of a.ents) if (u32(rom, off + e.offset) === ARC_MAGIC) check(off + e.offset);
   };
   check(ASSET_BASE);
-  const entries = packSplit(arc2Files(rom, ASSET_BASE)[1]);
+  const entries = packSplit(arcFiles(rom, ASSET_BASE)[1]);
   for (const i of indices) spriteDecode(entries[i]);
   return true;
 }
@@ -1267,31 +1289,52 @@ function zipBuild(files) {
   w32(end, 0, 0x06054b50); w16(end, 8, files.length); w16(end, 10, files.length); w32(end, 12, cd.length); w32(end, 16, off);
   return concat([...local, cd, end]);
 }
-/** ZIP reader. Bounded reads pass the declared output length to inflateRaw. */
-async function zipRead(buf, inflateRaw, limits) {
-  let eocd = -1; for (let i = buf.length - 22; i >= Math.max(0, buf.length - 65557); i--) if (u32(buf, i) === 0x06054b50) { eocd = i; break; }
+const zipLimits = Object.freeze({ bytes: 128 * 1024 ** 2, memberBytes: 32 * 1024 ** 2, entries: 4096 });
+/** Read selected ZIP entries with bounded inflation and validate the entire directory. */
+async function zipRead(buf, inflateRaw, limits = zipLimits, include = () => true) {
+  if (buf.length > limits.bytes) throw new Error('ZIP exceeds the import limit.');
+  let eocd = -1;
+  for (let i = buf.length - 22; i >= Math.max(0, buf.length - 65557); i--) {
+    if (u32(buf, i) === 0x06054b50 && i + 22 + u16(buf, i + 20) === buf.length) { eocd = i; break; }
+  }
   if (eocd < 0) throw new Error('not a ZIP file');
   const n = u16(buf, eocd + 10), central = u32(buf, eocd + 16);
-  if (limits && n > limits.entries) throw new Error('ZIP exceeds the import limit.');
+  const end = central + u32(buf, eocd + 12);
+  if (n > limits.entries) throw new Error('ZIP exceeds the import limit.');
+  if (end > eocd || u32(buf, eocd + 4) || u16(buf, eocd + 8) !== n)
+    throw new Error('Invalid ZIP directory.');
+
+  const members = [], dec = new TextDecoder();
   let p = central, total = 0;
-  const out = [], dec = new TextDecoder();
   for (let k = 0; k < n; k++) {
-    const method = u16(buf, p + 10), csize = u32(buf, p + 20), nlen = u16(buf, p + 28), xlen = u16(buf, p + 30), clen = u16(buf, p + 32), lo = u32(buf, p + 42);
-    const size = u32(buf, p + 24), crc = u32(buf, p + 16);
-    if (limits && (p + 46 + nlen + xlen + clen > eocd || u32(buf, p) !== 0x02014b50 ||
-        lo + 30 > central || u32(buf, lo) !== 0x04034b50)) throw new Error('Invalid ZIP entry.');
+    if (p + 46 > end || u32(buf, p) !== 0x02014b50) throw new Error('Invalid ZIP entry.');
+    const flags = u16(buf, p + 8), method = u16(buf, p + 10);
+    const crc = u32(buf, p + 16), csize = u32(buf, p + 20), size = u32(buf, p + 24);
+    const nlen = u16(buf, p + 28), xlen = u16(buf, p + 30), clen = u16(buf, p + 32), lo = u32(buf, p + 42);
+    if (p + 46 + nlen + xlen + clen > end || lo + 30 > central || u32(buf, lo) !== 0x04034b50 ||
+        u16(buf, p + 34) || (flags & 1) || u16(buf, lo + 6) !== flags || u16(buf, lo + 8) !== method)
+      throw new Error('Invalid ZIP entry.');
     const name = dec.decode(buf.subarray(p + 46, p + 46 + nlen));
     p += 46 + nlen + xlen + clen;
-    if (name.endsWith('/')) continue;
-    const start = lo + 30 + u16(buf, lo + 26) + u16(buf, lo + 28), raw = buf.subarray(start, start + csize);
-    if (limits && (start + csize > central || (method === 0 && csize !== size))) throw new Error('Invalid ZIP entry.');
+    const localNameLength = u16(buf, lo + 26);
+    const start = lo + 30 + localNameLength + u16(buf, lo + 28);
+    if (start + csize > central || (method === 0 && csize !== size) ||
+        dec.decode(buf.subarray(lo + 30, lo + 30 + localNameLength)) !== name)
+      throw new Error('Invalid ZIP entry.');
+    if (name.endsWith('/') || !include(name)) continue;
     total += size;
-    if (limits && (total > limits.bytes || size > limits.memberBytes)) throw new Error('ZIP exceeds the import limit.');
+    if (total > limits.bytes || size > limits.memberBytes) throw new Error('ZIP exceeds the import limit.');
+    members.push({ name, method, start, csize, size, crc });
+  }
+  if (p !== end) throw new Error('Invalid ZIP directory.');
+  const out = [];
+  for (const { name, method, start, csize, size, crc } of members) {
+    const raw = buf.subarray(start, start + csize);
     let data;
-    if (method === 0) data = raw.slice();
-    else if (method === 8) data = await inflateRaw(raw, limits ? size : undefined);
+    if (method === 0) data = raw;
+    else if (method === 8) data = await inflateRaw(raw, size);
     else throw new Error('unsupported ZIP compression in ' + name);
-    if (limits && (data.length !== size || crc32(data) !== crc)) throw new Error('Invalid ZIP entry.');
+    if (data.length !== size || crc32(data) !== crc) throw new Error('Invalid ZIP entry.');
     out.push({ name, data });
   }
   return out;
@@ -1381,7 +1424,7 @@ function fieldSets(ctx) {
 
 // ------------------------------------------------------------ texts (1.6.8)
 /*
- * The third file of the asset archive is an ARC2 with one text table per language (JP, EN, FR, DE, PT, ES, IT and
+ * The third file of the asset archive is an ARC with one text table per language (JP, EN, FR, DE, PT, ES, IT and
  * two Chinese ones). A table: u16 offsets (in u16 units from the table start; the first one is the number of
  * entries), then the strings, u16 glyph codes ending in 0. Names (Tamas, items, fields) are entries of it. A changed
  * name goes into every table with Latin letters; the strings are laid out anew, so a name may be longer.
@@ -1393,9 +1436,9 @@ const TXT_DEC = {}; for (const k in TXT_ENC) TXT_DEC[TXT_ENC[k]] = k; TXT_DEC[31
 /** Clean a name for the Paradise font: capitals, digits, space and . & ' ! ? / ; null if nothing is left. */
 function textClean(s) { const t = String(s || '').toUpperCase().split('').filter((c) => c in TXT_ENC).join('').replace(/\s+/g, ' ').trim(); return t || null; }
 function textTablesOf(rom, base = ASSET_BASE) {
-  const root = arc2Parse(rom, base), off = base + root.ents[2].offset;
-  if (u32(rom, off) !== ARC2_MAGIC) return null;
-  const tabs = arc2Files(rom, off).map((b) => {
+  const root = arcParse(rom, base), off = base + root.ents[2].offset;
+  if (u32(rom, off) !== ARC_MAGIC) return null;
+  const tabs = arcFiles(rom, off).map((b) => {
     const w = (o) => b[o] | (b[o + 1] << 8), n = w(0), offs = [];
     const native = w(2) === n + 2 && w(2 * (n + 1)) * 2 === b.length;
     for (let i = 0; i < (native ? n + 2 : n); i++) offs.push(w(2 * i));
@@ -1405,9 +1448,9 @@ function textTablesOf(rom, base = ASSET_BASE) {
 }
 // Return the byte span of a zero-based native string, including its terminator.
 function nativeTextEntry(rom, assets, language, id) {
-  if (assets + 64 > rom.length || u32(rom, assets) !== ARC2_MAGIC) return null;
+  if (assets + 64 > rom.length || u32(rom, assets) !== ARC_MAGIC) return null;
   const strings = assets + u32(rom, assets + 52);
-  if (strings + 160 > rom.length || u32(rom, strings) !== ARC2_MAGIC ||
+  if (strings + 160 > rom.length || u32(rom, strings) !== ARC_MAGIC ||
       u32(rom, strings + 12) !== 9 || language < 0 || language >= 9) return null;
   const descriptor = strings + 20 + language * 16;
   const table = strings + u32(rom, descriptor), size = u32(rom, descriptor + 8);
@@ -1455,8 +1498,8 @@ function textApply(rom, edits) {
     const out = concat([head, ...segs]);
     return (t.b.length & 1) ? concat([out, new Uint8Array(1)]) : out;
   });
-  const files = arc2Files(rom, ASSET_BASE); files[2] = arc2Build(tabs);
-  const ctx = openRom(rom), root = arc2Build(files), end = ASSET_BASE + root.length;
+  const files = arcFiles(rom, ASSET_BASE); files[2] = arcBuild(tabs);
+  const ctx = openRom(rom), root = arcBuild(files), end = ASSET_BASE + root.length;
   if (end > ctx.limit) throw new Error('too big: assets would end at 0x' + end.toString(16));
   const out = rom.slice(); out.set(root, ASSET_BASE);
   if (end < ctx.assetEnd) out.fill(0xff, end, ctx.assetEnd);
@@ -1467,10 +1510,10 @@ function textApply(rom, edits) {
 root.ParamixCore = { paraLayers, faceFirst, facePoses, layersMove, EYE_V2, smaDetect, smaLoad, eyeFirst, eyeRelGet, shiftEyes, textClean, textGet, textApply, textTablesOf, nativeTextEntry, txtWords, TXT_ENC,
   fieldSets, charTable, characterSprites, FIELD_NAMES,
   ASSET_BASE, EDITIONS, editionIdOf, GROUP_PARTS, GROUP_SHEET_W, GROUP_SHEET_H,
-  arc2Parse, arc2Files, arc2Build, arc2Checksum, packSplit, packJoin, spriteHeader, characterPaletteVariants, spriteDecode, spriteEncode, spriteBlank, spriteTiny, spriteAlign, partOptions, launcherKeep, launcherChanges, isLauncher,
+  arcParse, arcFiles, arcBuild, arcChecksum, packSplit, packJoin, spriteHeader, characterPaletteVariants, spriteDecode, spriteEncode, spriteBlank, spriteTiny, spriteAlign, partOptions, launcherKeep, launcherChanges, isLauncher,
   lzEnc, lzDecodeSprite, rleEncode, rleDecode, LEGACY_LZ4_TAG, quantize, findGroups, findEgg, openRom, buildRom, verifyRom,
   sheetLayout, sheetFromSubs, subsFromSheet, groupSheet, groupFromSheet, emptyImage, sameImage, crop,
-  dimLoad, dimCharParts, dimEggSubs, dimCharPartsWithEyes, dimGuessEye, eyeRectAt, eyeVariants, setEyeOffset, hideEyes, dimEyePreset, DIM_EYE_PRESETS, place, numberImage, zipBuild, zipRead, crc32,
+  dimLoad, dimCharParts, dimEggSubs, dimCharPartsWithEyes, dimGuessEye, eyeRectAt, eyeVariants, setEyeOffset, hideEyes, dimEyePreset, DIM_EYE_PRESETS, place, numberImage, zipBuild, zipRead, zipLimits, crc32,
 };
 if (typeof module !== 'undefined') module.exports = root.ParamixCore;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1056,7 +1056,7 @@ function byteSum(b) { let s = 0; for (const v of b) s += v; return (s & 65535) |
  * The renderer needs neither game RAM nor calls into firmware code. */
 function characterPreviewData(d, C, ctx) {
   const entry = ctx.root.ents[1];
-  // ARC2 may include up to three alignment bytes in clen. This is ordinary
+  // ARC may include up to three alignment bytes in clen. This is ordinary
   // uncompressed storage, including ROMs rebuilt by the Studio.
   if (entry.flags || (entry.clen !== entry.ulen && entry.clen !== ((entry.ulen + 3) & ~3))) return new Map();
   const pack = 0x111000 + ctx.root.ents[1].offset;

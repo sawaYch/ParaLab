@@ -2,6 +2,7 @@
 // Usage: node build.js [--web] [output.html]
 const fs = require('fs');
 const path = require('node:path');
+const { createHash } = require('node:crypto');
 const v = fs.readFileSync(__dirname + '/VERSION', 'utf8').trim();
 const menuVersion = fs.readFileSync(path.join(__dirname, 'feld/VERSION'), 'utf8').trim();
 const menuBuildTag = Buffer.alloc(32);
@@ -126,25 +127,61 @@ const guideFrames = Object.fromEntries(Array.from(taskImages, file => {
   });
   return [file, Object.fromEntries([['en', guideAsset(file)], ...variants])];
 }));
-const webDirectory = web ? 'catalog-v' + v : null;
-const { config: catalogConfig, assets: catalogAssets } = require('./tools/build_catalog.js').buildCatalog(__dirname, webDirectory);
+// Hosted assets use content names in one shared directory.
+const webDirectory = web ? 'catalog' : null;
+const { buildCatalog, contentName } = require('./tools/build_catalog.js');
+const { config: catalogConfig, assets: catalogAssets } = buildCatalog(__dirname, webDirectory);
 const linkRelease = require('./tools/build_link')(__dirname, webDirectory, path.dirname(output));
 html = html.replaceAll('__LINK_VERSION__', linkRelease.h717.version)
   .replace(/__LINK_SCREEN_(home|catalog|bridge)__/g, (_, screen) =>
     'data:image/png;base64,' + fs.readFileSync(path.join(__dirname, 'assets/paralink/h717', screen + '.png')).toString('base64'))
   .replace(/__LINK_WIRING_(h717|paradise)__/g, (_, device) =>
     'data:image/webp;base64,' + fs.readFileSync(path.join(__dirname, 'assets/paralink', 'wiring-' + device + '.webp')).toString('base64'));
+function linkManifest(releases) {
+  if (web) return JSON.stringify(releases);
+  const payloads = [];
+  const manifest = JSON.stringify(releases, (key, value) => {
+    if (key !== 'source') return value;
+    if (!payloads.includes(value)) payloads.push(value);
+    return payloads.indexOf(value);
+  }).replace(/"source":(\d+)/g, '"source":payloads[$1]');
+  return '(() => { const payloads = ' + JSON.stringify(payloads) + '; return ' + manifest + '; })()';
+}
 const linkScript = fs.readFileSync(path.join(__dirname, 'src/link.js'), 'utf8')
-  .replace('/*__LINK_RELEASE__*/ {}', () => JSON.stringify(linkRelease));
-const { arc2Files, arc2Build } = require('./src/core.js');
+  .replace('/*__LINK_RELEASE__*/ {}', () => linkManifest(linkRelease));
+const featureScripts = {};
+function featureScript(key, marker, source) {
+  if (/<\/script/i.test(source)) throw new Error(key + ' contains a script end tag');
+  new (require('vm').Script)(source, { filename: key + '.js' });
+  if (!web) {
+    html = html.replace(marker, () => source);
+    return;
+  }
+  const hash = createHash('sha256').update(source).digest();
+  const filename = key + '-' + hash.toString('hex').slice(0, 16) + '.js';
+  catalogAssets.set(filename, source);
+  featureScripts[key] = { url: './' + webDirectory + '/' + filename, integrity: 'sha256-' + hash.toString('base64') };
+  html = html.replace('<script>\n' + marker + '\n</script>', '');
+}
+function combineSources(files) {
+  return files.map(file => fs.readFileSync(path.join(__dirname, file), 'utf8')).join('\n');
+}
+featureScript('textConversion', '__ZH_CONVERTER__', combineSources([
+  'third_party/zh_js/opencc_data.js', 'src/zh_converter.js',
+]));
+featureScript('translationFonts', '__ZH_FONTS__', combineSources([
+  'third_party/zh_js/glyphs_cubic11.js', 'third_party/zh_js/glyphs_fusion12.js',
+]));
+featureScript('myLabMenu', '__MYLAB_MENU__', myLabMenu);
+const { arcFiles, arcBuild } = require('./src/core.js');
 const foodDirectory = path.join(__dirname, 'six/special-food');
-const foodTemplate = fs.readFileSync(path.join(foodDirectory, 'food-item.arc2'));
-const [foodData, foodArt] = arc2Files(foodTemplate, 0);
+const foodTemplate = fs.readFileSync(path.join(foodDirectory, 'food-item.ARC'));
+const [foodData, foodArt] = arcFiles(foodTemplate, 0);
 const foodArchives = { 8: foodTemplate.toString('base64') };
 // Only the name tables vary. Keep the original item data and artwork for every planet.
 for (const [field, planet] of [[7, 'cosmic'], [9, 'tamagotchi']]) {
-  const names = fs.readFileSync(path.join(foodDirectory, `food-names-${planet}.arc2`));
-  foodArchives[field] = Buffer.from(arc2Build([foodData, foodArt, names])).toString('base64');
+  const names = fs.readFileSync(path.join(foodDirectory, `food-names-${planet}.ARC`));
+  foodArchives[field] = Buffer.from(arcBuild([foodData, foodArt, names])).toString('base64');
 }
 const relaySetting = process.env.PARALAB_PLAYDATE_RELAY_URL?.trim();
 let playdateRelay = '';
@@ -167,28 +204,27 @@ const app = fs.readFileSync(__dirname + '/src/app.js', 'utf8')
   .replace('/*__FOOD_ARCHIVES__*/ {}', () => JSON.stringify(foodArchives))
   .replace('/*__COLLECTION_REFERENCE__*/ {}', () => JSON.stringify(require('./src/collection_reference.json')))
   .replace('/*__CATALOG_CONFIG__*/ {}', () => JSON.stringify(catalogConfig).replaceAll('<', '\\u003c'));
-const zhSources = {
-  __ZH_OPENCC__: 'third_party/zh_js/opencc_data.js',
-  __ZH_CUBIC__: 'third_party/zh_js/glyphs_cubic11.js',
-  __ZH_FUSION__: 'third_party/zh_js/glyphs_fusion12.js',
-  __ZH_CONVERTER__: 'src/zh_converter.js',
-};
-for (const [marker, file] of Object.entries(zhSources)) {
-  const source = fs.readFileSync(path.join(__dirname, file), 'utf8');
-  if (source.includes('</script')) throw new Error(file + ' contains a script end tag');
-  new (require('vm').Script)(source, { filename: file });
-  html = html.replace(marker, () => source);
-}
 const dictionaries = Object.fromEntries(localeFiles.map(file => [
     path.basename(file, '.json'), JSON.parse(fs.readFileSync(path.join(localeDirectory, file), 'utf8')),
   ]));
+const localeAssets = {};
+if (web) {
+  for (const [locale, dictionary] of Object.entries(dictionaries)) {
+    const bytes = Buffer.from(JSON.stringify(dictionary));
+    const file = contentName('locale-' + locale + '.json', bytes);
+    catalogAssets.set(file, bytes);
+    localeAssets[locale] = './' + webDirectory + '/' + file;
+  }
+}
 const editionLabels = JSON.parse(fs.readFileSync(path.join(__dirname, 'src/edition_labels.json'), 'utf8'));
 const gameTerms = JSON.parse(fs.readFileSync(path.join(__dirname, 'src/game_terms.json'), 'utf8'));
 const localeSources = {
   __ROM_LOCALE__: fs.readFileSync(path.join(__dirname, 'src/rom_locale.js'), 'utf8')
     .replace('/*__GAME_TERMS__*/ {}', () => JSON.stringify(gameTerms).replaceAll('<', '\\u003c')),
   __I18N__: fs.readFileSync(path.join(__dirname, 'src/i18n.js'), 'utf8')
-    .replace('/*__LOCALE_DICTIONARIES__*/ {}', () => JSON.stringify(dictionaries).replaceAll('<', '\\u003c'))
+    .replace('/*__LOCALE_DICTIONARIES__*/ {}', () => JSON.stringify(web ? {} : dictionaries).replaceAll('<', '\\u003c'))
+    .replace('/*__LOCALE_FILES__*/ {}', () => JSON.stringify(localeAssets))
+    .replace('/*__FEATURE_SCRIPTS__*/ {}', () => JSON.stringify(featureScripts))
     .replace('/*__EDITION_LABELS__*/ {}', () => JSON.stringify(editionLabels).replaceAll('<', '\\u003c')),
 };
 for (const [marker, source] of Object.entries(localeSources)) {
@@ -270,6 +306,29 @@ if (core.includes('</script') || app.includes('</script') || emu.includes('</scr
 if (labItems.includes('</script')) throw new Error('lab_items.js contains a script end tag');
 html = html.replace('__LAB_ITEMS__', () => labItems);
 html = html.replace('__CORE__', () => core).replace('__SETTINGS__', () => settings).replace('__HOME_MENU__', () => homeMenu).replace('__LAB_RELEASE__', () => labRelease).replace('__EMU__', () => emu).replace('__FELD__', () => feld).replace('__SIX__', () => six).replace('__LEGACY_LZ4__', () => lz4).replace('__NEON_TRANSPLANT__', () => neon).replace('__SPECIAL_FOOD__', () => specialFood).replace('__FLASH__', () => flash).replace('__SAVES__', () => saves).replace('__RESIDENTS__', () => residents).replace('__RESIDENT_BANKS__', () => residentBanks).replace('__VISIT__', () => visit).replace('__MYLAB__', () => myLab).replace('__MYLAB_MENU__', () => myLabMenu).replace('__APP__', () => app).split('__VERSION__').join('v' + v);
+if (web) {
+  const scriptHashes = Array.from(html.matchAll(/<script>([\s\S]*?)<\/script>/gi), match =>
+    "'sha256-" + createHash('sha256').update(match[1].replaceAll('\r\n', '\n')).digest('base64') + "'");
+  const turnstile = 'https://challenges.cloudflare.com';
+  const tags = 'https://www.googletagmanager.com https://tagmanager.google.com';
+  const analytics = 'https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com';
+  const relay = playdateRelay ? ' ' + playdateRelay + ' ' + playdateRelay.replace(/^http/, 'ws') : '';
+  const policy = [
+    "default-src 'self'",
+    "base-uri 'none'",
+    "object-src 'none'",
+    "form-action 'none'",
+    "script-src 'self' 'wasm-unsafe-eval' " + scriptHashes.join(' ') + ' ' + turnstile + ' ' + tags,
+    "style-src 'self' 'unsafe-inline'",
+    "worker-src 'self' blob:",
+    "img-src 'self' data: blob: https://tamagotchi-official.com " + analytics,
+    "frame-src " + turnstile,
+    "connect-src 'self' " + turnstile + ' ' + analytics + relay,
+  ].join('; ');
+  html = html.replace('<meta charset="utf-8">', () =>
+    '<meta charset="utf-8">\n<meta http-equiv="Content-Security-Policy" content="' + policy + '">\n' +
+    '<meta name="referrer" content="no-referrer">');
+}
 fs.mkdirSync(path.dirname(output), { recursive: true });
 if (web) {
   const directory = path.join(path.dirname(output), webDirectory);

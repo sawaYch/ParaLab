@@ -187,12 +187,12 @@
       word(output, 2 * (count + 1), cursor / 2);
       return output;
     });
-    // Text is the last ARC2 file. Keep the sprite addresses and any external
+    // Text is the last ARC file. Keep the sprite addresses and any external
     // rain-cell pointers byte-for-byte intact.
     const entry = ctx.root.ents[2];
     if (entry.flags || src.off + entry.clen !== ctx.assetEnd)
       throw new Error('Unsupported Lab Invite text archive layout');
-    const archive = C.arc2Build(tables);
+    const archive = C.arcBuild(tables);
     const end = src.off + archive.length;
     if (end > ctx.limit || (end > ctx.assetEnd && (!blank(rom, ctx.assetEnd, end) ||
         reserved.some(([start, stop]) => start < end && ctx.assetEnd < stop))))
@@ -204,7 +204,7 @@
     header.setUint32(8, size, true);
     header.setUint32(56, archive.length, true);
     header.setUint32(60, archive.length, true);
-    header.setUint32(4, C.arc2Checksum(out, C.ASSET_BASE, size), true);
+    header.setUint32(4, C.arcChecksum(out, C.ASSET_BASE, size), true);
     C.verifyRom(out, []);
     return { rom: out, label };
   }

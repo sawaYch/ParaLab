@@ -1,6 +1,35 @@
 {
   "releases": [
     {
+      "version": "0.2.166",
+      "changes": [
+        {
+          "kind": "improvement",
+          "text": {
+            "en": "Creating and joining a Remote Connection room both require verification, and invitations open the USB adapter only after Join Room. The room closes if the other device sends data outside a connection activity. Detected Lab Items can be exported locally.",
+            "zh-Hant": "建立和加入遠端連線房間都需完成驗證，邀請連結須點選「加入房間」才會開啟 USB 轉接器。若對方裝置傳來連線項目以外的資料，房間會關閉。偵測到的 Lab Item 可在本機匯出。",
+            "zh-Hans": "创建和加入远程连接房间都需完成验证，邀请链接须点击「加入房间」才会打开 USB 转接器。若对方设备发送连线项目以外的数据，房间会关闭。检测到的 Lab Item 可在本地导出。"
+          }
+        },
+        {
+          "kind": "improvement",
+          "text": {
+            "en": "Lab Item archives now export as .ARC. Existing .ARC2 files still open. ROM and ZIP imports validate archive bounds before allocation, and the Flash Tool rejects out-of-range requests.",
+            "zh-Hant": "Lab Item 匯出改用 .ARC，舊版 .ARC2 仍可開啟。ROM 和 ZIP 匯入會先檢查封存範圍再配置記憶體，Flash 工具也會拒絕超出容量的請求。",
+            "zh-Hans": "Lab Item 导出改用 .ARC，旧版 .ARC2 仍可打开。ROM 和 ZIP 导入会先检查归档范围再分配内存，Flash 工具也会拒绝超出容量的请求。"
+          }
+        },
+        {
+          "kind": "improvement",
+          "text": {
+            "en": "The website loads language and conversion data when needed. ParaLink ROM updates reuse the verified firmware download and share identical assets across boards. Unchanged catalog files stay cached after updates.",
+            "zh-Hant": "網頁按需載入介面語言和轉換資料。ParaLink 的 ROM 模式更新會重用已驗證的韌體下載，相同資源也由兩款機型共用。更新後未變動的目錄檔案會沿用瀏覽器快取。",
+            "zh-Hans": "网页按需加载界面语言和转换数据。ParaLink 的 ROM 模式更新会复用已验证的固件下载，相同资源也由两款机型共享。更新后未变动的目录文件会沿用浏览器缓存。"
+          }
+        }
+      ]
+    },
+    {
       "version": "0.2.165",
       "changes": [
         {

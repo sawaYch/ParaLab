@@ -12,15 +12,6 @@ function labSources(root) {
   return catalog.map(({ filename }) => [filename, fs.readFileSync(path.join(directory, filename))]);
 }
 
-function labItemIds(root) {
-  const ids = new Set();
-  for (const [, bytes] of labSources(root)) {
-    const item = forTransfer(bytes, core, { labels: false });
-    if (item) ids.add(item.id);
-  }
-  return Array.from(ids).sort((a, b) => a - b);
-}
-
 function pngChunk(type, payload) {
   const data = Buffer.concat([Buffer.from(type), payload]);
   const size = Buffer.alloc(4), checksum = Buffer.alloc(4);
@@ -75,15 +66,16 @@ function buildCatalog(root, webDirectory) {
     const tile = image ? images.push(image) - 1 : null;
     items.push({ key, filename, name: item.name, names: item.names, id: item.id, buy: item.buy, sell: item.sell,
       checksum: item.checksum, crc: core.crc32(bytes), tile });
-    if (webDirectory) assets.set(key + '.arc2', bytes);
+    if (webDirectory) assets.set(key + '.ARC', bytes);   // The key is the SHA-256 of the archive.
     else payloads[key] = deflateRawSync(bytes).toString('base64');
   }
 
   function imageSource(name, bytes) {
     const type = name.endsWith('.webp') ? 'webp' : 'png';
     if (!webDirectory) return 'data:image/' + type + ';base64,' + bytes.toString('base64');
-    assets.set(name, bytes);
-    return './' + webDirectory + '/' + name;
+    const file = contentName(name, bytes);
+    assets.set(file, bytes);
+    return './' + webDirectory + '/' + file;
   }
 
   const cell = 40, columns = 8;
@@ -113,9 +105,19 @@ function buildCatalog(root, webDirectory) {
     ? imageSource('gift.' + giftFormat, fs.readFileSync(path.join(root, 'src/art/gift-atlas.' + giftFormat)))
     : null };
   if (!webDirectory) return { config: { lab, gift, payloads }, assets };
-  assets.set('lab.json', JSON.stringify(lab));
-  assets.set('gift.json', JSON.stringify(gift));
-  return { config: { base: './' + webDirectory + '/', giftAtlas: gift.atlas }, assets };
+  const files = {};
+  for (const [name, value] of [['lab.json', lab], ['gift.json', gift]]) {
+    const bytes = Buffer.from(JSON.stringify(value));
+    files[name] = contentName(name, bytes);
+    assets.set(files[name], bytes);
+  }
+  return { config: { base: './' + webDirectory + '/', giftAtlas: gift.atlas, files }, assets };
 }
 
-module.exports = { buildCatalog, labItemIds };
+// Hosted files keep their name while their content stays the same, so browsers can reuse them across releases.
+function contentName(name, bytes) {
+  const extension = path.extname(name);
+  return path.basename(name, extension) + '-' + createHash('sha256').update(bytes).digest('hex').slice(0, 16) + extension;
+}
+
+module.exports = { buildCatalog, contentName };

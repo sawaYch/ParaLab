@@ -4,7 +4,8 @@
 
   const frameLimit = 4096;
   const windowBytes = 64 * 1024;
-  const windowFrames = 512;
+  const windowFrames = 128;
+  const stagingBytes = 256 * 1024;
   const batchDelay = 2;
   const bulkDelay = 4;
   const creditDelay = 4;
@@ -65,13 +66,156 @@
     }
   }
 
+  // Forwards only Paradise connection packets to the local adapter.
+  const textByte = byte => byte >= 32 && byte <= 126;
+  const largestPacket = 0x20014;
+  const chunkPrefix = 20;
+  const heldLimit = 0x1010 + 4096;
+
+  function createUartGuard({ decrypt, blockedPayload }) {
+    const lines = { peer: '', local: '' };
+    let mode = 'line', packet = null, got = 0, size = 0;
+    let held = [], heldBytes = 0, waiting = null, decision = null, release = [], prefix = [];
+
+    function blocked(reason) {
+      return Object.assign(new Error('blocked'), { reason });
+    }
+    function hold(bytes, reason) {
+      if (!bytes.length) return;
+      heldBytes += bytes.length;
+      if (heldBytes > heldLimit) throw blocked('held');
+      held.push(bytes.slice());
+      waiting = reason;
+    }
+    function startChunk() {
+      mode = 'chunk';
+      got = 0;
+      size = 16 + Math.min(0x1000, packet.length - packet.index * 0x1000);
+    }
+    function peerLine(line) {
+      const words = line.trim().split(/\s+/);
+      if (words[0] !== 'PKT') return;
+      if (words.length !== 2 || !/^\d{1,7}$/.test(words[1]) || +words[1] > largestPacket) throw blocked('length');
+      packet = { length: +words[1], index: 0 };
+      mode = packet.length ? 'begin' : 'line';
+    }
+    // Returns the prefix that can be written now. The rest waits in `held`.
+    function scan(bytes, out) {
+      for (let offset = 0; offset < bytes.length;) {
+        if (waiting) {
+          hold(bytes.subarray(offset), waiting);
+          return;
+        }
+        if (mode === 'chunk') {
+          // A loader header needs at least four payload bytes.
+          if (packet.index === 0 && size >= chunkPrefix && got < chunkPrefix) {
+            const count = Math.min(chunkPrefix - got, bytes.length - offset);
+            prefix.push(bytes.slice(offset, offset + count));
+            got += count;
+            offset += count;
+            if (got === chunkPrefix) {
+              waiting = 'decode';
+              decision = inspect();
+            }
+            continue;
+          }
+          const count = Math.min(size - got, bytes.length - offset);
+          out.push(bytes.subarray(offset, offset + count));
+          got += count;
+          offset += count;
+          if (got === size) mode = 'reply';
+          continue;
+        }
+        const byte = bytes[offset];
+        if (byte === 10) {
+          peerLine(lines.peer ?? '');
+          lines.peer = '';
+        } else if (byte !== 13 && byte !== 0) {
+          if (!textByte(byte) && (mode === 'begin' || mode === 'reply')) {
+            hold(bytes.subarray(offset), 'reply');
+            return;
+          }
+          lines.peer = textByte(byte) && lines.peer !== null && lines.peer.length < 24 ? lines.peer + String.fromCharCode(byte) : null;
+        }
+        out.push(bytes.subarray(offset, offset + 1));
+        offset++;
+      }
+    }
+    async function inspect() {
+      const header = new Uint8Array(chunkPrefix);
+      let offset = 0;
+      for (const part of prefix) { header.set(part, offset); offset += part.length; }
+      const plain = await decrypt(header.subarray(0, 4), header.subarray(4));
+      const tcp = plain[4] === 0x54 && plain[5] === 0x43 && plain[6] === 0x50;
+      if (tcp && plain[8] === 0 && blockedPayload.every((value, index) => plain[12 + index] === value)) throw blocked('loader');
+    }
+    function resume(out) {
+      const pending = held;
+      held = [];
+      heldBytes = 0;
+      waiting = null;
+      for (const part of pending) scan(part, out);
+    }
+    function localLine(line) {
+      const words = line.trim().split(/\s+/);
+      if (!packet || (mode !== 'begin' && mode !== 'reply')) return;
+      if (words[0] === 'CAN') {
+        packet = null;
+        mode = 'line';
+      } else if (words[0] === 'ACK' && mode === 'begin') startChunk();
+      else if (words[0] === 'ACK') {
+        packet.index++;
+        if (packet.index * 0x1000 >= packet.length) {
+          packet = null;
+          mode = 'line';
+        } else startChunk();
+      } else if (words[0] === 'NAK') startChunk();
+      else if (words[0] === 'ENQ' && /^\d+$/.test(words[1] ?? '') && +words[1] <= packet.index) {
+        packet.index = +words[1];
+        startChunk();
+      } else return;
+      if (waiting === 'reply') resume(release);
+    }
+    return {
+      local(bytes) {
+        for (const byte of bytes) {
+          if (byte === 10) {
+            if (lines.local !== null) localLine(lines.local);
+            lines.local = '';
+          } else if (byte !== 13 && byte !== 0) {
+            lines.local = textByte(byte) && lines.local !== null && lines.local.length < 24 ? lines.local + String.fromCharCode(byte) : null;
+          }
+        }
+      },
+      async peer(bytes) {
+        const out = release;
+        release = [];
+        scan(bytes, out);
+        while (decision) {
+          const pending = decision;
+          decision = null;
+          await pending;
+          out.push(...prefix);
+          prefix = [];
+          resume(out);
+        }
+        const length = out.reduce((total, part) => total + part.length, 0);
+        const result = new Uint8Array(length);
+        let offset = 0;
+        for (const part of out) { result.set(part, offset); offset += part.length; }
+        return result;
+      },
+      get pending() { return release.length > 0 || !!decision; },
+    };
+  }
+
   function inviteFromPage(location, history) {
     const fragment = location.hash;
     if (!fragment.startsWith('#playdate=')) return null;
     history.replaceState(history.state, '', location.pathname + location.search + '#remote-connection');
     const query = new URLSearchParams(fragment.slice(1));
     const token = query.get('playdate');
-    const pairingCode = /^(?:[3479ACDEFHJKMNPQRTUVWXY]{4}-[3479ACDEFHJKMNPQRTUVWXY]{4}|[0-9A-HJKMNP-TV-Z]{5}-[0-9A-HJKMNP-TV-Z]{5})$/;
+    const pairingCode = /^[3479ACDEFHJKMNPQRTUVWXY]{4}-[3479ACDEFHJKMNPQRTUVWXY]{4}$/;
     if (pairingCode.test(token)) return { code: token };
     const room = /^v1\.([0-9a-f]{32})\.guest\.\d{13}\.[\w-]{43}$/.exec(token)?.[1];
     const code = query.get('code');
@@ -145,15 +289,16 @@
     return { add, format, get revision() { return revision; } };
   }
 
-  function bridge(socket, serial, onFailure, delay = batchDelay, trace, codec) {
+  function bridge(socket, serial, onFailure, delay = batchDelay, trace, codec, guard) {
     const encoded = codec === codecName;
     const batch = new Uint8Array(frameLimit - Number(encoded));
     const queue = [], outgoing = [];
     let size = 0, timer, lastRead = -Infinity, queuedBytes = 0, writing = false, active = true;
-    let sending = false, outgoingBytes = 0, creditTimer, creditBytes = 0, creditFrames = 0;
+    let sending = false, outgoingBytes = 0, creditTimer, creditUart = 0, creditFrames = 0;
+    let inflightBytes = 0, inflightUart = 0, inflightFrames = 0;
     const document = root.document;
     const stats = { sentFrames: 0, sentBytes: 0, receivedFrames: 0, receivedBytes: 0,
-      sentWireBytes: 0, receivedWireBytes: 0, drainMessages: 0 };
+      sentWireBytes: 0, receivedWireBytes: 0, drainMessages: 0, peakInFlightUart: 0, peakQueuedUart: 0 };
     function visibilityChanged() {
       trace?.add(document.hidden ? 'TAB HIDDEN' : 'TAB VISIBLE');
       if (document.hidden) {
@@ -170,8 +315,12 @@
     }
     function sendFrame(frame, original) {
       if (socket.readyState !== 1) return fail('lost');
-      if (socket.bufferedAmount + frame.length > windowBytes) return fail('buffer');
+      if (socket.bufferedAmount + frame.length > windowBytes + 4096) return fail('buffer');
       try { socket.send(frame); } catch { return fail('lost'); }
+      inflightBytes += frame.length;
+      inflightUart += original;
+      inflightFrames++;
+      stats.peakInFlightUart = Math.max(stats.peakInFlightUart, inflightUart);
       if (trace) trace.add('WS TX', undefined, '@' + stats.sentBytes + ' ' + original + ' B' +
         (encoded ? ' · ' + frame.length + ' B over relay' : ''));
       stats.sentBytes += original;
@@ -179,39 +328,53 @@
       stats.sentFrames++;
     }
     async function sendQueue() {
+      if (sending) return;
       sending = true;
       try {
         while (active && outgoing.length) {
-          const bytes = outgoing[0];
-          const frame = await encodeFrame(bytes);
-          if (!active) return;
+          const entry = outgoing[0];
+          const { bytes } = entry;
+          if (inflightUart + bytes.length > windowBytes || inflightFrames >= windowFrames) return;
+          entry.frame ??= encoded ? await encodeFrame(bytes) : bytes;
+          if (!active || inflightBytes + entry.frame.length > windowBytes) return;
           outgoing.shift();
-          outgoingBytes -= bytes.length + 1;
-          sendFrame(frame, bytes.length);
+          outgoingBytes -= bytes.length + Number(encoded);
+          sendFrame(entry.frame, bytes.length);
         }
       } catch { fail('lost'); }
       finally { sending = false; }
+    }
+    function credit({ bytes, uartBytes, frames }) {
+      if (!active) return;
+      if (!Number.isInteger(bytes) || !Number.isInteger(uartBytes) || !Number.isInteger(frames) ||
+          frames < 1 || bytes < frames || uartBytes < frames || bytes > inflightBytes ||
+          uartBytes > inflightUart || frames > inflightFrames) return fail('buffer');
+      inflightBytes -= bytes;
+      inflightUart -= uartBytes;
+      inflightFrames -= frames;
+      void sendQueue();
     }
     function flush() {
       clearTimeout(timer);
       timer = undefined;
       if (!active || !size) return;
       if (socket.readyState !== 1) return fail('lost');
-      if (socket.bufferedAmount + outgoingBytes + size + Number(encoded) > windowBytes ||
-          outgoing.length >= windowFrames) {
-        trace?.add('WS TX BUFFER FULL', undefined, socket.bufferedAmount + outgoingBytes + ' B queued, ' + size + ' B pending');
+      if (outgoingBytes + size + Number(encoded) > stagingBytes || outgoing.length >= windowFrames) {
+        trace?.add('WS TX BUFFER FULL', undefined, outgoingBytes + ' B queued, ' + size + ' B pending');
         return fail('buffer');
       }
-      const bytes = batch.slice(0, size);
+      outgoing.push({ bytes: batch.slice(0, size) });
+      outgoingBytes += size + Number(encoded);
       size = 0;
-      if (!encoded) return sendFrame(bytes, bytes.length);
-      outgoing.push(bytes);
-      outgoingBytes += bytes.length + 1;
-      if (!sending) void sendQueue();
+      void sendQueue();
     }
     function feed(bytes) {
       if (!active) return;
       trace?.add('UART READ', bytes);
+      if (guard) {
+        guard.local(bytes);
+        if (guard.pending && !writing) void writeQueue();
+      }
       const now = performance.now();
       const wait = delay === batchDelay && bytes.length >= 32 && now - lastRead <= bulkDelay * 2 ? bulkDelay : delay;
       lastRead = now;
@@ -229,26 +392,47 @@
       creditTimer = undefined;
       if (!active || !creditFrames) return;
       if (socket.readyState !== 1) return fail('lost');
-      try { socket.send(JSON.stringify({ type: 'drained', bytes: creditBytes, frames: creditFrames })); }
+      try { socket.send(JSON.stringify({ type: 'drained', frames: creditFrames })); }
       catch { return fail('lost'); }
       stats.drainMessages++;
-      creditBytes = creditFrames = 0;
+      creditUart = creditFrames = 0;
+    }
+    async function guarded(bytes) {
+      if (!guard) return bytes;
+      try { return await guard.peer(bytes); }
+      catch (error) {
+        if (active) trace?.add('UART BLOCKED', undefined, error?.reason || '');
+        fail(error?.message === 'blocked' ? 'blocked' : 'lost');
+        return null;
+      }
     }
     async function writeQueue() {
       writing = true;
       try {
-        while (active && queue.length) {
+        while (active && (queue.length || guard?.pending)) {
+          if (!queue.length) {
+            // Bytes released after the local device answered.
+            const bytes = await guarded(new Uint8Array(0));
+            if (!bytes || !active) return;
+            if (bytes.length) {
+              try { await serial.write(bytes); }
+              catch { if (active) fail('adapter'); return; }
+            }
+            continue;
+          }
           const { frame, length } = queue[0];
-          let bytes;
-          try { bytes = !encoded ? frame : frame[0] === 0 ? frame.subarray(1) : await decodeFrame(frame, length); }
+          let received;
+          try { received = !encoded ? frame : frame[0] === 0 ? frame.subarray(1) : await decodeFrame(frame, length); }
           catch {
             if (active) trace?.add('WS CODEC ERROR');
             return fail('lost');
           }
           if (!active) return;
-          trace?.add('WS RX', bytes);
+          trace?.add('WS RX', received);
+          const bytes = await guarded(received);
+          if (!bytes || !active) return;
           const started = trace ? performance.now() : 0;
-          try { await serial.write(bytes); }
+          try { if (bytes.length) await serial.write(bytes); }
           catch (error) {
             if (active) {
               trace?.add('UART WRITE ERROR', undefined, '@' + stats.receivedBytes + ' ' + bytes.length + ' B ' + (error?.name || ''));
@@ -260,12 +444,12 @@
           if (trace) trace.add('UART WRITE OK', undefined, '@' + stats.receivedBytes + ' ' + bytes.length + ' B in ' + (performance.now() - started).toFixed(1) + ' ms');
           queue.shift();
           queuedBytes -= length;
-          stats.receivedBytes += bytes.length;
+          stats.receivedBytes += received.length;
           stats.receivedWireBytes += frame.length;
           stats.receivedFrames++;
-          creditBytes += frame.length;
+          creditUart += received.length;
           creditFrames++;
-          if (creditFrames >= 8 || creditBytes >= 8192 || (!queue.length && document?.hidden)) acknowledge();
+          if (creditFrames >= 8 || creditUart >= 8192 || (!queue.length && document?.hidden)) acknowledge();
           else if (creditTimer === undefined) creditTimer = setTimeout(acknowledge, creditDelay);
         }
       } finally { writing = false; }
@@ -281,6 +465,7 @@
       }
       queue.push({ frame, length });
       queuedBytes += length;
+      stats.peakQueuedUart = Math.max(stats.peakQueuedUart, queuedBytes);
       if (!writing) void writeQueue();
     }
     function stop() {
@@ -288,13 +473,13 @@
       document?.removeEventListener('visibilitychange', visibilityChanged);
       clearTimeout(timer);
       clearTimeout(creditTimer);
-      size = queuedBytes = outgoingBytes = creditBytes = creditFrames = 0;
+      size = queuedBytes = outgoingBytes = creditUart = creditFrames = 0;
       queue.length = outgoing.length = 0;
     }
-    return { feed, receive, stop, stats };
+    return { feed, receive, credit, stop, stats };
   }
 
-  const api = { bridge, batchDelay, createTrace, supportedCodec };
+  const api = { bridge, batchDelay, createTrace, createUartGuard, supportedCodec };
   if (typeof module !== 'undefined') module.exports = api;
   else root.ParaLabPlaydate = { ...api, inviteFromPage, invite: inviteFromPage(root.location, root.history) };
 })(globalThis);

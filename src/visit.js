@@ -222,8 +222,8 @@
     }
     const length = u32(bytes, 8), end = 16 + length;
     if (u32(bytes, 12) !== 3 || end > SPECIAL_FOOD_AREA || end < 64 ||
-        core.arc2Checksum(bytes, 0, length) !== u32(bytes, 4) ||
-        core.arc2Parse(bytes, 0).ents.some(e => e.offset < 64 || e.offset + e.clen > end)) {
+        core.arcChecksum(bytes, 0, length) !== u32(bytes, 4) ||
+        core.arcParse(bytes, 0).ents.some(e => e.offset < 64 || e.offset + e.clen > end)) {
       throw new Error('Invalid Special Food archive');
     }
   }

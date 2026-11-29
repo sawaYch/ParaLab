@@ -1,7 +1,7 @@
 // Link .draw_hook at 0x1003F89C, .draw_code at 0x100D2020 and thumb
 // resume_draw at 0x1003F8A1. The assembled bytes are in mylab_dialog_wrap.js.
 // The original draw function receives the active text object in r0. Match
-// its original string pointer against the live ARC2 language table, so other
+// its original string pointer against the live ARC language table, so other
 // messages which share the same layout keep their original spacing.
 .syntax unified
 .cpu cortex-m3

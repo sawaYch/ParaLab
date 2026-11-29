@@ -150,7 +150,7 @@ static u32 ls_link_layout(void){
   return ~ls_link_ids(crc,lab_tama_table,LAB_TAMA_RECORDS,0x1Eu);
 }
 /* Keep the v2 offer intact for older menus. Ask for the layout only when
- * the ARC2 checksums differ. Retry the query if a frame is missed. */
+ * the ARC checksums differ. Retry the query if a frame is missed. */
 static int ls_link_matches(u32 signature,u32 offered){
   if(signature==offered) return 1;
   u32 layout=ls_link_layout();

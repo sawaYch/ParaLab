@@ -171,7 +171,7 @@ function addText(rom, donor, reserved) {
     write16(result, 2 * (count + 1), cursor / 2);
     return result;
   });
-  const archive = C.arc2Build(tables);
+  const archive = C.arcBuild(tables);
   const end = local.off + archive.length, size = end - C.ASSET_BASE - 16;
   const entry = ctx.root.ents[2];
   check(!entry.flags && local.off + entry.clen === ctx.assetEnd && end <= ctx.limit &&
@@ -181,7 +181,7 @@ function addText(rom, donor, reserved) {
   write32(rom, C.ASSET_BASE + 8, size);
   write32(rom, C.ASSET_BASE + 56, archive.length);
   write32(rom, C.ASSET_BASE + 60, archive.length);
-  write32(rom, C.ASSET_BASE + 4, C.arc2Checksum(rom, C.ASSET_BASE, size));
+  write32(rom, C.ASSET_BASE + 4, C.arcChecksum(rom, C.ASSET_BASE, size));
   C.verifyRom(rom, []);
   return label;
 }

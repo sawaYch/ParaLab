@@ -1,4 +1,4 @@
-/* Downloaded Paradise Lab Items in flash and standalone ARC2 files. */
+/* Downloaded Paradise Lab Items in flash and standalone ARC files. */
 (function (root) {
 'use strict';
 
@@ -12,8 +12,8 @@ function archive(bytes, core) {
   if (bytes.length < 16) return null;
   const b = view(bytes), length = u32(b, 8), count = u32(b, 12);
   if (u32(b, 0) !== MAGIC || length + 16 !== bytes.length || count > length / 16) return null;
-  const parsed = core.arc2Parse(bytes, 0);
-  if (core.arc2Checksum(bytes, 0, length) !== parsed.chk) return null;
+  const parsed = core.arcParse(bytes, 0);
+  if (core.arcChecksum(bytes, 0, length) !== parsed.chk) return null;
   let end = 16 + count * 16;
   for (const e of parsed.ents) {
     if (e.flags || e.offset < end || e.ulen > e.clen || e.offset + e.clen > bytes.length) return null;
@@ -94,7 +94,7 @@ function withNames(item, names, core) {
     if (names[i] === item.names[i]) return table.b;
     if (!table.native || !table.n) throw new Error('Unsupported name table.');
     const codes = encodeName(names[i]);
-    if (codes.length >= SIZE / 2) throw new Error('This name is too long for the ARC2.');
+    if (codes.length >= SIZE / 2) throw new Error('This name is too long for the ARC.');
     const replacement = new Uint8Array((codes.length + 1) * 2);
     codes.forEach((code, j) => view(replacement).setUint16(j * 2, code, true));
     const first = table.b.subarray(table.offs[1] * 2, table.offs[2] * 2);
@@ -111,17 +111,17 @@ function withNames(item, names, core) {
     v.setUint16(2 + table.n * 2, offset / 2, true);
     return out;
   });
-  const packed = core.arc2Build(parts), entry = core.arc2Parse(item.bytes, 0).ents[2];
+  const packed = core.arcBuild(parts), entry = core.arcParse(item.bytes, 0).ents[2];
   const end = entry.offset + packed.length;
   if (end > SIZE || item.bytes.subarray(entry.offset + entry.clen, end).some(b => b !== 0 && b !== 255))
-    throw new Error('The edited names exceed the available space in this ARC2.');
+    throw new Error('The edited names exceed the available space in this ARC.');
   const bytes = new Uint8Array(item.bytes);
   bytes.fill(0, entry.offset, entry.offset + entry.clen);
   bytes.set(packed, entry.offset);
   const v = view(bytes);
   v.setUint32(56, packed.length, true);
   v.setUint32(60, packed.length, true);
-  v.setUint32(4, core.arc2Checksum(bytes, 0, SIZE - 16), true);
+  v.setUint32(4, core.arcChecksum(bytes, 0, SIZE - 16), true);
   return { ...item, bytes, names, name:names[1], checksum:u32(v, 4) };
 }
 
@@ -193,7 +193,7 @@ function scan(bytes, base, core) {
   return items;
 }
 
-// The native downloader uses 40 ARC2 slots after its receive buffer. Match
+// The native downloader uses 40 ARC slots after its receive buffer. Match
 // both the slot address calculation and the settings bitmap load in XIP.
 function downloadLayout(xip, edition) {
   if (!Number.isInteger(edition) || edition < 1 || edition > 8) return null;
@@ -258,7 +258,7 @@ function planInstall(layout, bytes, settings, selected, core, saves) {
     slot.subarray(i * SECTOR, (i + 1) * SECTOR));
   const same = (a, b) => a.length === b.length && a.every((byte, i) => byte === b[i]);
   for (const item of selected) {
-    if (item.bytes.length !== SIZE) throw new Error('The Lab Item must contain a 16 KiB ARC2 archive.');
+    if (item.bytes.length !== SIZE) throw new Error('The Lab Item must contain a 16 KiB ARC archive.');
     if (seen.has(item.id)) { skipped.push(item); continue; }
     seen.add(item.id);
     const payloads = sectors(item.bytes);
@@ -354,20 +354,20 @@ function withPicture(item, index, frame, image, core) {
   const tolerance = [5, 3, 5, 0]; // The device stores RGB565 rather than full RGB.
   if (preview[frame].data.some((value, i) => image.data[i | 3] === 0 ? i % 4 === 3 && value !== 0 :
     Math.abs(image.data[i] - value) > tolerance[i % 4])) throw new Error('The PNG uses colors this sprite cannot display.');
-  const files = core.arc2Files(item.bytes, 0);
+  const files = core.arcFiles(item.bytes, 0);
   files[1] = core.packJoin(entries);
-  const packed = core.arc2Build(files);
-  const last = core.arc2Parse(item.bytes, 0).ents[2];
+  const packed = core.arcBuild(files);
+  const last = core.arcParse(item.bytes, 0).ents[2];
   const tailStart = last.offset + last.clen;
   const tail = item.bytes.subarray(tailStart);
   const filler = tail[0] === 255 ? 255 : 0;
   if (packed.length > SIZE || tail.some(byte => byte !== filler))
-    throw new Error('The edited sprite cannot fit safely in this 16 KiB ARC2.');
+    throw new Error('The edited sprite cannot fit safely in this 16 KiB ARC.');
   const bytes = new Uint8Array(SIZE).fill(filler);
   bytes.set(packed);
   const b = view(bytes);
   b.setUint32(8, SIZE - 16, true);
-  b.setUint32(4, core.arc2Checksum(bytes, 0, SIZE - 16), true);
+  b.setUint32(4, core.arcChecksum(bytes, 0, SIZE - 16), true);
   const updated = forTransfer(bytes, core);
   if (!updated || updated.id !== item.id) throw new Error('The edited sprite could not be repacked.');
   return { ...item, ...updated };
@@ -396,7 +396,7 @@ function withPrices(item, buy, sell, core) {
   const bytes = new Uint8Array(item.bytes), b = view(bytes);
   b.setUint16(BUY, buy, true);
   b.setUint16(SELL, sell, true);
-  b.setUint32(4, core.arc2Checksum(bytes, 0, SIZE - 16), true);
+  b.setUint32(4, core.arcChecksum(bytes, 0, SIZE - 16), true);
   return { ...item, bytes, buy, sell, checksum: u32(b, 4) };
 }
 

@@ -83,14 +83,14 @@ function patchBytes(image, address, expected, replacement) {
 }
 
 function addMyLabLabel(image, name) {
-  const archive = C.arc2Parse(image, ASSETS);
-  const files = C.arc2Files(image, ASSETS);
-  const languages = C.arc2Files(files[2], 0);
+  const archive = C.arcParse(image, ASSETS);
+  const files = C.arcFiles(image, ASSETS);
+  const languages = C.arcFiles(files[2], 0);
   if (languages.length !== 9) throw new Error('Unexpected My Lab languages');
   const count = u16(languages[0], 0);
   const label = new Uint8Array(2 * (name.length + 1));
   Array.from(name, (letter, i) => w16(label, C.TXT_ENC[letter], 2 * i));
-  files[2] = C.arc2Build(languages.map(table => {
+  files[2] = C.arcBuild(languages.map(table => {
     const indexEnd = 2 * (count + 2);
     if (u16(table, 0) !== count || u16(table, 2) * 2 !== indexEnd ||
         u16(table, indexEnd - 2) * 2 !== table.length ||
@@ -107,7 +107,7 @@ function addMyLabLabel(image, name) {
     extended.set(label, table.length + 2);
     return extended;
   }));
-  const assets = C.arc2Build(files);
+  const assets = C.arcBuild(files);
   const oldEnd = ASSETS + 16 + archive.length;
   const newEnd = ASSETS + assets.length;
   // The My Lab archive is zero-padded to the next firmware header.
@@ -205,7 +205,7 @@ function menuTemplate(rom, feld, stub) {
 // Lab's own sprite archive. The menu streams the referenced sprites into a
 // selected slot and uses the same data to preview the appearance.
 function gardenCatalog(image) {
-  const assets = C.arc2Parse(image, ASSETS);
+  const assets = C.arcParse(image, ASSETS);
   const { characters, archives: [, entries] } = M.openRom(image, C, S);
   const spriteBase = ASSETS + assets.ents[1].offset;
   const palette = C.characterPaletteVariants(entries);
@@ -304,7 +304,7 @@ function updateMenu(rom, { feld, stub, hook, flashApp }) {
   }
   const template = menuTemplate(rom, feld, stub);
   const image = Uint8Array.from(rom);
-  const languageTables = C.arc2Files(C.arc2Files(image, ASSETS)[2], 0);
+  const languageTables = C.arcFiles(C.arcFiles(image, ASSETS)[2], 0);
   const labelIndex = u32(image, ROW_COPY + 32);
   const labelStart = u16(languageTables[0], 2 * (labelIndex + 1));
   const label = C.txtWords({ b: languageTables[0], offs: [labelStart] }, 0);
@@ -411,11 +411,11 @@ function uartBootstrapLabel(rom) {
   const label = u32(rom, UART_ROWS + UART_ROW_BYTES);
   try {
     if (u32(rom, ASSETS + 12) !== 24) return null;
-    const strings = C.arc2Parse(rom, ASSETS).ents[2];
+    const strings = C.arcParse(rom, ASSETS).ents[2];
     const start = ASSETS + strings.offset;
     if (strings.flags || strings.ulen < 16 || start + strings.ulen > ASSET_LIMIT ||
         u32(rom, start + 12) !== 9) return null;
-    const languages = C.arc2Files(rom.subarray(start, start + strings.ulen), 0);
+    const languages = C.arcFiles(rom.subarray(start, start + strings.ulen), 0);
     const words = Array.from('UART', letter => C.TXT_ENC[letter]);
     if (languages.every(table => table.length >= 2 * (label + 2) && label < u16(table, 0) &&
         same(C.txtWords({ b: table, offs: [u16(table, 2 * (label + 1))] }, 0), words))) return label;
@@ -637,7 +637,7 @@ const menuArrows = [
   [14, 10, [0x20F]], [15, 150, [0x210]],
 ];
 function layoutRecord(image, id) {
-  const pack = ASSETS + u32(image, ASSETS + 20); // first ARC2 member
+  const pack = ASSETS + u32(image, ASSETS + 20); // first ARC member
   const index = pack + 2 * u32(image, pack + 16);
   return pack + 2 * (u32(image, pack + 20) + u16(image, index + 2 * id));
 }
@@ -701,7 +701,7 @@ const cornerLayout = [
 const cornerTextOffsets = { 0x2C97: 14, 0x2D1F: 16, 0x2D87: 14, 0x2D8F: 16 };
 
 function updateLayoutChecksum(image) {
-  const previous = u32(image, ASSETS + 4), next = C.arc2Checksum(image, ASSETS, u32(image, ASSETS + 8));
+  const previous = u32(image, ASSETS + 4), next = C.arcChecksum(image, ASSETS, u32(image, ASSETS + 8));
   w32(image, next, ASSETS + 4);
   if (tag(image, GARDEN_CATALOG, 4) === 'MLGC' && u32(image, GARDEN_CATALOG + 24) === previous)
     w32(image, next, GARDEN_CATALOG + 24);
@@ -822,7 +822,7 @@ function editMenuBars(image, enabled) {
   const legacy = tag(image, MENU_BAR_BACKUP, 4) === 'MBR1';
   if (enabled && legacy) return editMenuBars(editMenuBars(image, false), true);
   if (hasMenuBars(image) === enabled) return image;
-  const out = Uint8Array.from(image), files = C.arc2Files(out, ASSETS), entries = C.packSplit(files[1]);
+  const out = Uint8Array.from(image), files = C.arcFiles(out, ASSETS), entries = C.packSplit(files[1]);
   const slot = out.subarray(MENU_BAR_BACKUP, MENU_BAR_BACKUP + 4096);
   if (enabled) {
     const originals = C.packJoin(menuBarSprites.map(id => entries[id]));
@@ -850,7 +850,7 @@ function editMenuBars(image, enabled) {
   }
   if (legacy) files[0] = restoreLegacyMenuTracking(files[0]);
   files[1] = C.packJoin(entries);
-  const assets = C.arc2Build(files), end = ASSETS + assets.length, oldEnd = ASSETS + 16 + u32(out, ASSETS + 8);
+  const assets = C.arcBuild(files), end = ASSETS + assets.length, oldEnd = ASSETS + 16 + u32(out, ASSETS + 8);
   if (end > ASSET_LIMIT || !out.subarray(oldEnd, end).every(b => b === 0))
     throw new Error('My Lab menu bars would overwrite occupied flash');
   out.set(assets, ASSETS);
@@ -863,7 +863,7 @@ function editMenuBars(image, enabled) {
       w16(out, x + (enabled ? 4 : 0), at + 2);
     }
   }
-  w32(out, C.arc2Checksum(out, ASSETS, assets.length - 16), ASSETS + 4);
+  w32(out, C.arcChecksum(out, ASSETS, assets.length - 16), ASSETS + 4);
   // Garden keeps absolute flash pointers to character sprites in this pack.
   if (tag(out, GARDEN_CATALOG, 4) === 'MLGC') installGarden(out);
   return out;

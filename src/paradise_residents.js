@@ -105,7 +105,7 @@ function preview(record, visitor, core, memorial = false) {
   return V.verifyGhost(out) ? out : null;
 }
 
-/** On-device resident editor metadata. Sprite and layer data stay in ARC2. */
+/** On-device resident editor metadata. Sprite and layer data stay in ARC. */
 function catalog(rom, core) {
   const ctx = core.openRom(rom);
   const visitors = V.collectRomVisitors(ctx, core).filter(visitor => visitor.character.stage === 5);
@@ -113,9 +113,9 @@ function catalog(rom, core) {
   const adults = [...byId.values()].sort((a, b) => a.character.id - b.character.id);
   const rowSize = 0x104;
   const base = core.ASSET_BASE;
-  const archive = core.arc2Parse(rom, base);
+  const archive = core.arcParse(rom, base);
   const [data, sprites, text] = archive.ents.map(entry => base + entry.offset);
-  const tables = core.arc2Parse(rom, text).ents;
+  const tables = core.arcParse(rom, text).ents;
   const out = new Uint8Array(16 + adults.length * rowSize);
   w32(out, 0, 0x31435352); // RSC1
   w32(out, 4, adults.length);

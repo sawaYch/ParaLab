@@ -130,12 +130,12 @@ function parseStrings(b) { const count=H(b,0),index=H(b,2);if(index!==count+2 ||
 function stringBytes(a) {const n=a.length+2,total=n*2+a.reduce((s,b)=>s+b.length,0);if(total/2>65535)throw new Error('Settings strings exceed table capacity');const b=new Uint8Array(total);w16(b,0,a.length);let p=n*2;a.forEach((s,i)=>{w16(b,(i+1)*2,p/2);b.set(s,p);p+=s.length;});w16(b,(a.length+1)*2,p/2);return b;}
 function labelBytes(name) { const text=new Uint8Array(16);Array.from(name).forEach((c,i)=>w16(text,i*2,318+c.charCodeAt(0)-65));return text; }
 function paramixLabel(rom) {
-  const C=root.ParamixCore || require('./core.js'),ctx=C.openRom(rom),strings=C.arc2Files(ctx.files[2],0).map(parseStrings);
+  const C=root.ParamixCore || require('./core.js'),ctx=C.openRom(rom),strings=C.arcFiles(ctx.files[2],0).map(parseStrings);
   if(strings.length!==9 || !strings.every(s=>s.length===strings[0].length))throw new Error('Settings labels require matching language tables');
   const text=labelBytes('PARALAB');
   for(let i=0;i<strings[0].length;i++)if(strings.every(s=>same(s[i],0,text) && s[i].length===text.length))return {rom,label:i};
   const label=strings[0].length;strings.forEach(s=>s.push(text));
-  const arc=C.arc2Build([ctx.files[0],ctx.files[1],C.arc2Build(strings.map(stringBytes))]),oldEnd=ctx.assetEnd,newEnd=0x111000+arc.length;
+  const arc=C.arcBuild([ctx.files[0],ctx.files[1],C.arcBuild(strings.map(stringBytes))]),oldEnd=ctx.assetEnd,newEnd=0x111000+arc.length;
   if(newEnd>rom.length || (newEnd>oldEnd && (!blank(rom,oldEnd,newEnd) || reservations(rom).some(([a,z])=>oldEnd<z && a<newEnd))))throw new Error('PARAMIX label would enter an allocated flash region');
   const out=new Uint8Array(rom);out.set(arc,0x111000);if(newEnd<oldEnd)out.fill(255,newEnd,oldEnd);return {rom:out,label};
 }
@@ -146,10 +146,10 @@ function installedStub(rom,stub) {
     U(rom,cfg)===0x444C4546 && U(rom,cfg+4)>=4 && U(rom,cfg+4)<=11 && U(rom,cfg+32)===stub;
 }
 function removeLastLabel(rom,label) {
-  const C=root.ParamixCore || require('./core.js'),ctx=C.openRom(rom),strings=C.arc2Files(ctx.files[2],0).map(parseStrings);
+  const C=root.ParamixCore || require('./core.js'),ctx=C.openRom(rom),strings=C.arcFiles(ctx.files[2],0).map(parseStrings);
   const labels=[labelBytes('PARALAB'),labelBytes('PARAMIX')];
   if(strings.length!==9 || !strings.every(s=>s.length===label+1 && labels.some(text=>s[label].length===text.length && same(s[label],0,text))))return rom;
-  strings.forEach(s=>s.pop());const arc=C.arc2Build([ctx.files[0],ctx.files[1],C.arc2Build(strings.map(stringBytes))]);
+  strings.forEach(s=>s.pop());const arc=C.arcBuild([ctx.files[0],ctx.files[1],C.arcBuild(strings.map(stringBytes))]);
   const out=new Uint8Array(rom);out.set(arc,0x111000);out.fill(255,0x111000+arc.length,ctx.assetEnd);return out;
 }
 function apply(rom,stub,plannedPage) {

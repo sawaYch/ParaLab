@@ -224,7 +224,16 @@ static void fctl_bracket(void){ /* like the firmware before each transfer */
  * Tested against four methods on the device: only this one returns real data
  * (SONIXDEV), the controller DMA only gave the config register 0x40. Word by
  * word for speed. */
+static int flash_range(u32 offset, u32 length){
+  return offset < FLASH_SIZE && length <= FLASH_SIZE - offset;
+}
 static void flash_read(u32 foff, u32 dst, u32 len){
+  if(foff&3u){
+    const volatile u8 *source=(const volatile u8 *)(0x60000000u+foff);
+    u8 *target=(u8 *)dst;
+    for(u32 i=0;i<len;i++) target[i]=source[i];
+    return;
+  }
   const volatile u32* s=(const volatile u32*)(0x60000000u + (foff & 0x00FFFFFFu));
   u32* d=(u32*)dst;
   u32 w=len>>2;
@@ -825,7 +834,7 @@ static void handle(const u8* f, u32 flen){
   if(flen<28) return;
   if(!(f[0]==0x50&&f[1]==0x41&&f[2]==0x55&&f[3]==0x31)) return;
   u16 plen=f[20]|(f[21]<<8);
-  if(flen < 28u+plen) return;
+  if(flen != 28u+plen) return;
   if( (crc32_buf(0xFFFFFFFFu,f,28+plen-4)^0xFFFFFFFFu) != rd32(f+28+plen-4) ) return;
   u8 type=f[6];
   u32 seq=rd32(f+12), off=rd32(f+16);
@@ -959,6 +968,11 @@ static void handle(const u8* f, u32 flen){
     send_frame(28+44); return;
   }
   if(type==5){ /* READ len@payload at off */
+    u32 len=plen==4?rd32(pl):MAXP;
+    if(len>MAXP) len=MAXP;
+    if((plen!=0 && plen!=4) || !flash_range(off,len)){
+      reply_head(type,seq,off,1,0); send_frame(28); return;
+    }
 #if WRITETEST && !defined(FLASH_READ_ONLY)
     if(off==0){
       u8* p=reply_head(5,seq,0,0,(u16)(plen>=4?rd32(pl):1024)); u32 L=plen>=4?rd32(pl):1024; if(L>MAXP)L=MAXP;
@@ -980,7 +994,6 @@ static void handle(const u8* f, u32 flen){
     if(!*g_host_progress && !g_reset->writing && (off & 0x000FFFFFu)==0) draw_live(st_reading, off, FLASH_SIZE);
 #endif
 #endif
-    u32 len=plen>=4?rd32(pl):MAXP; if(len>MAXP) len=MAXP;
 #if WRITEPROBE && !defined(FLASH_READ_ONLY)
     /* READ-ONLY PROBE: shows the real controller registers so the write path
      * can be built from real values. Does not write or erase anything. */
@@ -1018,6 +1031,10 @@ static void handle(const u8* f, u32 flen){
     return;
   }
   if(type==6){ /* CRC len@payload at off -> 4 bytes */
+    u32 len=plen==4?rd32(pl):0;
+    if(plen!=4 || !flash_range(off,len)){
+      reply_head(type,seq,off,1,0); send_frame(28); return;
+    }
 #if ANZEIGE
     arm_for_dump();
 #if HALTBILD
@@ -1025,7 +1042,6 @@ static void handle(const u8* f, u32 flen){
       draw_live(g_reset->writing?st_verifying:st_comparing,off,FLASH_SIZE);
 #endif
 #endif
-    u32 len=plen>=4?rd32(pl):0;
     u32 c=crc32_flash(off,len);
     u8* p=reply_head(6,seq,off,0,4); wr32(p,c);
     send_frame(28+4); return;
@@ -1060,21 +1076,20 @@ static void handle(const u8* f, u32 flen){
     u8* p=reply_head(9,seq,off,0,4); wr32(p,0); send_frame(28+4); return;
   }
   if(type==10){ /* WRITE_DATA: payload to SECBUF at off&0xFFF */
-#ifdef FLASH_MY_LAB
-    if(off>=FLASH_SIZE ||
-#ifndef FLASH_UART_BOOTSTRAP
+    if(!flash_range(off,plen) ||
+#if defined(FLASH_MY_LAB) && !defined(FLASH_UART_BOOTSTRAP)
        off>=MY_LAB_RESCUE ||
 #endif
        !plen || plen>0x1000u-(off&0xFFFu)){
       reply_head(10,seq,off,1,0); send_frame(28); return;
     }
-#endif
     u32 so=off & 0xFFFu;
     for(u32 i=0;i<plen && so+i<0x1000u;i++) sec[so+i]=pl[i];
     u8* p=reply_head(10,seq,off,0,0); send_frame(28+0); return;
   }
   if(type==11 || type==WRITE_SECTOR){ /* Legacy commit or full sector in a CRC-checked frame. */
-    if(type==WRITE_SECTOR && (off>=FLASH_SIZE || (off&0xFFFu) || plen!=0x1000u)){
+    if(!flash_range(off,0x1000u) || (off&0xFFFu) ||
+       (type==WRITE_SECTOR ? plen!=0x1000u : (plen!=0 && plen!=4))){
       reply_head(type,seq,off,1,0); send_frame(28); return;
     }
 #ifdef FLASH_MY_LAB

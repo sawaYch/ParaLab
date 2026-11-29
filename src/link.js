@@ -322,7 +322,13 @@ const refreshLinkStatus = (() => {
       await command(0x0b, words(0, release.flashBytes, 0x10000, 0x1000, 0x100, 0xffff));
       if (!factory && await digestOnChip(command, release.layout) !== release.layout.md5)
         throw new LinkUpdateError(incompatible);
-      const images = await Promise.all((factory ? [release.factory] : [release['firmware.bin'], {...release['firmware.bin'], address:0x1a0000}, release['assets.bin']]).map(download));
+      let images;
+      if (factory) images = [await download(release.factory)];
+      else {
+        const [firmware, assets] = await Promise.all([download(release['firmware.bin']), download(release['assets.bin'])]);
+        const backup = { part: { ...firmware.part, address: 0x1a0000 }, compressed: firmware.compressed };
+        images = [firmware, backup, assets];
+      }
       const total = images.reduce((sum, {compressed}) => sum + compressed.length, 0);
       let written = 0;
       status(writing);

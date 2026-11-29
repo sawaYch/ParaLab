@@ -138,7 +138,7 @@ function names(base, source, chars) {
     });
     return rebuildNames(table, add.concat(labels[lang], [[]]));
   });
-  return { file: C.arc2Build(tables), start, planetTextIds: PLANET_TEXTS.map((_, i) => start + chars.length + i) };
+  return { file: C.arcBuild(tables), start, planetTextIds: PLANET_TEXTS.map((_, i) => start + chars.length + i) };
 }
 
 function planetTextRows(rom) {
@@ -166,7 +166,7 @@ function localizePlanetNames(rom, source) {
     if (first + 3 > t.n) throw new Error('Neon Planets label index is out of bounds');
     return rebuildNames(t, [], new Map(labels[lang].map((words, i) => [first + i, words])));
   });
-  const archive = C.arc2Build(tables), ctx = C.openRom(rom);
+  const archive = C.arcBuild(tables), ctx = C.openRom(rom);
   // The text pack is last, so replacing it leaves every sprite address intact.
   if (text.off + ctx.root.ents[2].clen !== ctx.assetEnd || text.off + archive.length > ctx.limit)
     throw new Error('cannot replace the Neon Planets label table in place');
@@ -176,7 +176,7 @@ function localizePlanetNames(rom, source) {
   w32(out, base + 8, finish - base - 16);
   w32(out, base + 56, archive.length);
   w32(out, base + 60, archive.length);
-  w32(out, base + 4, C.arc2Checksum(out, base, finish - base - 16));
+  w32(out, base + 4, C.arcChecksum(out, base, finish - base - 16));
   w32(out, FIELD_STATE, FIELD_MAGIC);
   w32(out, FIELD_STATE + 4, 0);
   C.verifyRom(out, []);
@@ -451,7 +451,7 @@ function importAdults(base, neon, missingIds, reserved = []) {
     donor[SPRITE_FLAGS], dst.groups, Lz4.isInstalled(base));
   const { firstAnimation } = addAnimations(target, donor, chars, imported.sprite);
   const tables = C.textTablesOf(base).tabs, source = C.textTablesOf(neon).tabs;
-  const text = C.arc2Build(tables.map((table, lang) =>
+  const text = C.arcBuild(tables.map((table, lang) =>
     rebuildNames(table, chars.map(char => C.txtWords(source[lang], char.name)))));
   const importedRows = characterRows(donor[RECORDS], chars, firstAnimation, tables[0].n);
   // The ordinary legacy lineups use fields 1–6. These extra records are
@@ -596,7 +596,7 @@ function transplantItems(base, neon) {
   scripts.finish();
   target[ITEMS] = concat(existing);
   target[SPRITE_FLAGS] = images.allFlags();
-  const rebuilt = C.buildRom({ ...dst, entries: images.entries, files: [null, null, C.arc2Build(translated)] }, new Map(), dataPack(target));
+  const rebuilt = C.buildRom({ ...dst, entries: images.entries, files: [null, null, C.arcBuild(translated)] }, new Map(), dataPack(target));
   const rom = Six.sixFix(rebuilt.rom), manifest = first | ITEM_COUNT << 16;
   w32(rom, ITEM_STATE, ITEM_MAGIC); w32(rom, ITEM_STATE + 4, manifest);
   w32(rom, ITEM_STATE + 8, ~manifest); w32(rom, ITEM_STATE + 12, 0);
@@ -681,7 +681,7 @@ function upgradeGrowth(rom) {
   const out = new Uint8Array(rom);
   out.set(code, GROWTH_PAGE);
   out.set(config, GROWTH_PAGE + fresh.config);
-  installGrowthHooks(out, growthKind(rom), C.charTable(C.arc2Files(rom, C.ASSET_BASE)[0]));
+  installGrowthHooks(out, growthKind(rom), C.charTable(C.arcFiles(rom, C.ASSET_BASE)[0]));
   return out;
 }
 
@@ -706,7 +706,7 @@ function installGrowth(rom, rows, code) {
       !rom.subarray(NAME_STATE, GROWTH_PAGE + 0x1000).every(v => v === 0xFF)) {
     throw new Error('Neon growth helper page is occupied or reserved');
   }
-  const records = C.charTable(C.arc2Files(rom, C.ASSET_BASE)[0]);
+  const records = C.charTable(C.arcFiles(rom, C.ASSET_BASE)[0]);
   if (rows.length !== 86 || !rows.every(c => records.some(r => c.id === r.id && c.animation === r.animation))) {
     throw new Error('import the 86 Neon character records first');
   }

@@ -1,4 +1,4 @@
-// Compare the public P-COM catalog, or validate and import downloaded ARC2 files.
+// Compare the public P-COM catalog, or validate and import downloaded ARC files.
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { createHash } = require('node:crypto');
@@ -12,20 +12,20 @@ const root = path.resolve(__dirname, '..');
 const directory = path.join(root, 'assets/lab-items');
 const catalogPath = path.join(directory, 'catalog.json');
 const publicPath = path.join(root, 'tools/public-files.txt');
-const archiveName = /^[a-z0-9][a-z0-9_-]*\.arc2$/i;
+const archiveName = /^[a-z0-9][a-z0-9_-]*\.arc2?$/i;
 
 function digest(bytes) {
   return createHash('sha256').update(bytes).digest('hex');
 }
 
 function key(name) {
-  return name.toLowerCase().replace(/\.(?:arc2|bin)$/, '')
+  return name.toLowerCase().replace(/\.(?:arc2?|bin)$/, '')
     .replace(/^labitem_\d+_|-0x[\da-f]+$|_unfixed$/g, '')
     .replace(/bandanna/g, 'bandana').replace(/[^a-z0-9]/g, '');
 }
 
 function archives(text) {
-  return [...text.matchAll(/\bfilename['"]?\s*:\s*['"`]([a-z0-9_-]+\.arc2)['"`]/gi)].map(match => match[1]);
+  return [...text.matchAll(/\bfilename['"]?\s*:\s*['"`]([a-z0-9_-]+\.arc2?)['"`]/gi)].map(match => match[1]);
 }
 
 function previews(text) {
@@ -68,12 +68,12 @@ function paddedArchive(bytes) {
   if (bytes.length !== Lab.SIZE || bytes.toString('ascii', 0, 4) !== 'ARC2') return bytes;
   const size = bytes.readUInt32LE(8), end = 16 + size;
   if (end >= bytes.length || end < 64 || bytes.readUInt32LE(12) !== 3) return bytes;
-  const { chk, ents } = Core.arc2Parse(bytes, 0);
-  if (ents.at(-1).offset + ents.at(-1).clen !== end || Core.arc2Checksum(bytes, 0, size) !== chk ||
+  const { chk, ents } = Core.arcParse(bytes, 0);
+  if (ents.at(-1).offset + ents.at(-1).clen !== end || Core.arcChecksum(bytes, 0, size) !== chk ||
       bytes.subarray(end).some(byte => byte !== 0)) return bytes;
   const padded = Buffer.from(bytes);
   padded.writeUInt32LE(padded.length - 16, 8);
-  padded.writeUInt32LE(Core.arc2Checksum(padded, 0, padded.length - 16), 4);
+  padded.writeUInt32LE(Core.arcChecksum(padded, 0, padded.length - 16), 4);
   return padded;
 }
 
@@ -81,7 +81,8 @@ async function checkDownloads(files, catalog, install) {
   const added = [];
   const addedAt = new Date().toISOString();
   for (const file of files) {
-    const filename = path.basename(file);
+    const inputName = path.basename(file);
+    const filename = inputName.replace(/\.arc2?$/i, '.ARC');
     const original = await fs.readFile(file);
     const bytes = paddedArchive(original);
     const item = Lab.forTransfer(bytes, Core);
@@ -94,7 +95,7 @@ async function checkDownloads(files, catalog, install) {
     if (bytes !== original) console.log(`  Padded archive length and checksum normalized (original SHA-256: ${digest(original)})`);
     if (same) continue;
     if (conflict) throw new Error(`${filename}: conflicts with ${conflict.filename} (#${conflict.item.id})`);
-    if (!archiveName.test(filename)) throw new Error(`${filename}: use an ARC2 filename with letters, digits, dashes or underscores`);
+    if (!archiveName.test(filename)) throw new Error(`${filename}: use an ARC filename with letters, digits, dashes or underscores`);
     added.push({ filename, addedAt, bytes, item, sha256 });
   }
   if (!install || !added.length) return;
@@ -120,7 +121,7 @@ async function checkDownloads(files, catalog, install) {
 
 async function main([mode, ...args]) {
   if (mode === '--help') {
-    console.log('node tools/lab_items_sync.js [--from <saved HTML, JS or JSON> | --check <ARC2...> | --import <ARC2...>]');
+    console.log('node tools/lab_items_sync.js [--from <saved HTML, JS or JSON> | --check <ARC...> | --import <ARC...>]');
     return;
   }
   const entries = JSON.parse(await fs.readFile(catalogPath, 'utf8'));

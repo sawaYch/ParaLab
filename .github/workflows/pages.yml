@@ -18,12 +18,17 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version: '24'
       - name: Check embedded menu versions
         run: node test/menu_version_test.js
+      - name: Check archive input bounds
+        run: node --test test/import_bounds_test.js
       - name: Compare Paradise codes with Tamagotchi Wiki
         if: github.repository == 'x43x61x69/ParaLab'
         run: python3 tools/check_wiki_codes.py --warn-unavailable
@@ -31,7 +36,20 @@ jobs:
         env:
           PARALAB_PLAYDATE_RELAY_URL: ${{ vars.PARALAB_PLAYDATE_RELAY_URL }}
         run: node build.js --web _site/index.html
-      - uses: actions/upload-pages-artifact@v5
+      - name: Keep the previous release's files for open pages
+        env:
+          PARALAB_PLAYDATE_RELAY_URL: ${{ vars.PARALAB_PLAYDATE_RELAY_URL }}
+        run: |
+          if git rev-parse --verify --quiet HEAD~1 >/dev/null; then
+            git worktree add --detach "$RUNNER_TEMP/previous" HEAD~1
+            if node "$RUNNER_TEMP/previous/build.js" --web "$RUNNER_TEMP/previous-site/index.html"; then
+              rm "$RUNNER_TEMP/previous-site/index.html"
+              cp -R -n "$RUNNER_TEMP/previous-site/." _site/
+            else
+              echo "::warning::The previous release could not be rebuilt."
+            fi
+          fi
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5
         with:
           path: _site
 
@@ -48,4 +66,4 @@ jobs:
     steps:
       - name: Publish to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v5
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5

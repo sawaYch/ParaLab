@@ -1,11 +1,11 @@
 /* Native Paradise and My Lab text resources. Language slots are part of the
- * firmware, Lab Item ARC2, and visitor packet formats. */
+ * firmware, Lab Item ARC, and visitor packet formats. */
 (function (root) {
 'use strict';
 
 const core = root.ParamixCore || (typeof require === 'function' && require('./core.js'));
 const items = root.ParaLabItems || (typeof require === 'function' && require('./lab_items.js'));
-const zh = root.ParaLabZh || (typeof require === 'function' && require('./zh_converter.js'));
+const nodeZh = typeof require === 'function' ? require('./zh_converter.js') : null;
 const neon = root.ParamixNeonTransplant ||
   (typeof require === 'function' && require('../six/experimental-neon/transplant.js'));
 
@@ -34,6 +34,8 @@ const taiwanTextCache = new Map();
 function taiwanText(text) {
   if (!text || !/\p{Script=Han}/u.test(text)) return text;
   if (!taiwanTextCache.has(text)) {
+    const zh = root.ParaLabZh || nodeZh;
+    if (!zh) return taiwanTerms.get(text) || text;
     if (taiwanTextCache.size >= 4096) taiwanTextCache.clear();
     taiwanTextCache.set(text, taiwanTerms.get(text) || zh.convertText(text, 'tw'));
   }
@@ -121,7 +123,8 @@ function name(names, locale, options = {}) {
 }
 
 function chineseGlyph(rom, data) {
-  if (data.glyph === undefined) {
+  const zh = root.ParaLabZh || nodeZh;
+  if (zh && data.glyph === undefined) {
     try { data.glyph = zh.romTraditionalGlyph(rom, { boot: data.base === myLabBootBase }); }
     catch (_) { data.glyph = null; }
   }

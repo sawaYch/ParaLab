@@ -86,7 +86,7 @@ function candidates(rom) {
 }
 function archive(rom, offset, count, limit) {
   const v = view(rom);
-  if (offset + 16 + count * 16 > limit || text(rom, offset, 4) !== 'ARC2' ||
+  if (offset + 16 + count * 16 > limit || text(rom, offset, 4) !== 'ARC' ||
       v.getUint32(offset + 12, true) !== count) return false;
   const length = v.getUint32(offset + 8, true);
   const end = offset + 16 + length;
@@ -99,7 +99,7 @@ function archive(rom, offset, count, limit) {
         offset + at + size > end) return false;
     previous = at + size;
   }
-  return v.getUint32(offset + 4, true) === C.arc2Checksum(rom, offset, length);
+  return v.getUint32(offset + 4, true) === C.arcChecksum(rom, offset, length);
 }
 function assetsSupported(rom, { assets, trailer, assetEntries, languageEntries, minSprites }) {
   if (!archive(rom, assets, assetEntries, trailer)) return false;

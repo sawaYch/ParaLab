@@ -479,7 +479,7 @@ static void lab_decor_menu(void){
   lab_bag_dirty=1;
 }
 
-/* The native Craft Room keeps completed ARC2 items outside APPDATA. The
+/* The native Craft Room keeps completed ARC items outside APPDATA. The
  * decoration templates are the ten stock packages with IDs 230 through 239.
  * Keeping each package's default palette gives one finished item per design. */
 #define LAB_CRAFT_FIRST 0xCA1000u

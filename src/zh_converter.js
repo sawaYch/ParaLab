@@ -65,7 +65,7 @@ class ZhError extends Error {
 const fail = (kind, msg) => { throw new ZhError(kind, msg); };
 const fmtErr = (msg) => fail('format', 'unexpected data format: ' + msg);
 
-// ------------------------------------------------------------------ ARC2
+// ------------------------------------------------------------------ ARC
 const ARC_MAGIC = 0x32435241;
 function arcTotalLen(d) {
   const n = u32At(d, 8);
@@ -83,7 +83,7 @@ function arcChecksumOk(d) {
   try { return arcChecksum(d) === u32(d, 4); } catch (e) { return false; }
 }
 function arcParse(d) {
-  if (u32At(d, 0) !== ARC_MAGIC) fmtErr('missing ARC2 magic');
+  if (u32At(d, 0) !== ARC_MAGIC) fmtErr('missing ARC magic');
   const total = arcTotalLen(d);
   if (total > d.length) fmtErr('archive length exceeds buffer');
   const n = u32At(d, 12);
@@ -858,7 +858,7 @@ function loadArchive(bytes, assetBase) {
   const myLab = assetBase !== ASSET_BASE;
   const entryCount = assetBase === MY_LAB_ASSET_BASE ? 24 : 3;
   const region = bytes.subarray(assetBase);
-  if (region.length < 4 || u32(region, 0) !== ARC_MAGIC) fail('unsupported', 'unsupported ROM: no ARC2 asset archive at 0x' + assetBase.toString(16));
+  if (region.length < 4 || u32(region, 0) !== ARC_MAGIC) fail('unsupported', 'unsupported ROM: no ARC asset archive at 0x' + assetBase.toString(16));
   const assetLen = arcTotalLen(region);
   if (assetLen > region.length) fmtErr('asset archive extends past end of file');
   const top = arcParse(region);

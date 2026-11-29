@@ -96,7 +96,7 @@ To update an existing v0.1.89 port, open its exported ROM in ParaLab v0.2.1 or l
 ### Remote Connection
 
 1. Connect each Paradise to its own computer through a USB–UART adapter. Keep both devices in the game and open **Remote Connection** from the top navigation in desktop Chrome.
-2. One player selects **Create Room**, completes the verification if prompted, and copies the pairing code or invitation link to share it. The other player can type or paste the code and select **Join Room**. An invitation link joins automatically when Chrome has a single authorized USB–UART adapter or an adapter has already been selected. If Chrome needs an adapter selection, use **Join Room** to open the picker.
+2. One player selects **Create Room**, completes the verification if prompted, and copies the pairing code or invitation link to share it. The other player opens the invitation or enters the code, then selects **Join Room** to connect their USB–UART adapter. Joining with a code may also ask for verification. Chrome opens the adapter picker when a port has not already been selected.
 3. Wait for both players to be ready. Choose the same native connection activity on both devices, such as Playdate or Gifts, and follow the device prompts. Use **Leave Room** to release the adapter when finished.
 
 The pairing code and invitation expire after 10 minutes. A full room accepts two players. After pairing, the room closes when either player disconnects. If you reload while waiting, choose **Create Room** to restore the room in the same tab. The page shows the next reset time when the relay reaches its daily usage budget. Remote Connection requires a web build with a relay address. Local device tools remain available when the relay is unavailable.
@@ -107,7 +107,7 @@ Choose a gift for your Paradise edition. Gift Details lists the Shop Code and pu
 
 ### Edit or Send a Lab Item
 
-Choose a catalog card, open a 16 KiB `.arc2` or ARC2-format `.bin`, or load a folder of items. Edit the nine device-language names and the prices individually or apply **Buy 0 / Sell 9999**. To change the artwork, select a frame and choose **Export PNG** or **Replace PNG…**. Use the original dimensions and fully opaque or transparent pixels. **Download ARC2 Copy** exports the edited item with its updated checksum.
+Choose a catalog card, open a 16 KiB `.ARC`, a legacy `.ARC2`, or an ARC-format `.bin`, or load a folder of items. Edit the nine device-language names and the prices individually or apply **Buy 0 / Sell 9999**. To change the artwork, select a frame and choose **Export PNG** or **Replace PNG…**. Use the original dimensions and fully opaque or transparent pixels. **Download ARC Copy** exports the edited item with its updated checksum.
 
 To send the item, open **Connect → Download → Download** on Paradise. Review the preview and prices in ParaLab, then select **Send Lab Item**.
 
@@ -118,9 +118,9 @@ For a ROM file, use **Workspace → Lab Items → Add from Lab Item Catalog…**
 <details>
 <summary>How the built-in catalogs are loaded</summary>
 
-Built-in Lab Items live in [assets/lab-items](assets/lab-items/). Use `node tools/lab_items_sync.js --import item.arc2` to add an archive and its timestamp to [catalog.json](assets/lab-items/catalog.json). Both builds sort by the item ID stored in the ARC2 archive, highest first. Identical archives appear once.
+Built-in Lab Items live in [assets/lab-items](assets/lab-items/). Use `node tools/lab_items_sync.js --import item.ARC` to add an archive and its timestamp to [catalog.json](assets/lab-items/catalog.json). Both builds sort by the item ID stored in the ARC archive, highest first. Identical archives appear once.
 
-The gift and item tabs load their catalogs and thumbnail atlas when opened. Selecting a Lab Item loads its full ARC2 for the sprite gallery and price editor. The standalone build reads it from its embedded catalog. The static build fetches it as a separate file.
+The gift and item tabs load their catalogs and thumbnail atlas when opened. Selecting a Lab Item loads its full ARC for the sprite gallery and price editor. The standalone build reads it from its embedded catalog. The static build fetches it as a separate file.
 
 </details>
 

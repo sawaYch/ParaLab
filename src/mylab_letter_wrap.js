@@ -31,7 +31,7 @@ function apply(image, enabled) {
   if (!span) throw Error('Unexpected My Lab November 23 letter');
   if (enabled === span.fitted) return image;
   // Move one existing blank line above the second paragraph. The signature,
-  // string length, glyph bytes and additive ARC2 checksums stay intact.
+  // string length, glyph bytes and additive ARC checksums stay intact.
   const { start, last } = span;
   if (enabled) image.copyWithin(start + 2, start, last);
   else image.copyWithin(start, start + 2, last + 2);

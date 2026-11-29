@@ -215,7 +215,7 @@ function wrapSprite(entry, compact = false) {
 function patch(rom, helper, indices, compact = false, stub) {
   const profile = checkFirmware(rom, helper, stub);
   C.verifyRom(rom, []);
-  const archive = C.arc2Parse(rom, C.ASSET_BASE);
+  const archive = C.arcParse(rom, C.ASSET_BASE);
   const pack = C.ASSET_BASE + archive.ents[1].offset;
   const packLength = archive.ents[1].ulen;
   const entries = read32(rom, pack) / 4;
@@ -240,7 +240,7 @@ function patch(rom, helper, indices, compact = false, stub) {
     image = Six.sixFix(built.rom);
     reclaimed = ctx.assetEnd - built.assetEnd;
   } else {
-    put32(image, C.ASSET_BASE + 4, C.arc2Checksum(image, C.ASSET_BASE, archive.length));
+    put32(image, C.ASSET_BASE + 4, C.arcChecksum(image, C.ASSET_BASE, archive.length));
   }
   image.set(helper, PROGRAM);
   for (const [site, , destination] of profile.sites) image.set(branch(site, destination), site);

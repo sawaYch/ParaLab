@@ -102,8 +102,8 @@ function readArchive(rom, base, count, core) {
   const length = u32(rom, base + 8), end = base + 16 + length;
   if (tag(rom, base, 4) !== 'ARC2' || u32(rom, base + 12) !== count ||
       length < 16 * count || end > rom.length) throw new Error('Invalid My Lab asset archive');
-  const archive = core.arc2Parse(rom, base);
-  if (archive.chk !== core.arc2Checksum(rom, base, length)) throw new Error('My Lab asset checksum mismatch');
+  const archive = core.arcParse(rom, base);
+  if (archive.chk !== core.arcChecksum(rom, base, length)) throw new Error('My Lab asset checksum mismatch');
   let previousEnd = 16 + 16 * count;
   for (const entry of archive.ents) {
     if (entry.flags || entry.offset < previousEnd || entry.ulen > entry.clen ||
@@ -148,7 +148,7 @@ function applySpriteChanges(image, changes, core, bootChanges = new Map()) {
   const out = new Uint8Array(image);
   for (const [base, edits] of [[BOOT_ASSETS, bootChanges], [MAIN_ASSETS, changes]]) {
     if (!edits.size) continue;
-    const archive = core.arc2Parse(image, base);
+    const archive = core.arcParse(image, base);
     const pack = archive.ents[1], start = base + pack.offset;
     const count = u32(image, start) / 4;
     for (const [index, entry] of edits) {
@@ -162,7 +162,7 @@ function applySpriteChanges(image, changes, core, bootChanges = new Map()) {
       }
       out.set(entry, start + offset);
     }
-    view(out).setUint32(base + 4, core.arc2Checksum(out, base, archive.length), true);
+    view(out).setUint32(base + 4, core.arcChecksum(out, base, archive.length), true);
   }
   return out;
 }
@@ -192,7 +192,7 @@ function openRom(rom, core, visit) {
   const main = readArchive(rom, MAIN_ASSETS, 24, core);
   const pack = main.data;
   const records = core.charTable(pack);
-  const textOffset = MAIN_ASSETS + core.arc2Parse(rom, MAIN_ASSETS).ents[2].offset;
+  const textOffset = MAIN_ASSETS + core.arcParse(rom, MAIN_ASSETS).ents[2].offset;
   const textCount = u32(rom, textOffset + 12);
   const text = textCount === 9 ? core.textTablesOf(rom, MAIN_ASSETS)?.tabs : null;
   const characters = collectCharacters(pack, main.entries, text, core, records);
@@ -484,7 +484,7 @@ function editActiveRomSave(data, save, visit) {
   return readSaveRegion(result, visit);
 }
 function editorCatalog(rom, core) {
-  const entries = core.arc2Parse(rom, MAIN_ASSETS).ents;
+  const entries = core.arcParse(rom, MAIN_ASSETS).ents;
   const file = entries[0], config = rom.subarray(MAIN_ASSETS + file.offset, MAIN_ASSETS + file.offset + file.ulen);
   const start = 2 * u32(config, 0x28), end = 2 * u32(config, 0x2C);
   if (start < 0x34 || end - start !== 139 * 0x2E || end > config.length) return [];
@@ -505,7 +505,7 @@ function decorationPackage(data, core) {
   if (tag(data, 0, 4) !== 'ARC2' || data.length < 32 || u32(data, 12) < 1) return null;
   const end = 16 + u32(data, 8), offset = u32(data, 20), length = u32(data, 28);
   if (end > data.length || u32(data, 16) || offset < 32 || offset % 4 || length < 0x50 ||
-      offset + length > end || core.arc2Checksum(data, 0, end - 16) !== u32(data, 4)) return null;
+      offset + length > end || core.arcChecksum(data, 0, end - 16) !== u32(data, 4)) return null;
   const idOffset = u32(data, offset + 0x4C) * 2;
   if (idOffset < 0x50 || idOffset + 2 > length) return null;
   return { id: u16(data, offset + idOffset), bytes: data.subarray(0, end) };
@@ -521,12 +521,12 @@ function editorPlanetDecorations(save, rom, core) {
       if (entry) owned.add(entry.id);
     }
   }
-  const entries = core.arc2Parse(rom, MAIN_ASSETS).ents;
+  const entries = core.arcParse(rom, MAIN_ASSETS).ents;
   const additions = [];
   for (let i = 0; i < 10; i++) {
     if (owned.has(i + 230)) continue;
     const archive = entries[13 + i], at = MAIN_ASSETS + archive.offset;
-    const raw = rom.subarray(at, at + archive.ulen), entry = core.arc2Parse(raw, 0).ents[0];
+    const raw = rom.subarray(at, at + archive.ulen), entry = core.arcParse(raw, 0).ents[0];
     const packageData = decorationPackage(raw.subarray(entry.offset, entry.offset + entry.ulen), core);
     if (!packageData || packageData.id !== 230 + i || packageData.bytes.length > PAGE) throw new Error('Planet decorations unavailable');
     additions.push(packageData.bytes);

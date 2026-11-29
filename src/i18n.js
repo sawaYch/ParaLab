@@ -3,6 +3,32 @@
 'use strict';
 
 const dictionaries = /*__LOCALE_DICTIONARIES__*/ {};
+const localeFiles = /*__LOCALE_FILES__*/ {};
+const localeBase = Object.keys(localeFiles).length > 0;
+const featureScripts = /*__FEATURE_SCRIPTS__*/ {};
+const featureLoads = new Map();
+function loadFeature(name) {
+  const asset = featureScripts[name];
+  if (!asset) return Promise.resolve();
+  if (!featureLoads.has(name)) {
+    const loading = new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = asset.url;
+      script.integrity = asset.integrity;
+      script.onload = resolve;
+      script.onerror = () => {
+        script.remove();
+        reject(new Error('Could not load this tool. Open it again to retry.'));
+      };
+      document.head.append(script);
+    }).catch(error => {
+      featureLoads.delete(name);
+      throw error;
+    });
+    featureLoads.set(name, loading);
+  }
+  return featureLoads.get(name);
+}
 const editionLabels = /*__EDITION_LABELS__*/ {};
 const locales = root.ParaLabRomLocale.LOCALES.flatMap(entry =>
   entry[0] === 'zh-Hans' ? [entry, ['zh-Hant', '繁體中文']] : [entry]);
@@ -30,13 +56,16 @@ function initialLocale() {
     .map(matchLocale).find(Boolean) || 'en';
 }
 
-let locale = initialLocale();
+let requestedLocale = initialLocale();
+let locale = localeBase ? 'en' : requestedLocale;
+let localeRequest = 0;
+const listeners = new Set();
 for (const [code, autonym] of locales) {
   const option = new Option(autonym, code);
   option.lang = code;
   picker.add(option);
 }
-picker.value = locale;
+picker.value = requestedLocale;
 
 const editionTokens = {
   editionParadise: 'paradise',
@@ -195,15 +224,42 @@ function applyMarkup() {
   applyTemplate();
 }
 
-function onChange(callback) {
-  picker.addEventListener('change', () => {
-    if (!supported.has(picker.value) || picker.value === locale) return;
-    locale = picker.value;
-    try { localStorage.setItem(preferenceKey, locale); } catch (_) { /* Storage may be disabled. */ }
-    callback();
-  });
+async function selectLocale(code) {
+  requestedLocale = code;
+  const request = ++localeRequest;
+  if (localeBase && code !== 'en') {
+    try {
+      const dictionary = Object.hasOwn(dictionaries, code) ? undefined :
+        fetch(localeFiles[code]).then(response => {
+          if (!response.ok) throw new Error('Locale unavailable');
+          return response.json();
+        });
+      const [messages] = await Promise.all([
+        dictionary,
+        code === 'zh-Hant' ? loadFeature('textConversion').catch(() => {}) : undefined,
+      ]);
+      if (messages) dictionaries[code] = messages;
+    } catch (_) {
+      if (request === localeRequest) picker.value = requestedLocale = locale;
+      return;
+    }
+  }
+  if (request !== localeRequest || locale === code) return;
+  locale = code;
+  for (const callback of listeners) callback();
+  if (!listeners.size) applyMarkup();
 }
+function onChange(callback) {
+  listeners.add(callback);
+}
+picker.addEventListener('change', () => {
+  const code = picker.value;
+  if (!supported.has(code) || code === requestedLocale) return;
+  try { localStorage.setItem(preferenceKey, code); } catch (_) { /* Storage may be disabled. */ }
+  void selectLocale(code);
+});
 
 applyMarkup();
-root.ParaLabI18n = { get locale() { return locale; }, message, edition, applyMarkup, onChange };
+if (requestedLocale !== locale) void selectLocale(requestedLocale);
+root.ParaLabI18n = { get locale() { return locale; }, message, edition, applyMarkup, onChange, loadFeature };
 })(window);

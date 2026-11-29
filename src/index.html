@@ -524,7 +524,7 @@ __ANALYTICS_CARD__
         </ol></div>
         <a class="btn" data-view-link="device" href="#deviceTabGift"><span data-t="Send Gift">Send Gift</span> ↗</a>
       </details>
-      <details class="task-guide" name="task-guide" data-keywords="lab gift item download arc2 研究所物品 实验室道具">
+      <details class="task-guide" name="task-guide" data-keywords="lab gift item download arc 研究所物品 实验室道具">
         <summary><span data-t="Send Lab Item">Send Lab Item</span></summary>
         <div class="task-layout"><ol>
           <li data-frame="item-choice.png"><button type="button" class="task-step"><span data-t="Lab Items">Lab Items</span></button><p><span data-t="Choose a Lab Item and review its preview and prices.">Choose a Lab Item and review its preview and prices.</span></p></li>
@@ -1231,10 +1231,10 @@ __ANALYTICS_CARD__
         <section class="session-card">
           <h2>Lab Items <small class="catalog-count" id="itemCount" role="status"></small></h2>
           <div class="tools">
-            <button class="btn small" id="btnItemImport" type="button">Open ARC2…</button>
+            <button class="btn small" id="btnItemImport" type="button">Open ARC…</button>
             <button class="btn small" id="btnItemFolder" type="button">Open Item Folder…</button>
           </div>
-          <input id="itemImport" type="file" accept=".arc2,.bin" hidden>
+          <input id="itemImport" type="file" accept=".ARC,.ARC2,.bin" hidden>
           <input id="itemFolder" type="file" webkitdirectory multiple hidden>
           <label class="session-field">Search Lab Items<input type="search" id="itemSearch" placeholder="Name or item ID"></label>
           <p class="hint" id="itemCatalogStatus" role="status"></p>
@@ -1280,7 +1280,7 @@ __ANALYTICS_CARD__
                 <button class="btn small" id="btnItemReset" type="button">Restore Original Prices</button>
               </div>
             </div>
-            <button class="btn small" id="btnItemExport" type="button" disabled>Download ARC2 Copy</button>
+            <button class="btn small" id="btnItemExport" type="button" disabled>Download ARC Copy</button>
             <div id="itemPreview" class="lab-item-gallery" hidden></div>
           </section>
           <p id="itemEditorStatus" class="hint" role="status"></p>
@@ -1772,7 +1772,7 @@ __ANALYTICS_CARD__
     </aside>
     <h1 class="tool-heading" id="paradiseHeading">Characters</h1>
     <section class="pane" id="pane-lab-items" hidden>
-      <p>Preview and export downloaded ARC2 files stored in this ROM. Saved name and price edits are included when you export a new ROM.</p>
+      <p>Preview and export downloaded ARC files stored in this ROM. Saved name and price edits are included when you export a new ROM.</p>
       <button class="btn small" id="btnInstallRomLabItems" type="button">Add from Lab Item Catalog…</button>
       <section id="romLabItemQueue" hidden>
         <p class="hint">These Lab Items will be included when you save the ROM.</p>
@@ -2231,7 +2231,7 @@ __ANALYTICS_CARD__
     <div class="lab-item-actions">
       <button class="btn small" id="labItemPreset" type="button">Buy 0 / Sell 9999</button>
       <button class="btn small" id="labItemSave" type="submit">Save Item Edits</button>
-      <button class="btn small primary" id="labItemExport" type="button">Export ARC2</button>
+      <button class="btn small primary" id="labItemExport" type="button">Export ARC</button>
     </div>
     <p id="labItemStatus" class="hint" role="status"></p>
   </form>
@@ -2285,16 +2285,10 @@ __MYLAB__
 __MYLAB_MENU__
 </script>
 <script>
-__ZH_OPENCC__
-</script>
-<script>
-__ZH_CUBIC__
-</script>
-<script>
-__ZH_FUSION__
-</script>
-<script>
 __ZH_CONVERTER__
+</script>
+<script>
+__ZH_FONTS__
 </script>
 <script>
 __ROM_LOCALE__

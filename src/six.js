@@ -174,7 +174,7 @@ function huntRow(rom, r, bitBase) {
 }
 
 function sixShopMealFlags(rom) {
-  const archive = C.arc2Parse(rom, C.ASSET_BASE);
+  const archive = C.arcParse(rom, C.ASSET_BASE);
   const data = archive.ents[0];
   if (!data || data.flags || data.ulen < 48 || data.ulen > data.clen || data.offset + data.clen > archive.length + 16) return [];
   const base = C.ASSET_BASE + data.offset;
@@ -210,7 +210,7 @@ function sixShopUpdate(rom) {
     w16(out, at - SHOP_FLAGS_OFF + SHOP_LEVEL_OFF, SHOP_SIX_FIELD_MEAL_LEVEL);
   }
   w32(out, SIX_OFF + 32, u32(out, SIX_OFF + 32) | SHOP_MEALS | SHOP_MEALS_LEVEL);
-  w32(out, C.ASSET_BASE + 4, C.arc2Checksum(out, C.ASSET_BASE, u32(out, C.ASSET_BASE + 8)));
+  w32(out, C.ASSET_BASE + 4, C.arcChecksum(out, C.ASSET_BASE, u32(out, C.ASSET_BASE + 8)));
   return out;
 }
 // v1 and v2 (1.2.0, 1.2.1) of Tropical/Glacier jumped from these places too
@@ -1318,7 +1318,7 @@ function sixFix(rom) {
     const o = B_OFF + 8 + k * 260, id = u32(out, o), h = pack + u32(out, pack + 4 * id), pix = h + u16(out, h + 20);
     for (let t = 0; t < 64; t++) { const r = u32(out, o + 4 + 4 * t); if (r !== 0xFFFFFFFF) w32(out, pix + 8 * t, data + r - pix); }
   }
-  w32(out, 0x111004, C.arc2Checksum(out, 0x111000, u32(out, 0x111008)));   // archive checksum
+  w32(out, 0x111004, C.arcChecksum(out, 0x111000, u32(out, 0x111008)));   // archive checksum
   return out;
 }
 
@@ -1475,7 +1475,7 @@ function bookCharacters(rom) {
       }
     }
   } else if (!nt?.installed(rom)) return null;
-  const chars = C.charTable(C.arc2Files(rom, C.ASSET_BASE)[0]);
+  const chars = C.charTable(C.arcFiles(rom, C.ASSET_BASE)[0]);
   const added = [];
   for (let field = 1; field <= 6; field++) {
     const ids = chars.filter((c) => c.field === field && c.stage >= 3 && c.stage <= 5).map((c) => c.id).sort((a, b) => a - b);
@@ -1504,8 +1504,8 @@ function neonBookCharacters(rom, chars) {
   if (neon.some((ids, k) => ids.length !== BOOK_NEON_COUNTS[k])) return null;
   const ids = neon.flat();
   if (new Set(ids).size !== ids.length) return null;
-  const texts = C.arc2Files(rom, C.ASSET_BASE)[2];
-  const english = C.arc2Files(texts, 0)[1];
+  const texts = C.arcFiles(rom, C.ASSET_BASE)[2];
+  const english = C.arcFiles(texts, 0)[1];
   const manifest = 0x107FE0, packed = u32(rom, manifest + 4);
   const first = (packed & 0xFFFF) + 86;
   const localized = u32(rom, manifest) === 0x314E5A4E && packed >>> 16 === 86 &&
@@ -1520,7 +1520,7 @@ function legacyBookCharacters(rom, profile) {
     ? require('../six/experimental-neon/transplant.js') : null);
   const imported = nt?.installed(rom), sky = profile === LEGACY_BOOKS.jade && sixInfo(rom)?.kind === 'jade';
   if (!imported && !sky) return null;
-  const chars = C.charTable(C.arc2Files(rom, C.ASSET_BASE)[0]);
+  const chars = C.charTable(C.arcFiles(rom, C.ASSET_BASE)[0]);
   const rosters = profile.fields.concat(sky ? [3] : []).map(field =>
     chars.filter(c => c.field === field && c.stage >= 3 && c.stage <= 5 && c.id < 9000)
       .map(c => c.id).sort((a, b) => a - b));

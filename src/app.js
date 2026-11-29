@@ -14,11 +14,19 @@ const NT = window.ParamixNeonTransplant;
 const LR = window.ParamixLabRelease;
 const SF = window.ParamixSpecialFood;
 const ML = window.ParamixMyLab;
-const MLM = window.ParamixMyLabMenu;
-const ZH = window.ParaLabZh;
+let MLM = window.ParamixMyLabMenu;
+let ZH = window.ParaLabZh;
+let translationReady = !!ZH;
 const RL = window.ParaLabRomLocale;
 const I18n = window.ParaLabI18n;
 const $ = (id) => document.getElementById(id);
+
+async function loadMyLabMenu() {
+  if (!MLM) {
+    await I18n.loadFeature('myLabMenu');
+    MLM = window.ParamixMyLabMenu;
+  }
+}
 
 // Keep navigation with this browser history entry, including the source File.
 const navigation = { ...history.state?.paralab };
@@ -693,17 +701,25 @@ async function inflateRaw(bytes, size) {
   if (size === undefined) return new Uint8Array(await new Response(stream).arrayBuffer());
   const output = new Uint8Array(size), reader = stream.getReader();
   let offset = 0;
-  for (;;) {
-    const { value, done } = await reader.read();
-    if (done) break;
-    if (offset + value.length > size) {
-      await reader.cancel();
-      throw new Error('Invalid ZIP entry.');
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) return output.subarray(0, offset);
+      if (offset + value.length > size) throw new Error('Invalid ZIP entry.');
+      output.set(value, offset);
+      offset += value.length;
     }
-    output.set(value, offset);
-    offset += value.length;
+  } finally {
+    await reader.cancel().catch(() => {});
+    reader.releaseLock();
   }
-  return output.subarray(0, offset);
+}
+function checkZipFileSize(file) {
+  if (file.size > C.zipLimits.bytes) throw new Error('ZIP exceeds the import limit.');
+}
+async function readZipFile(file, include) {
+  checkZipFileSize(file);
+  return C.zipRead(new Uint8Array(await file.arrayBuffer()), inflateRaw, undefined, include);
 }
 const pad4 = (n) => String(n).padStart(4, '0');
 const baseName = () => state.name.replace(/\.[^.]+$/, '').replace(/(_paramix|_emu|_t7|_t18|_doom_E\d|_felder|_fields|_4fields|_6fields|_neon-tama|_neon-items|_my-lab|_items|_start|_clean)+$/, '');
@@ -861,7 +877,7 @@ async function replaceLabItemPicture(item, index, frame, image, file) {
     selection.item = LI.withPicture(item, index, frame, replacement, C);
     renderLabItemPictures($('labItemPreview'), selection.item, replaceLabItemPicture, index, frame);
     $('labItemChecksum').textContent = labItemAddress(selection.item.checksum);
-    $('labItemStatus').textContent = t('Image updated. Save edits or export an ARC2 copy.');
+    $('labItemStatus').textContent = t('Image updated. Save edits or export an ARC copy.');
   } catch (error) {
     if (labItemSelection === selection) $('labItemStatus').textContent = em(error);
   }
@@ -920,7 +936,7 @@ $('labItemExport').onclick = () => {
   let item;
   try { item = labItemFromForm(); } catch (error) { $('labItemStatus').textContent = em(error); return; }
   const name = (item.name || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-  download(item.bytes, (name || 'lab-item') + '-' + labItemAddress(item.address).toLowerCase() + '.arc2');
+  download(item.bytes, (name || 'lab-item') + '-' + labItemAddress(item.address).toLowerCase() + '.ARC');
 };
 
 function renderRomLabItems(resetSearch) {
@@ -1005,13 +1021,26 @@ function showMyLabTab(tab) {
 }
 for (const tab of myLabTabs) tab.onclick = () => showMyLabTab(tab);
 
-function renderZhPanel(lab) {
+async function renderZhPanel(lab) {
   const prefix = lab ? 'myLabZh' : 'zh';
   const rom = lab ? myLabRom?.rom : state.ctx?.rom;
   const text = $(prefix + 'Text'), menu = $(prefix + 'Menu'), run = $(prefix + 'Run');
   run.disabled = true;
   if (!rom) { text.textContent = t("Open a ROM first"); menu.textContent = '—'; return; }
-  if (!ZH) { text.textContent = t("Converter unavailable"); menu.textContent = '—'; return; }
+  if (!translationReady) {
+    text.textContent = t("dlcLoading");
+    menu.textContent = '—';
+    try {
+      await Promise.all([I18n.loadFeature('textConversion'), I18n.loadFeature('translationFonts')]);
+      ZH = window.ParaLabZh;
+      translationReady = !!ZH;
+    } catch (_) {
+      text.textContent = t("Converter unavailable");
+      return;
+    }
+    if (rom !== (lab ? myLabRom?.rom : state.ctx?.rom)) return;
+  }
+  if (!ZH) { text.textContent = t("Converter unavailable"); return; }
   const info = ZH.inspect(rom);
   if (!info.supported) {
     text.textContent = t("Unsupported ROM");
@@ -1654,7 +1683,6 @@ bindSpritePager('myLabSprites', page => {
 });
 
 const myLabSpriteFolders = ['boot', 'main'];
-const myLabSpriteZipLimits = { bytes: 128 * 1024 ** 2, memberBytes: 32 * 1024 ** 2, entries: 4096 };
 function myLabSheetLayout(entry) {
   const h = C.spriteHeader(entry);
   const cols = Math.max(1, h.iw), rows = Math.max(1, h.ih);
@@ -1738,8 +1766,7 @@ function matchingSpriteFrames(frames, current) {
 }
 
 async function importMyLabSprites(ctx, file) {
-  if (file.size > myLabSpriteZipLimits.bytes) throw new Error('ZIP exceeds the import limit.');
-  const zip = await C.zipRead(new Uint8Array(await file.arrayBuffer()), inflateRaw, myLabSpriteZipLimits);
+  const zip = await readZipFile(file, name => /\.png$/i.test(name));
   const edits = ctx.archives.map(() => new Map()), seen = new Set(), skipped = [];
   const parts = new Map();
   for (const character of ctx.characters.values()) {
@@ -1887,6 +1914,10 @@ async function showRomStage(message) {
 }
 async function loadRom(file, stayOnDevice = false) {
   if (romLoading.open || warnDeviceWrite()) return false;
+  if (file.size > FL.FLASH_SIZE) {
+    toast(t('notRom', { e: t('The flash image is larger than 16 MiB.') }), true);
+    return false;
+  }
   $('romLoadingFile').textContent = file.name;
   $('romLoadingStage').textContent = t("Reading the ROM file…");
   romLoading.showModal();
@@ -1911,7 +1942,13 @@ async function loadRom(file, stayOnDevice = false) {
 async function openRomWorkspace(buf, filename, stayOnDevice) {
   try {
     const lab = ML.openRom(buf, C, VIS);
-    if (lab) { await showRomStage(t("Preparing the My Lab workspace…")); showMyLabRom(lab, filename); if (!stayOnDevice) showDestination('workspace', true); return true; }
+    if (lab) {
+      await showRomStage(t("Preparing the My Lab workspace…"));
+      await Promise.all([loadMyLabMenu(), I18n.loadFeature('textConversion').catch(() => {})]);
+      showMyLabRom(lab, filename);
+      if (!stayOnDevice) showDestination('workspace', true);
+      return true;
+    }
   } catch (e) { toast(t('notRom', { e: em(e) }), true); return; }
   if (F.isClean(buf) || F.appKind(buf)) {
     toast(t("This ROM contains a legacy emulator or game program that this ParaLab build does not support. Use an unmodified Paradise ROM."), true);
@@ -1923,6 +1960,7 @@ async function openRomWorkspace(buf, filename, stayOnDevice) {
   if (clean) { const ed = F.edition(buf); ctx = { rom: buf, entries: [], files: [], groups: [], edition: ed ? (FL.EDITIONS[ed.id] || ed.id) : '?', editionId: ed?.id, limit: 0, clean: true }; }
   else try { ctx = C.openRom(buf); } catch (e) { toast(t('notRom', { e: em(e) }), true); return; }
   await showRomStage(t("Preparing the Paradise workspace…"));
+  await I18n.loadFeature('textConversion').catch(() => {});
   closeDrawer();
   ctx.sourceRom = buf;
   if (!stayOnDevice) showDestination('workspace', true);
@@ -2122,11 +2160,16 @@ function renderInfo() {
   const ctx = state.ctx; if (!ctx) return;
   $('paradiseAssetUsage').hidden = !!ctx.clean;
   const edition = workspaceEdition(ctx);
-  if (ctx.clean) { $('info').innerHTML = ''; const s = document.createElement('span'); s.innerHTML = t('edition') + ': <b></b>'; s.lastChild.textContent = edition + ' · ' + t('cleanOn'); markEdition(s.lastChild, edition, romEditionKey(ctx.editionId)); $('info').appendChild(s); renderPlan(); return; }
+  if (ctx.clean) { $('info').innerHTML = ''; const s = document.createElement('span'); s.append(t('edition') + ': ', document.createElement('b')); s.lastChild.textContent = edition + ' · ' + t('cleanOn'); markEdition(s.lastChild, edition, romEditionKey(ctx.editionId)); $('info').appendChild(s); renderPlan(); return; }
   const end = estimateEnd(), total = ctx.limit - C.ASSET_BASE, used = end - C.ASSET_BASE, free = ctx.limit - end;
   const pct = Math.min(100, used / total * 100);
   $('info').innerHTML = '';
-  const add = (label, html) => { const s = document.createElement('span'); s.innerHTML = label + ': <b>' + html + '</b>'; $('info').appendChild(s); };
+  const add = (label, value) => {
+    const s = document.createElement('span'), b = document.createElement('b');
+    b.textContent = String(value);
+    s.append(label + ': ', b);
+    $('info').appendChild(s);
+  };
   add(t('edition'), edition);
   markEdition($('info').querySelector('b'), edition, romEditionKey(ctx.editionId));
   add(t('sprites'), ctx.entries.length); add(t('figures'), ctx.groups.length); add(t('changed'), state.changed.size);
@@ -2357,21 +2400,33 @@ function parseName(name) {
   return { kind: /sprite/i.test(m[1]) ? 'spr' : 'fig', idx: +m[2] };
 }
 async function uploadFiles(files) {
-  const items = [];
-  for (const f of files) {
-    if (/\.zip$/i.test(f.name)) {
-      const z = await C.zipRead(new Uint8Array(await f.arrayBuffer()), inflateRaw);
-      for (const e of z) items.push({ name: e.name, blob: new Blob([e.data], { type: 'image/png' }) });
-    } else items.push({ name: f.name, blob: f });
+  let ok = 0;
+  const skip = [];
+  async function apply(name, blob) {
+    const target = parseName(name);
+    if (!target || (target.kind === 'fig' ? !state.ctx.groups.includes(target.idx) : target.idx >= state.ctx.entries.length)) {
+      if (/\.png$/i.test(name)) skip.push(name.split('/').pop());
+      return;
+    }
+    try {
+      applySheet(target.kind, target.idx, await decodePng(blob));
+      ok++;
+      refreshTile(target.kind, target.idx);
+    } catch (error) { skip.push(t('wrongSize', { f: name.split('/').pop(), e: em(error) })); }
   }
-  let ok = 0; const skip = [];
-  for (const it of items) {
-    const p = parseName(it.name);
-    if (!p) { if (/\.png$/i.test(it.name)) skip.push(it.name.split('/').pop()); continue; }
-    if (p.kind === 'fig' && !state.ctx.groups.includes(p.idx)) { skip.push(it.name.split('/').pop()); continue; }
-    if (p.kind === 'spr' && !(p.idx >= 0 && p.idx < state.ctx.entries.length)) { skip.push(it.name.split('/').pop()); continue; }
-    try { applySheet(p.kind, p.idx, await decodePng(it.blob)); ok++; refreshTile(p.kind, p.idx); }
-    catch (e) { skip.push(t('wrongSize', { f: it.name.split('/').pop(), e: em(e) })); }
+  for (const file of files) {
+    if (!/\.zip$/i.test(file.name)) await apply(file.name, file);
+    else {
+      try {
+        const entries = await readZipFile(file, name => {
+          if (!/\.png$/i.test(name)) return false;
+          if (parseName(name)) return true;
+          skip.push(name.split('/').pop());
+          return false;
+        });
+        for (const { name, data } of entries) await apply(name, new Blob([data], { type: 'image/png' }));
+      } catch (error) { skip.push(file.name + ' · ' + em(error)); }
+    }
   }
   if (!ok && !skip.length) toast(t('upNone'), true);
   else toast(t('upOk', { n: ok }) + (skip.length ? '\n' + t('upSkip', { list: skip.slice(0, 6).join(', ') + (skip.length > 6 ? ' …' : '') }) : ''), skip.length > 0 && !ok);
@@ -2422,7 +2477,7 @@ $('fileField').onchange = (e) => {
   const file = e.target.files[0]; e.target.value = ''; if (!file) return;
   busy(t("Importing Field"), async () => {
     const dst = state.fields.find((x) => String(x.type) === $('figField').value); if (!dst) return;
-    const z = await C.zipRead(new Uint8Array(await file.arrayBuffer()), inflateRaw);
+    const z = await readZipFile(file, name => /(^|\/)field\.json$|\.png$/i.test(name));
     const by = new Map(z.map((x) => [x.name.split('/').pop(), x.data]));
     let meta = null; try { meta = JSON.parse(new TextDecoder().decode(by.get('field.json'))); } catch (err) { meta = null; }
     if (!meta || meta.paramix !== 'field') { toast(t('fieldInBad'), true); return; }
@@ -3663,11 +3718,10 @@ $('fileDlc').onchange = async (e) => {
   // DLC_ZIP (1.7.2 test13): .zip files (as the VDPs come) bring their .jpg files; items for another device stay out
   const ents = [];
   for (const f of files) {
-    const d = new Uint8Array(await f.arrayBuffer());
-    if (DLC_ZIP && f.name.toLowerCase().endsWith('.zip')) {
-      try { for (const x of await C.zipRead(d, inflateRaw)) { const nm = x.name.split('/').pop(); if (/\.jpe?g$/i.test(nm)) ents.push({ name: nm, data: x.data, zip: true }); } }
+    if (DLC_ZIP && /\.zip$/i.test(f.name)) {
+      try { for (const x of await readZipFile(f, name => /\.jpe?g$/i.test(name))) ents.push({ name: x.name.split('/').pop(), data: x.data, zip: true }); }
       catch (err) { toast(t('dlcBad', { f: f.name, e: em(err) }), true); }
-    } else ents.push({ name: f.name, data: d });
+    } else ents.push({ name: f.name, data: new Uint8Array(await f.arrayBuffer()) });
   }
   for (const f of ents) {
     try {
@@ -3690,9 +3744,9 @@ $('fileT18Item').onchange = async (e) => {
   const recs = [];
   for (const f of files) {
     try {
-      const b = new Uint8Array(await f.arrayBuffer());
-      if (f.name.toLowerCase().endsWith('.zip')) { const z = await C.zipRead(b, inflateRaw); for (const x of z) recs.push(...E.t18iScan(x.data)); }
-      else recs.push(...E.t18iScan(b));
+      if (/\.zip$/i.test(f.name)) {
+        for (const x of await readZipFile(f)) recs.push(...E.t18iScan(x.data));
+      } else recs.push(...E.t18iScan(new Uint8Array(await f.arrayBuffer())));
     } catch (err) { toast(t('dlcBad', { f: f.name, e: em(err) }), true); }
   }
   if (!recs.length) { toast(t('t18ItemsNone'), true); return; }
@@ -3709,9 +3763,10 @@ $('fileT18Pic').onchange = async (e) => {
   const files = [...e.target.files]; e.target.value = ''; if (!files.length) return;
   const ents = [];
   for (const f of files) {
-    const b = new Uint8Array(await f.arrayBuffer());
-    if (f.name.toLowerCase().endsWith('.zip')) { try { for (const x of await C.zipRead(b, inflateRaw)) ents.push({ name: x.name.split('/').pop(), data: x.data }); } catch (err) { toast(t('dlcBad', { f: f.name, e: em(err) }), true); } }
-    else ents.push({ name: f.name, data: b });
+    if (/\.zip$/i.test(f.name)) {
+      try { for (const x of await readZipFile(f, name => /\.(png|json)$/i.test(name))) ents.push({ name: x.name.split('/').pop(), data: x.data }); }
+      catch (err) { toast(t('dlcBad', { f: f.name, e: em(err) }), true); }
+    } else ents.push({ name: f.name, data: new Uint8Array(await f.arrayBuffer()) });
   }
   const byImg = new Map();   // the Android set: erwachsen.json names every picture
   // English firmwares (Param block at 0xF800D864) take the pictures of the English ones first, the others the Japanese ones
@@ -3886,9 +3941,10 @@ function renderPm() {
 async function pmFiles(files) {
   const out = [];
   for (const f of files) {
-    const b = new Uint8Array(await f.arrayBuffer());
-    if (/\.zip$/i.test(f.name)) { try { for (const z of await C.zipRead(b, inflateRaw)) { const nm = z.name.split('/').pop(); if (nm) out.push({ name: nm, data: z.data }); } } catch (err) { toast(t('dlcBad', { f: f.name, e: em(err) }), true); } }
-    else out.push({ name: f.name, data: b });
+    if (/\.zip$/i.test(f.name)) {
+      try { for (const z of await readZipFile(f)) out.push({ name: z.name.split('/').pop(), data: z.data }); }
+      catch (err) { toast(t('dlcBad', { f: f.name, e: em(err) }), true); }
+    } else out.push({ name: f.name, data: new Uint8Array(await f.arrayBuffer()) });
   }
   return out;
 }
@@ -4801,7 +4857,7 @@ async function composeRom({ deferResidentBanks = false, confirmResidentFallback 
   const image = new Uint8Array(prepared.rom);
   for (const { original, edited } of state.labItemEdits.values()) {
     if (!matchingBytes(image, original)) {
-      toast(t("The ROM rebuild changed the Lab Item at {v1}. Export that ARC2 separately.", { v1: labItemAddress(original.address) }), true);
+      toast(t("The ROM rebuild changed the Lab Item at {v1}. Export that ARC separately.", { v1: labItemAddress(original.address) }), true);
       return null;
     }
     image.set(edited.bytes, edited.address);
@@ -7034,7 +7090,6 @@ const initialRemoteInvite = window.ParaLabPlaydate.invite;
 const remotePlaydate = {
   relay: __PLAYDATE_RELAY_URL__,
   invite: null,
-  checkedInvite: null,
   session: null,
   status: '',
   trace: null,
@@ -7070,7 +7125,10 @@ const remoteStatus = {
   opening: 'Opening the USB adapter…',
   connecting: 'Connecting to the relay…',
   verifying: 'Complete verification to create a room.',
+  verifyingJoin: 'Complete verification to join the room.',
   challenge: 'Verification could not be completed. Try creating a room again.',
+  joinChallenge: 'Verification could not be completed. Try joining the room again.',
+  blocked: 'The other device sent data that Remote Connection does not forward. The room was closed.',
   waiting: 'Waiting for the other player.',
   ready: 'Both players are ready. Choose the same connection activity on both devices, then follow the device prompts.',
   lost: 'Remote connection ended. Create or join a room to try again.',
@@ -7099,7 +7157,8 @@ const remoteCodeDivider = document.createElement('span');
 remoteCodeDivider.className = 'remote-code-divider';
 remoteCodeDivider.textContent = '–';
 remoteCodeDivider.setAttribute('aria-hidden', 'true');
-const remoteCodeFields = Array.from({ length: 10 }, (_, index) => {
+const remoteCodeLength = 8;
+const remoteCodeFields = Array.from({ length: remoteCodeLength }, (_, index) => {
   const field = document.createElement('input');
   field.type = 'text';
   field.autocomplete = index ? 'off' : 'one-time-code';
@@ -7130,8 +7189,6 @@ const remoteCodeFields = Array.from({ length: 10 }, (_, index) => {
   remoteCode.append(field);
   return field;
 });
-let remoteCodeLength = 8;
-
 function renderRemoteCodeFields() {
   const label = t('Pairing Code');
   remoteCodeFields.forEach((field, index) => {
@@ -7146,8 +7203,7 @@ function normalizeRemoteCode(value) {
   return value.normalize('NFKC').toUpperCase().replace(/[\s\u2010-\u2015-]/g, '');
 }
 function validRemoteCode(code) {
-  return /^[3479ACDEFHJKMNPQRTUVWXY]{8}$/.test(code) ||
-    /^[0-9A-HJKMNP-TV-Z]{10}$/.test(code.replaceAll('O', '0').replace(/[IL]/g, '1'));
+  return /^[3479ACDEFHJKMNPQRTUVWXY]{8}$/.test(code);
 }
 function formatRemoteCode(code) {
   const half = code.length / 2;
@@ -7155,7 +7211,6 @@ function formatRemoteCode(code) {
 }
 function writeRemoteCode(value) {
   const code = normalizeRemoteCode(value);
-  remoteCodeLength = code.length > 8 ? 10 : 8;
   remoteCodeFields.forEach((field, index) => { field.value = code[index] || ''; });
   remoteCodeFields[0].setCustomValidity('');
   renderRemoteCodeFields();
@@ -7163,14 +7218,10 @@ function writeRemoteCode(value) {
 function enterRemoteCode(value, index) {
   const code = normalizeRemoteCode(value);
   remoteCodeFields[0].setCustomValidity('');
-  if ([8, 10].includes(code.length)) {
+  if (code.length === remoteCodeLength) {
     writeRemoteCode(code);
     remoteCodeFields[remoteCodeLength - 1].focus();
     return;
-  }
-  if (index + code.length > remoteCodeLength) {
-    remoteCodeLength = 10;
-    renderRemoteCodeFields();
   }
   const count = Math.min(code.length, remoteCodeLength - index);
   if (!count) remoteCodeFields[index].value = '';
@@ -7246,11 +7297,7 @@ function renderRemotePlaydate() {
   renderRemotePlaydateStats();
   renderRemotePlaydateTrace();
   renderRemotePlaydateFindings();
-  if (!session && invited && !unavailable && !busy && !$('remoteConnection').hidden &&
-      remotePlaydate.checkedInvite !== invite) {
-    remotePlaydate.checkedInvite = invite;
-    void autoJoinRemotePlaydate(invite);
-  }
+
 }
 
 function renderRemotePlaydateEditions() {
@@ -7274,7 +7321,7 @@ function renderRemotePlaydateFindings() {
     t('Protocol type {type}', { type: visHex(kind, 1) });
   const items = $('remotePlaydateItems');
   items.hidden = !findings.items.size;
-  items.replaceChildren(...Array.from(findings.items.values(), ({ side, id, item, mail }) => {
+  items.replaceChildren(...Array.from(findings.items.values(), ({ side, id, item }) => {
     const entry = document.createElement('li');
     const icon = document.createElement('span'), content = document.createElement('div');
     const row = GIFT_BY_ID.get(id)?.row;
@@ -7296,12 +7343,11 @@ function renderRemotePlaydateFindings() {
       const known = catalog?.items.some(candidate => candidate.id === id);
       const detail = document.createElement('p');
       detail.textContent = t(known ? 'In the Lab Item catalog' : catalog ? 'Missing from the Lab Item catalog' : 'Lab Item catalog not available');
-      if (mail) detail.append(' · ' + t(mail));
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'btn small';
-      button.textContent = t('Export ARC2');
-      button.onclick = () => download(item.bytes, 'lab-item-' + id + '.arc2');
+      button.textContent = t('Export ARC');
+      button.onclick = () => download(item.bytes, 'lab-item-' + id + '.ARC');
       content.append(detail, button);
     } else if (row && id) {
       const facts = document.createElement('dl');
@@ -7365,7 +7411,7 @@ function inspectRemotePlaydatePacket(session, { side, kind, payload, romType }) 
   if (!payload || findings.items.size >= 32) return;
   const item = kind === 3 ? LI.forTransfer(payload, C) : null;
   if (kind === 3 && !item) {
-    trace.add('DOWNLOAD', undefined, 'No valid Lab Item ARC2');
+    trace.add('DOWNLOAD', undefined, 'No valid Lab Item ARC');
     return;
   }
   const id = item ? item.id : payload[0] | payload[1] << 8;
@@ -7375,23 +7421,8 @@ function inspectRemotePlaydatePacket(session, { side, kind, payload, romType }) 
   findings.items.set(key, discovery);
   trace.add(item ? 'LAB ITEM' : 'GIFT', undefined, '#' + id + (side === 0 ? ' from local device' : ' from other device'));
   renderRemotePlaydateFindings();
-  void Promise.resolve(loadDeviceCatalog(item ? 'lab' : 'gift')).then(async () => {
-    if (remotePlaydate.findings !== findings) return;
-    renderRemotePlaydateFindings();
-    const catalog = deviceCatalogs.lab.data;
-    if (!item || side !== 1 || !catalog || catalog.items.some(candidate => candidate.id === id)) return;
-    const result = await session.reportDiscovery(item.bytes).catch(() => 'unavailable');
-    trace.add('ARC2 REPORT', undefined, '#' + id + ' ' + result);
-    discovery.mail = {
-      sent: 'ARC2 emailed',
-      duplicate: 'ARC2 already emailed',
-      limit: 'ARC2 mail limit reached',
-      known: '',
-    }[result] ?? 'ARC2 email unavailable';
-    if (remotePlaydate.findings === findings) {
-      renderRemotePlaydateFindings();
-      renderRemotePlaydateTrace();
-    }
+  void Promise.resolve(loadDeviceCatalog(item ? 'lab' : 'gift')).then(() => {
+    if (remotePlaydate.findings === findings) renderRemotePlaydateFindings();
   });
 }
 
@@ -7458,6 +7489,9 @@ async function stopRemotePlaydate(status, { resetAt, navigating = false } = {}) 
   clearTimeout(session.timeout);
   clearInterval(session.heartbeat);
   clearInterval(session.statsTimer);
+  const stats = session.bridge?.stats;
+  if (remoteUartDebug && stats) session.trace.add('UART WINDOW PEAK', undefined,
+    stats.peakInFlightUart + ' B in flight · ' + stats.peakQueuedUart + ' B queued for USB');
   session.trace.add('SESSION END', undefined, status);
   session.bridge?.stop();
   session.bridge = null;
@@ -7491,7 +7525,7 @@ async function relayStatus(url, signal, options) {
   if (!result.ok) {
     if ([403, 429, 503].includes(result.status)) {
       const detail = await result.json().catch(() => null);
-      if (['setup', 'challenge', 'preview', 'quota', 'quotaBusy', 'quotaStale'].includes(detail?.code)) {
+      if (['setup', 'challenge', 'preview', 'unauthorized', 'quota', 'quotaBusy', 'quotaStale'].includes(detail?.code)) {
         throw Object.assign(new Error(detail.code), { resetAt: detail.resetAt });
       }
     }
@@ -7518,20 +7552,20 @@ function loadRemoteVerification() {
   return remoteVerificationScript;
 }
 
-async function verifyRemoteRoom(relay, signal) {
+async function verifyRemoteRoom(relay, signal, join = false) {
   const config = await relayStatus(relay + '/v1/rooms/config', signal);
   const { siteKey, localTest } = await config.json();
   if (!siteKey) throw new Error('setup');
   if (localTest && remoteLoopback && ['127.0.0.1', 'localhost', '[::1]'].includes(new URL(relay).hostname))
     return 'paralab-browser-' + crypto.randomUUID();
 
-  remotePlaydate.status = 'verifying';
+  remotePlaydate.status = join ? 'verifyingJoin' : 'verifying';
   renderRemotePlaydate();
   const container = $('remotePlaydateChallenge');
   let widget, timer, cancel;
   try {
     return await new Promise((resolve, reject) => {
-      const fail = () => reject(new Error('challenge'));
+      const fail = () => reject(new Error(join ? 'joinChallenge' : 'challenge'));
       cancel = fail;
       if (signal.aborted) return fail();
       signal.addEventListener('abort', cancel, { once: true });
@@ -7558,17 +7592,11 @@ async function verifyRemoteRoom(relay, signal) {
 
 function connectRemotePlaydate(session, room, token) {
   const url = new URL('/v1/rooms/' + room, remotePlaydate.relay);
-  session.reportDiscovery = async bytes => {
-    const result = await relayFetch(url.href + '/discoveries', session.abort.signal, {
-      method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/octet-stream' },
-      body: bytes,
-    });
-    const { code } = await result.json();
-    return ['sent', 'duplicate', 'limit', 'known', 'setup', 'unavailable'].includes(code) ? code : 'unavailable';
-  };
   const socketUrl = new URL(url);
   socketUrl.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
-  const socket = session.socket = new WebSocket(socketUrl);
+  const protocols = ['paralab-v2', token];
+  if (remotePreviewKey) protocols.push(remotePreviewKey);
+  const socket = session.socket = new WebSocket(socketUrl, protocols);
   const codec = window.ParaLabPlaydate.supportedCodec();
   socket.binaryType = 'arraybuffer';
   const fail = (status, resetAt) => { if (remotePlaydate.session === session) void stopRemotePlaydate(status, { resetAt }); };
@@ -7577,7 +7605,7 @@ function connectRemotePlaydate(session, room, token) {
     socket.onopen = null;
     if (!session.stopping) {
       session.trace.add('WS OPEN');
-      try { socket.send(JSON.stringify({ type: 'auth', token, codec, preview: remotePreviewKey || undefined })); } catch { fail('lost'); }
+      try { socket.send(JSON.stringify({ type: 'start', codec })); } catch { fail('lost'); }
     }
   };
   socket.onclose = async event => {
@@ -7585,9 +7613,9 @@ function connectRemotePlaydate(session, room, token) {
     session.trace.add('WS CLOSE', undefined, String(event.code));
     const message = { 4001: 'unauthorized', 4002: 'occupied', 4003: 'lost', 4004: 'buffer', 4005: 'expired', 4006: 'limit', 4007: 'preview', 4008: 'quota', 4009: 'quotaBusy', 4011: 'quotaStale' }[event.code];
     if (message || session.authorized) return fail(message || 'lost');
-    // The upgrade status is unavailable through WebSocket. A credential-free probe can report limits.
-    try { await relayStatus(url, session.abort.signal); fail('unavailable'); }
-    catch (error) { fail(['limit', 'setup', 'preview'].includes(error.message) ? error.message : 'unavailable'); }
+    // The upgrade status is unavailable through WebSocket. Probe with the same room credential.
+    try { await relayStatus(url, session.abort.signal, { headers: { Authorization: 'Bearer ' + token } }); fail('unavailable'); }
+    catch (error) { fail(['limit', 'setup', 'preview', 'unauthorized'].includes(error.message) ? error.message : 'unavailable'); }
   };
   socket.onerror = () => { if (!session.stopping) session.trace.add('WS ERROR'); };
   const ping = () => {
@@ -7612,6 +7640,7 @@ function connectRemotePlaydate(session, room, token) {
     let control;
     try { control = JSON.parse(event.data); } catch { fail('unavailable'); return; }
     if (['quota', 'quotaBusy', 'quotaStale'].includes(control.type)) return fail(control.type, control.resetAt);
+    if (control.type === 'credit') { session.bridge?.credit(control); return; }
     if (control.type === 'pong' && control.id === session.ping) {
       session.rtt = Math.round(performance.now() - session.ping);
       session.trace.add('RELAY RTT', undefined, session.rtt + ' ms');
@@ -7638,7 +7667,12 @@ function connectRemotePlaydate(session, room, token) {
         writeRemoteCode('');
         const agreed = control.codec === codec ? codec : undefined;
         if (agreed) session.trace.add('RELAY CODEC', undefined, agreed);
-        session.bridge = window.ParaLabPlaydate.bridge(socket, session.io, fail, undefined, session.trace, agreed);
+        const key = visKey();
+        const guard = window.ParaLabPlaydate.createUartGuard({
+          decrypt: (nonce, data) => VIS.crypt(nonce, key, data),
+          blockedPayload: FL.buildPdlo(new Uint8Array(0)).slice(0, 4),
+        });
+        session.bridge = window.ParaLabPlaydate.bridge(socket, session.io, fail, undefined, session.trace, agreed, guard);
         session.io.onData = session.bridge.feed;
       }
     }
@@ -7655,23 +7689,7 @@ function acceptRemotePlaydateInvite(invite) {
   showDestination('remote');
 }
 
-async function autoJoinRemotePlaydate(invite) {
-  let ports;
-  try {
-    // Web Serial requires a user gesture to show the picker for new or ambiguous adapters.
-    ports = selectedDevicePort ? [selectedDevicePort] : await navigator.serial.getPorts();
-  } catch {
-    return;
-  }
-  if (remotePlaydate.invite !== invite) return;
-  if (remotePlaydateBusy() || $('remoteConnection').hidden) {
-    remotePlaydate.checkedInvite = null;
-    return;
-  }
-  if (ports.length === 1) void startRemotePlaydate(true, ports[0]);
-}
-
-async function startRemotePlaydate(join, authorizedPort) {
+async function startRemotePlaydate(join) {
   if (remotePlaydate.session || remotePlaydateBusy() || !remotePlaydate.relay || !navigator.serial) return;
   const { invite, relay } = remotePlaydate;
   const code = join && !invite?.token ? normalizeRemoteCode(remoteCodeFields.slice(0, remoteCodeLength).map(field => field.value).join('')) : '';
@@ -7718,7 +7736,7 @@ async function startRemotePlaydate(join, authorizedPort) {
   visRender();
   try {
     session.opening = (async () => {
-      const port = authorizedPort || await getDevicePort();
+      const port = await getDevicePort();
       if (session.stopping) return;
       session.io = await openDevicePort(port, { raw: true });
       if (session.stopping) return;
@@ -7743,7 +7761,12 @@ async function startRemotePlaydate(join, authorizedPort) {
   try {
     if (join && invite?.token) connectRemotePlaydate(session, invite.room, invite.token);
     else if (join) {
-      const result = await relayStatus(relay + '/v1/join', session.abort.signal, { method: 'POST', body: code });
+      const challenge = await verifyRemoteRoom(relay, session.abort.signal, true);
+      remotePlaydate.status = 'connecting';
+      renderRemotePlaydate();
+      const result = await relayStatus(relay + '/v1/join', session.abort.signal, {
+        method: 'POST', body: JSON.stringify({ code, challenge }),
+      });
       const { room, guest } = await result.json();
       if (!session.stopping) connectRemotePlaydate(session, room, guest);
     } else {
@@ -7764,7 +7787,8 @@ async function startRemotePlaydate(join, authorizedPort) {
       if (!session.stopping) connectRemotePlaydate(session, room, host);
     }
   } catch (error) {
-    if (!session.stopping) void stopRemotePlaydate(Object.hasOwn(remoteStatus, error.message) ? error.message : 'unavailable', error);
+    const status = join && error.message === 'challenge' ? 'joinChallenge' : error.message;
+    if (!session.stopping) void stopRemotePlaydate(Object.hasOwn(remoteStatus, status) ? status : 'unavailable', error);
   }
 }
 
@@ -8232,8 +8256,11 @@ function setLabItemPrices(buyId, sellId, buy, sell) {
   $(sellId).value = sell;
 }
 
+const catalogUpdated = 'ParaLab was updated. Reload the page to load the catalog.';
 async function catalogResponse(file) {
-  const response = await fetch(CATALOG_CONFIG.base + file);
+  const response = await fetch(CATALOG_CONFIG.base + (CATALOG_CONFIG.files?.[file] ?? file));
+  // An open page can name files that a newer release no longer publishes.
+  if (response.status === 404) throw Object.assign(new Error(t(catalogUpdated)), { updated: true });
   if (!response.ok) throw new Error('Catalog file unavailable (' + response.status + ').');
   return response;
 }
@@ -8261,10 +8288,10 @@ function loadDeviceCatalog(kind) {
       for (const [tile, row] of catalog.items.entries()) GIFT_BY_ID.set(row[0], { row, tile });
       renderGiftChoices();
     } else renderLabItemCatalog();
-    status.textContent = kind === 'lab' && !catalog.items.length ? t("Open an ARC2 file or folder to add Lab Items.") : '';
-  }).catch(() => {
+    status.textContent = kind === 'lab' && !catalog.items.length ? t("Open an ARC file or folder to add Lab Items.") : '';
+  }).catch(error => {
     state.data = null;
-    status.textContent = t("Could not load the catalog.");
+    status.textContent = error?.updated ? t(catalogUpdated) : t("Could not load the catalog.");
     retry.hidden = false;
   }).finally(() => {
     state.pending = null;
@@ -8439,7 +8466,7 @@ function renderLabItemCatalog() {
 async function readCatalogLabItem(source) {
   let bytes;
   try {
-    if (CATALOG_CONFIG.base) bytes = new Uint8Array(await (await catalogResponse(source.key + '.arc2')).arrayBuffer());
+    if (CATALOG_CONFIG.base) bytes = new Uint8Array(await (await catalogResponse(source.key + '.ARC')).arrayBuffer());
     else {
       const compressed = Uint8Array.from(atob(CATALOG_CONFIG.payloads[source.key]), character => character.charCodeAt(0));
       bytes = await inflateRaw(compressed);
@@ -8712,23 +8739,24 @@ async function loadTransferItem(source) {
   if (!source || VS.io || VS.opening) return;
   const request = ++itemTransfer.request;
   const filename = source.filename || source.name;
-  itemTransfer.selection = source.bytes || source.key ? source : null;
+  const hasBytes = source.bytes instanceof Uint8Array;
+  itemTransfer.selection = hasBytes || source.key ? source : null;
   itemTransfer.item = null;
   itemTransfer.loading = true;
   $('itemEditor').hidden = true;
-  $('itemEditorStatus').textContent = source.bytes ? '' : t("Reading ARC2…");
+  $('itemEditorStatus').textContent = hasBytes ? '' : t("Reading ARC…");
   $('itemProgress').hidden = true;
   visStat('', 'item');
   visRender();
   try {
     let item = source;
     if (source.key) item = await readCatalogLabItem(source);
-    else if (!source.bytes) {
-      if (source.size !== LI.SIZE) throw new Error('Choose a 16 KiB Lab Item ARC2 file.');
+    else if (!hasBytes) {
+      if (source.size !== LI.SIZE) throw new Error('Choose a 16 KiB Lab Item ARC file.');
       item = parseTransferItem(new Uint8Array(await source.arrayBuffer()), filename, 'import');
     }
     if (request !== itemTransfer.request) return;
-    if (!item) throw new Error('This file is not a supported Lab Item ARC2. Check its structure and checksum.');
+    if (!item) throw new Error('This file is not a supported Lab Item ARC. Check its structure and checksum.');
     renderTransferItemName(item);
     renderLabItemPictures($('itemPreview'), item, replaceTransferItemPicture);
     $('itemPreview').hidden = false;
@@ -8891,7 +8919,7 @@ $('itemImport').onchange = event => {
 };
 $('itemFolder').onchange = async event => {
   const request = ++itemTransfer.folderRequest;
-  const files = Array.from(event.target.files).filter(file => file.size === LI.SIZE && /\.(arc2|bin)$/i.test(file.name));
+  const files = Array.from(event.target.files).filter(file => file.size === LI.SIZE && /\.(arc2?|bin)$/i.test(file.name));
   event.target.value = '';
   files.sort((a, b) => b.lastModified - a.lastModified || a.name.localeCompare(b.name, undefined, { numeric: true }));
   const [, parsed] = await Promise.all([loadDeviceCatalog('lab'), Promise.allSettled(files.map(async file =>
@@ -8928,7 +8956,7 @@ $('btnItemReset').onclick = () => {
 };
 $('btnItemExport').onclick = () => {
   const item = labItemTransferBytes();
-  download(item.bytes, item.filename.replace(/\.(arc2|bin)$/i, '') + '-copy.arc2');
+  download(item.bytes, item.filename.replace(/\.(arc2?|bin)$/i, '') + '-copy.ARC');
 };
 
 const PL_HINT = true;
@@ -9006,6 +9034,7 @@ async function upgradeFlashTool(device) {
   try {
     await busy(t('flashUpgradeTitle'), async progress => {
       progress('flashInspectBoot');
+      if (myLab || ported) await loadMyLabMenu();
       const app = myLab || ported ? MLM.flashToolBinary(ported) : FL.embedded();
       update = await device.planFlashToolUpdate?.(app, F.embedded()?.stub, progress);
       if (update || (!myLab && !ported)) header = update?.boot ?? await device.crc(0, 0x1000);
@@ -9829,7 +9858,7 @@ const T18_PART = [[0x290000, 0, 0x570000], [0x220000, 0, 0x5E0000], [0x220010, 1
 async function t18Part(g) {
   for (const [n, skip, at] of T18_PART) if (g.length === n) return { data: g.subarray(skip), at };
   if (g.length > 22 && g[0] === 0x50 && g[1] === 0x4B) {
-    try { const z = await C.zipRead(g, inflateRaw); const fl = z.find((x) => x.name === 'flash.bin' && x.data.length === 0x800000); if (fl) return { data: fl.data.subarray(0x570000), at: 0x570000 }; } catch (err) {}
+    try { const z = await C.zipRead(g, inflateRaw, undefined, name => name === 'flash.bin'); const fl = z.find((x) => x.name === 'flash.bin' && x.data.length === 0x800000); if (fl) return { data: fl.data.subarray(0x570000), at: 0x570000 }; } catch (err) {}
   }
   return null;
 }
@@ -9846,6 +9875,7 @@ function progDev(p) {
 }
 $('fileEmuSav').onchange = async (e) => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  if (f.size > C.zipLimits.bytes) { toast(t('ZIP exceeds the import limit.'), true); return; }
   let g = new Uint8Array(await f.arrayBuffer()), p = saveProg();
   let part = null;
   if (SAVE_PICK) {
