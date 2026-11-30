@@ -3,6 +3,9 @@
 #define LAB_SAVE_FIRST 0xDFB000u
 #define LAB_SAVE_PAGES 5u
 #define LAB_POINTS 0x80u
+#define LAB_POINTS_OPTION 0xFD0u
+#define LAB_POINTS_MARK 0x4B4C5450u
+#define LAB_POINTS_GUARD 0x19D1C0u
 #define LAB_LEVEL 0x8Au
 #define LAB_ITEM_IDS 0x8Cu
 #define LAB_ITEM_COUNTS 0x21Cu
@@ -182,12 +185,28 @@ static void lab_name(u32 text_id,u32 fallback,char *out){
   utoa_(fallback,out+1);
 }
 
+static int lab_points_lock_supported(void){
+  return rd32(LAB_POINTS_GUARD)==0x68124A09u &&
+         rd32(LAB_POINTS_GUARD+0x2Cu)==LAB_POINTS_MARK;
+}
+static int lab_points_row(u32 i,char *name,char *right,u16 *col){
+  if(i<3u) return points_row(i,name,right,col);
+  lab_copy_label(name,"POINTS NEVER DROP");
+  return lab_u32(LAB_POINTS_OPTION)==LAB_POINTS_MARK?ROW_CHECKED:ROW_UNCHECKED;
+}
 static void lab_points_menu(void){
   u32 cursor=0;
+  int supported=lab_points_lock_supported();
   for(;;){
-    int choice=lab_select("GOTCHI POINTS",3,cursor,points_row);
+    int choice=lab_select("GOTCHI POINTS",supported?4u:3u,cursor,lab_points_row);
     if(choice<0) return;
     cursor=(u32)choice;
+    int locked=supported && lab_u32(LAB_POINTS_OPTION)==LAB_POINTS_MARK;
+    if(choice==3){
+      lab_put32(LAB_POINTS_OPTION,locked?0u:LAB_POINTS_MARK);
+      lab_save("POINTS SETTING SAVED");
+      continue;
+    }
     u32 current=lab_u32(LAB_POINTS), value=choice==0?99999u:0u;
     if(choice==2){
       u32 rest=current>99999u?99999u:current;
@@ -215,6 +234,7 @@ static void lab_points_menu(void){
       for(u32 i=0;i<5;i++) value=value*10u+digits[i];
     }
     if(value==current) continue;
+    if(locked && value<current){ message("POINTS NEVER DROP","",""); continue; }
     rect(0,0,FELD_SCREEN_W,FELD_SCREEN_H,BG);
     ctext(24,"SET GOTCHI POINTS TO",WHITE,1);
     char amount[8]; utoa_(value,amount); ctext(44,amount,value?GOLD:ORANGE,2);
@@ -630,7 +650,7 @@ static void lab_items_menu(void){
 static void lab_main_menu(void){
   const char *const names[]={"SAVES","ITEMS","POINTS","GARDEN","PROGRESS","FLASH TOOL","ABOUT"};
   const u16 colors[]={GOLD,PINK,GOLD,RGB(120,220,120),PROGRESS_COLOR,ORANGE,ABOUT_COLOR};
-  int assets=lab_assets(), flash=flash_tool_header(FT_BASE);
+  int assets=lab_assets(), flash=flash_tool_present();
   if(!lab_garden_recover()) message("PENDING GARDEN SAVE","COULD NOT RESUME","");
   if(ls_pending()){
     ls_busy("RESUMING SAVE RESTORE");

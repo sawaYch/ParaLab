@@ -78,6 +78,9 @@ static const char menu_font_tag[]="PLFONT3";
 #define F_NEON_TRAVEL 0x20000u
 #define F_SINGLE_SLOT_TOYS 0x40000u
 #define F_EGG_HUNT 0x80000u
+#define F_POINTS_LOCK 0x100000u
+#define POINTS_LOCK_SAVE 0xFD2u
+#define POINTS_LOCK_ON 0xBAu
 #define HUNT_SAVE 0xFD0u
 #define HUNT_ON 0xA9u
 #define F_GAMEPLAY (F_NEON_TRAVEL|F_SINGLE_SLOT_TOYS|F_EGG_HUNT)
@@ -159,7 +162,7 @@ __attribute__((section(".plcfg"), used))
 #define CFG_VER 12
 #define CFG_TAIL , 0, 0, 0, 0x3256534Eu, {{0,0},{0,0}}
 volatile CFG_QUAL Cfg g_cfg = { FELD_MAGIC, CFG_VER, 0x830000u, 0x58000u, 3, 0xD4A000u, 0x1000000u, 0xD49000u, 0xB0000u,
-  F_FIELDS|F_BAG|F_EGG_HUNT, 0x70169E2Cu, 1, 4, 3, {1,2,3,0}, {"LAND","WATER","SKY",""},
+  F_FIELDS|F_BAG|F_EGG_HUNT|F_POINTS_LOCK, 0x70169E2Cu, 1, 4, 3, {1,2,3,0}, {"LAND","WATER","SKY",""},
   {0x5647u, 0x2BDFu, 0x7E9Fu, 0xFD45u},
   {{8,0x11,0},{16,0xc0,0},{17,0xa8,0},{168,1,0},{576,0x3f,0},{577,0x1f,0},{1856,1,0}},
   {{{4,0x0c,0},{170,2,0},{439,0,0}}, {{4,4,0},{170,1,0},{439,1,0}}, {{4,4,0},{170,1,0},{439,2,0}}},
@@ -286,6 +289,9 @@ static void utoa_(u32 v, char *s){ char t[12]; int n=0; do{ t[n++]=(char)('0'+v%
 #define PINK  RGB(255,120,200)
 #define ABOUT_COLOR RGB(135,205,255)
 #define PROGRESS_COLOR RGB(192,160,255)
+#define GAMEPLAY_COLOR RGB(255,135,115)
+#define SWITCH_COLOR RGB(120,240,140)
+#define ROW_SELECTED_COLOR RGB(60,60,110)
 
 static void menu_title(int y,const char *title){ centered_title(y,title,GREY); }
 
@@ -588,10 +594,10 @@ static void factory_page(u32 i, u8 *p){
 
 /* Persistent pages are enumerated in flash order. The edition ID and the
  * six-field rain/game assets between the native and resident ranges stay outside. */
-static u32 save_first(void){
+static __attribute__((noinline)) u32 save_first(void){
   return (g_cfg.flags & F_RESIDENT_BANKS) ? 0xD01000u : g_cfg.user_start;
 }
-static u32 save_end(void){
+static __attribute__((noinline)) u32 save_end(void){
   return (g_cfg.flags & F_RESIDENT_BANKS) ? 0xFF0000u : g_cfg.user_end;
 }
 static u32 save_next(u32 a){
@@ -1122,7 +1128,7 @@ static void field_switch2(u32 tgt, int has, u32 fld){
   done_screen(fname(fld), fcol(fld));
 }
 static void field_switch(u32 tgt, int has){ field_switch2(tgt, has, tgt); }
-static int field_confirm(u32 tgt, int has){
+static __attribute__((noinline)) int field_confirm(u32 tgt, int has){
   rect(0,0,FELD_SCREEN_W,FELD_SCREEN_H,BG);
   ctext(14,"SWITCH TO",WHITE,1);
   ctext(30,fname(tgt),fcol(tgt),2);
@@ -1561,7 +1567,7 @@ static u32 list_id(u32 i){ u32 o=g_cfg.list_off+2u*i; return g_set[o]|(g_set[o+1
 static void list_set(u32 i, u32 id){ u32 o=g_cfg.list_off+2u*i; g_set[o]=(u8)id; g_set[o+1]=(u8)(id>>8); }
 static u32 count_get(u32 i){ u8 b=g_set[g_cfg.count_off+i/2u]; return (i&1u) ? (b>>4) : (b&15u); }
 static void count_set(u32 i, u32 v){ u32 o=g_cfg.count_off+i/2u; u8 b=g_set[o]; g_set[o]=(u8)((i&1u) ? ((b&0x0F)|(v<<4)) : ((b&0xF0)|(v&15u))); }
-static int neon_bag(void){
+static __attribute__((noinline)) int neon_bag(void){
 #ifdef FELD_CLEAN
   return 0;
 #else
@@ -1671,7 +1677,7 @@ static void copy_xip(u32 a, u32 n){
 }
 static u32 pic_sum(u32 n){ u32 s=0; for(u32 i=0;i<n;i++) s+=g_pic[i]; s&=0xFFFFu; return s ? s : 1u; }
 #define EXT_MAGIC 0x54584550u   /* "PEXT": per item address, length, sum, first word of the picture */
-static void draw_item_pic(u32 id, int cx, int cy, int box){
+static __attribute__((noinline)) void draw_item_pic(u32 id, int cx, int cy, int box){
   int k=cat_find(id);
   if(!g_cfg.pack_off){ pic_code(cy,"NO PICS"); return; }
   if(k<0){ pic_code(cy,"P1"); return; }
@@ -1755,6 +1761,21 @@ static void draw_item_pic(u32 id, int cx, int cy, int box){
 }
 static const char *group_name(u32 id){ switch(id/1000u){ case 5: return "FOOD"; case 6: return "SNACKS"; case 7: return "TOYS"; case 8: return "GOODS"; default: return "OTHER"; } }
 
+static __attribute__((noinline)) void draw_checkbox(int y,int checked){
+  for(int i=0;i<2;i++){
+    int x=3+8*i, inner=x-i;
+    rect(x,y,x+1,y+6,GREY);
+    rect(inner,y,inner+2,y+1,GREY);
+    rect(inner,y+5,inner+2,y+6,GREY);
+  }
+  if(checked){
+    for(int i=0;i<5;i++){
+      int dy=(0x14E3u>>(3*i))&7u; /* Checkmark: down one pixel, then up three. */
+      rect(5+i,y+dy,6+i,y+dy+2,SWITCH_COLOR);
+    }
+  }
+}
+enum { ROW_TEXT=1, ROW_CHANGED, ROW_UNCHECKED, ROW_CHECKED };
 /* Draw a list: title, 10 rows from y=15, footer. */
 static void list_draw(const char *title, u32 n, u32 sel, u32 top, int (*row)(u32 i, char *name, char *right, u16 *col), const char *foot){
   rect(0,0,FELD_SCREEN_W,FELD_SCREEN_H,BG);
@@ -1762,12 +1783,17 @@ static void list_draw(const char *title, u32 n, u32 sel, u32 top, int (*row)(u32
   for(u32 r=0;r<10u && top+r<n;r++){
     u32 i=top+r; int y=15+(int)r*10;
     char nm[24], rt[8]; u16 c=WHITE; nm[0]=0; rt[0]=0;
-    row(i,nm,rt,&c);
-    if(i==sel) rect(0,y-1,FELD_SCREEN_W,y+8,RGB(60,60,110));
+    int status=row(i,nm,rt,&c);
+    if(i==sel) rect(0,y-1,FELD_SCREEN_W,y+8,ROW_SELECTED_COLOR);
+    if(status>=ROW_UNCHECKED){
+      draw_checkbox(y,status==ROW_CHECKED);
+      textn(19,y,nm,(FELD_SCREEN_W-22)/6,c,1);
+      continue;
+    }
     int rw=text_w(rt,1);
     int maxc = (FELD_SCREEN_W-6-rw)/6;
     textn(3,y,nm,maxc,c,1);
-    text(FELD_SCREEN_W-3-rw,y,rt,GREY,1);
+    text(FELD_SCREEN_W-3-rw,y,rt,status==ROW_CHANGED?SWITCH_COLOR:GREY,1);
   }
   if(n>10u){ int h=100*10/(int)n; if(h<6) h=6; int y=15+(int)(100-h)*(int)top/(int)(n-10u); rect(FELD_SCREEN_W-2,y,FELD_SCREEN_W,y+h,GREY); }
   ctext(118,foot,GREY,1);
@@ -1944,7 +1970,7 @@ static int bulk_confirm(const char *title,u32 changed,u32 count,int show_max,int
   ctext(96,"B APPLY",WHITE,1); ctext(110,"C CANCEL",GREY,1); show();
   return yes_no();
 }
-static void bulk_menu(int missing){
+static __attribute__((noinline)) void bulk_menu(int missing){
   u32 v=1u;
   int neon=neon_bag();
   const u32 hi=neon ? 10u : 15u;
@@ -2013,7 +2039,7 @@ static int save_changes_confirm(void){
   ctext(92,"B = YES",WHITE,1); ctext(106,"C = NO",GREY,1); show();
   return yes_no();
 }
-static void items_menu(void){
+static __attribute__((noinline)) void items_menu(void){
   if(set_check_msg()) return;
   g_dirty=0;
   u32 sel=0, top=0;
@@ -2045,6 +2071,16 @@ static void items_menu(void){
     }
   }
 }
+static int points_locked(void){
+  return (g_cfg.flags&F_POINTS_LOCK) && g_set[POINTS_LOCK_SAVE]==POINTS_LOCK_ON;
+}
+static int care_confirm(const char *title,const char *label);
+static void points_set(u32 value){
+  u32 current=money_get();
+  if(value<current && points_locked()){ message("POINTS NEVER DROP","",""); return; }
+  char amount[8]; utoa_(value,amount);
+  if(care_confirm("SET TAMAPOINTS TO",amount) && value!=current){ money_put(value); set_write("TAMAPOINTS SAVED"); }
+}
 static void points_edit(void){
   if(set_check_msg()) return;
   u32 v=money_get(); if(v>99999u) v=99999u;
@@ -2070,11 +2106,7 @@ static void points_edit(void){
       if(k==K_OK){
         if(pos<4){ pos++; break; }
         u32 nv=0; for(int i=0;i<5;i++) nv=nv*10u+dg[i];
-        if(nv==money_get()) return;
-        rect(0,0,FELD_SCREEN_W,FELD_SCREEN_H,BG); ctext(24,"SET TAMAPOINTS TO",WHITE,1);
-        char s[8]; utoa_(nv,s); ctext(44,s,GOLD,2); ctext(70,"YOU CAN KEEP EDITING",GREY,1);
-        ctext(92,"B = YES",WHITE,1); ctext(106,"C = NO",GREY,1); show();
-        if(yes_no()){ money_put(nv); set_write("TAMAPOINTS SAVED"); }
+        if(nv!=money_get()) points_set(nv);
         return;
       }
     }
@@ -2082,23 +2114,27 @@ static void points_edit(void){
 }
 
 static int points_row(u32 i,char *name,char *right,u16 *col){
-  const char *s=i==0 ? "SET MAX: 99999" : i==1 ? "SET ZERO: 0" : "EDIT AMOUNT"; int k=0;
-  while(s[k]){ name[k]=s[k]; k++; } name[k]=0; (void)right; *col=i==0?GOLD:i==1?ORANGE:WHITE; return 0;
+  static const char *const names[]={"SET MAX: 99999","SET ZERO: 0","EDIT AMOUNT","POINTS NEVER DROP"};
+  const char *s=names[i]; while((*name++=*s++)){}
+  (void)right; *col=i==0?GOLD:i==1?ORANGE:WHITE;
+  return i==3u?(points_locked()?ROW_CHECKED:ROW_UNCHECKED):ROW_TEXT;
 }
 static void points_menu(void){
   if(set_check_msg()) return;
-  u32 sel=0;
+  u32 sel=0, last=(g_cfg.flags&F_POINTS_LOCK)?3u:2u;
   for(;;){
-    list_draw("TAMAPOINTS",3,sel,0,points_row,"B OK   C BACK"); wait_release();
+    list_draw("TAMAPOINTS",last+1u,sel,0,points_row,"B OK   C BACK"); wait_release();
     int k=menu_key();
-    if(k==1 || k==K_A) sel=wrap_step(sel,k==K_A?1:g_step,0,2);
+    if(k==1 || k==K_A) sel=wrap_step(sel,k==K_A?1:g_step,0,last);
     if(k==K_BACK) return;
     if(k==K_OK){
+      if(sel==3u){
+        g_set[POINTS_LOCK_SAVE]=points_locked()?0u:POINTS_LOCK_ON;
+        set_commit();
+        continue;
+      }
       if(sel==2){ points_edit(); continue; }
-      u32 value=sel==0?99999u:0u;
-      rect(0,0,FELD_SCREEN_W,FELD_SCREEN_H,BG); ctext(24,"SET TAMAPOINTS TO",WHITE,1); ctext(44,sel==0?"99999":"0",sel==0?GOLD:ORANGE,2);
-      ctext(70,"YOU CAN KEEP EDITING",GREY,1); ctext(92,"B = YES",WHITE,1); ctext(106,"C = NO",GREY,1); show();
-      if(yes_no() && money_get()!=value){ money_put(value); set_write("TAMAPOINTS SAVED"); }
+      points_set(sel==0?99999u:0u);
       continue;
     }
   }
@@ -2114,7 +2150,7 @@ static int tama_ok(void){
          g_cfg.tama_off+0x20u<PAGE && g_cfg.level_off && g_cfg.level_off<PAGE;
 }
 static u32 lv_get(void){ return g_set[g_cfg.level_off] & 15u; }
-static u32 t_id(void){ u32 o=g_cfg.tama_off+4u; return g_set[o]|(g_set[o+1]<<8); }
+static __attribute__((noinline)) u32 t_id(void){ u32 o=g_cfg.tama_off+4u; return g_set[o]|(g_set[o+1]<<8); }
 static u32 t_stage(void){ return (g_set[g_cfg.tama_off+0x18u]>>2)&7u; }
 #include "tama_tools.h"
 #include "tama_preview.h"
@@ -2129,7 +2165,7 @@ static u16 chr_color(u32 id,u16 fallback){
 }
 /* A character ID supplies its default eyes. Keep custom eyes only when the
  * ROM catalog confirms that they belong to the selected body's stage. */
-static u32 chr_body_eyes(u32 body,u32 eyes){
+static __attribute__((noinline)) u32 chr_body_eyes(u32 body,u32 eyes){
   int b=cat_find(body), e=cat_find(eyes);
   if(b>=0 && e>=0){
     u32 bo=g_cfg.cat_off+8u+28u*(u32)b, eo=g_cfg.cat_off+8u+28u*(u32)e;
@@ -2198,7 +2234,7 @@ static void appearance_footer(const char *status,u16 color,int match,int review)
   ctext(120,review<0?"B NEXT   C BACK":review?"B SAVE   C BACK":"B REVIEW  C BACK",WHITE,1); show(); wait_release();
 }
 /* Body -> same-stage eyes -> color -> review. Persist once after confirmation. */
-static void appearance_edit(void){
+static __attribute__((noinline)) void appearance_edit(void){
   u32 record=t_active_record();
   if(!record){ message("UPDATE MENU DATA","TO EDIT APPEARANCE",""); return; }
   u32 body=t_id(), eyes=t_word(6), color=t_color(), step=0;
@@ -2294,46 +2330,46 @@ static void care_full(void){
 #endif
 
 static u32 g_care_mask;
-static const u8 care_once_bits[]={8,1,2,4};
-static int care_row(u32 i,char *name,char *right,u16 *col){
-  static const char *const rows[]={"FULL CARE","EDIT FOOD","EDIT HAPPINESS","CLEAN TAMA","REFILL FOOD","REFILL HAPPINESS","HEAL","APPLY SELECTED"};
-  u32 patches=care_patches();
-  if(care_layout()){
-    if(patches&CARE_AUTOPILOT_PATCH){
-      if(i==0u){
-        u32 mask=care_menu_enabled();
-        care_label(name,"AUTOPILOT"); care_label(right,mask==CARE_AUTOPILOT?"ON":mask?"CUSTOM":"OFF");
-        *col=GOLD; return 1;
-      }
-      if(i==1u){ care_label(name,"AUTOPILOT OPTIONS"); return 1; }
-      i-=2u;
-    }
-    if(i==8u){ care_label(name,"CLEAR ALL POOP"); return 1; }
-    if(i==9u){
-      care_label(name,"TRAVEL FUEL"); utoa_(patches&CARE_FUEL_PATCH?CARE_FUEL_MAX:g_set[g_cfg.tama_off+0x1Bu],right);
-      char *p=right; while(*p) p++; care_label(p,"/60"); return 1;
-    }
-#ifndef FELD_CLEAN
-    if(i>=12u) return cell_row(i-12u,name,right,col);
-#endif
-    if(i>=10u){
-      care_label(name,i==10u?"CLEANLINESS":"ILLNESS");
-      if(i==10u) utoa_(care_cleanliness(care_layout()),right);
-      else care_label(right,g_set[g_cfg.tama_off+0x10u]?"SICK":"HEALTHY");
-      return 1;
-    }
+static const char *const care_actions[]={"REFILL FOOD","REFILL HAPPINESS","HEAL","CLEAN TAMA"};
+
+static int care_now_row(u32 i,char *name,char *right,u16 *col){
+  (void)right;
+  if(i>=1u && i<=4u){
+    care_label(name,care_actions[i-1u]);
+    return g_care_mask&(1u<<(i-1u))?ROW_CHECKED:ROW_UNCHECKED;
   }
-  care_label(name,rows[i]);
-  if(i>=3u && i<=6u) care_label(right,g_care_mask&care_once_bits[i-3u]?"ON":"OFF");
-  *col=i==7u?GOLD:WHITE; return 1;
+  care_label(name,i==0u?"FULL CARE":i==5u?"APPLY SELECTED":"CLEAR ALL POOP");
+  *col=i<6u?GOLD:WHITE;
+  return ROW_TEXT;
 }
+static int care_status_row(u32 i,char *name,char *right,u16 *col){
+  static const char *const names[]={"FOOD","HAPPINESS","CLEANLINESS","ILLNESS","TRAVEL FUEL"};
+  (void)col;
+  const u8 *pet=g_set+g_cfg.tama_off;
+  care_label(name,names[i]);
+  if(i==3u) care_label(right,pet[0x10u]?"SICK":"HEALTHY");
+  else if(i==4u){
+    utoa_(care_patches()&CARE_FUEL_PATCH?CARE_FUEL_MAX:pet[0x1Bu],right);
+    while(*right) right++;
+    care_label(right,"/60");
+  }else utoa_(i==2u?care_cleanliness(care_layout()):pet[0x1Cu+i],right);
+  return ROW_TEXT;
+}
+static u32 autopilot_bit(u32 row){ return row==5u?CARE_BATHE:1u<<(row-1u); }
+static const char autopilot_label[]="AUTOPILOT";
 static int autopilot_row(u32 i,char *name,char *right,u16 *col){
-  static const char *const rows[]={"KEEP FULL","MAX HAPPINESS","PREVENT ILLNESS","POOP MODE","KEEP CLEAN"};
+  static const char *const rows[]={"ALL OPTIONS","KEEP FULL","MAX HAPPINESS","PREVENT ILLNESS","POOP MODE","KEEP CLEAN"};
   u32 mask=care_menu_enabled();
   care_label(name,rows[i]);
-  const char *value=i==3u?(mask&CARE_NO_POOP?"NONE":mask&CARE_AUTO_CLEAN?"AUTO":"OFF"):
-    mask&(i==4u?CARE_BATHE:1u<<i)?"ON":"OFF";
-  care_label(right,value); *col=WHITE; return 1;
+  if(!i){
+    *col=GOLD;
+    if(mask && mask!=CARE_AUTOPILOT){ care_label(right,"CUSTOM"); return ROW_CHANGED; }
+    return mask?ROW_CHECKED:ROW_UNCHECKED;
+  }
+  if(i!=4u) return mask&autopilot_bit(i)?ROW_CHECKED:ROW_UNCHECKED;
+  u32 mode=mask&(CARE_NO_POOP|CARE_AUTO_CLEAN);
+  care_label(right,mode?(mask&CARE_NO_POOP?"NONE":"AUTO"):"NORMAL");
+  return mode?ROW_CHANGED:ROW_TEXT;
 }
 static void autopilot_write(u32 mask,const char *label){
   if(!care_confirm("SAVE AUTOPILOT?",label)) return;
@@ -2343,133 +2379,201 @@ static void autopilot_write(u32 mask,const char *label){
   if(mask&(CARE_AUTO_CLEAN|CARE_NO_POOP)) care_manage_poop(g_set,care_layout(),mask);
   set_write("AUTOPILOT SAVED");
 }
-static void autopilot_menu(int master){
-  if(master){
-    u32 mask=care_menu_enabled()==CARE_AUTOPILOT?0u:CARE_AUTOPILOT;
-    autopilot_write(mask,mask?"ENABLE ALL":"TURN EVERYTHING OFF");
-    return;
-  }
+static void autopilot_menu(void){
   static const char *const poop[]={"NORMAL","AUTO CLEAN TO FUEL","NO POOP"};
   u32 sel=0;
   for(;;){
-    int row=care_choose("AUTOPILOT OPTIONS",5u,sel,autopilot_row);
+    int row=care_choose(autopilot_label,6u,sel,autopilot_row);
     if(row<0) return;
     sel=(u32)row;
     u32 mask=care_menu_enabled();
-    if(sel==3u){
+    if(!sel){
+      mask=mask==CARE_AUTOPILOT?0u:CARE_AUTOPILOT;
+      autopilot_write(mask,mask?"ENABLE ALL":"TURN EVERYTHING OFF");
+    }else if(sel==4u){
       u32 mode=mask&CARE_NO_POOP?0u:mask&CARE_AUTO_CLEAN?2u:1u;
       mask=(mask&~(CARE_AUTO_CLEAN|CARE_NO_POOP))|(mode==1u?CARE_AUTO_CLEAN:mode==2u?CARE_NO_POOP:0u);
       autopilot_write(mask,poop[mode]);
     }else{
-      u32 bit=sel==4u?CARE_BATHE:1u<<sel;
+      u32 bit=autopilot_bit(sel);
       mask^=bit;
       autopilot_write(mask,mask&bit?"ENABLE OPTION":"DISABLE OPTION");
     }
   }
 }
-/* Keep the nested Care and Tama menus separate to fit the PRAM budget. */
-static __attribute__((noinline)) void care_menu(void){
-  u32 sel=0; g_care_mask=0;
-  const struct CareLayout *layout=care_layout();
-  u32 first=(care_patches()&CARE_AUTOPILOT_PATCH)?2u:0u;
-  for(;;){
-    u32 rows=layout?12u:8u;
-#ifndef FELD_CLEAN
-    if(layout) rows+=CELL_FIELD+(cell_split()?nfields():3u);
-#endif
-    int row=care_choose("CARE",first+rows,sel,care_row);
-    if(row<0) return;
-    sel=(u32)row;
-    if(sel<first){ autopilot_menu(sel==0u); continue; }
-    u32 action=sel-first;
-    if(layout && action==8u){
-      if(care_confirm("CLEAR ALL POOP?","CURRENT SAVE")){
-        care_clear_poop(g_set,layout); care_clear_event(g_set,layout->pet,0xEu); set_write("POOP CLEARED");
-      }
-      continue;
+static int care_has_pet(void){
+  if(t_alive()) return 1;
+  message("NO CURRENT TAMA","HATCH AN EGG FIRST","");
+  return 0;
+}
+static __attribute__((noinline)) void care_now_action(u32 row,const struct CareLayout *layout){
+  if(row==6u){
+    if(care_confirm("CLEAR ALL POOP?","CURRENT SAVE")){
+      care_clear_poop(g_set,layout); care_clear_event(g_set,layout->pet,0xEu); set_write("POOP CLEARED");
     }
-    if(layout && action==9u){ care_fuel_menu(); continue; }
-    if(!t_alive()){ message("NO CURRENT TAMA","HATCH AN EGG FIRST",""); continue; }
-#ifndef FELD_CLEAN
-    if(action>=12u){ cell_edit(action-12u); continue; }
-#endif
-    if(action>=10u){ care_edit_condition(layout,action==11u); continue; }
-    if(action==0u) care_full();
-    else if(action<3u) tama_number(action);
-    else if(action<7u) g_care_mask^=care_once_bits[action-3u];
+  }else if(care_has_pet()){
+    if(!row) care_full();
+    else if(row<5u) g_care_mask^=1u<<(row-1u);
     else if(g_care_mask){
       rect(0,0,FELD_SCREEN_W,FELD_SCREEN_H,BG); ctext(16,"APPLY SELECTED CARE?",GOLD,1);
-      int y=39; static const char *const names[4]={"REFILL FOOD","REFILL HAPPINESS","HEAL","CLEAN TAMA"};
-      for(u32 i=0;i<4u;i++) if(g_care_mask&(1u<<i)){ ctext(y,names[i],WHITE,1); y+=13; }
+      int y=39;
+      for(u32 i=0;i<4u;i++) if(g_care_mask&(1u<<i)){ ctext(y,care_actions[i],WHITE,1); y+=13; }
       ctext(109,"B SAVE  C CANCEL",GREY,1); show();
       if(yes_no()){ t_care(g_care_mask); set_write("CARE SAVED"); g_care_mask=0; }
     }
   }
 }
-static void big_entry(int y, int sel, const char *name, const char *st, u16 c, u16 stc);
-static const char *const tama_rows[]={"CARE","APPEARANCE","AGE (DAYS)","PREVIEW","STARS","FIELD RESIDENTS"};
-static const char *tama_value(u32 i,char *out){
-  if(i==0){
-    char *p=out; const char *s="FOOD "; while(*s) *p++=*s++; utoa_(g_set[g_cfg.tama_off+0x1Cu],p); while(*p) p++;
-    s=" JOY "; while(*s) *p++=*s++; utoa_(g_set[g_cfg.tama_off+0x1Du],p); while(*p) p++;
-    if(g_set[g_cfg.tama_off+0x10u]){ s=" SICK"; while(*s) *p++=*s++; } *p=0; return out;
+static __attribute__((noinline)) void care_status_action(u32 row,const struct CareLayout *layout){
+  if(row==4u) care_fuel_menu();
+  else if(care_has_pet()){
+    if(row<2u) tama_number(row+1u);
+    else care_edit_condition(layout,row==3u);
   }
-  if(i==1){ int k=cat_find(t_id()); if(k<0) return "UNKNOWN"; chr_name((u32)k,out); return out; }
-  if(i==2){ utoa_(t_word(0xCu),out); return out; }
-  if(i==3) return "VIEW CURRENT TAMA";
-  if(i==4) return "PAST TAMAS";
-  return "RELEASED TAMAS";
+}
+enum { CARE_NOW_PAGE, CARE_STATUS_PAGE,
+#ifndef FELD_CLEAN
+  CARE_DNA_PAGE, CARE_NEON_FOOD_PAGE,
+#endif
+};
+static const char *const care_pages[]={"CARE NOW","EDIT STATUS",
+#ifndef FELD_CLEAN
+  "DNA & COUNTERS",neon_food_title,
+#endif
+};
+static int care_page_row(u32 i,char *name,char *right,u16 *col){
+  (void)right; (void)col;
+  care_label(name,care_pages[i]);
+  return ROW_TEXT;
+}
+static __attribute__((noinline)) void care_detail(u32 page,const struct CareLayout *layout){
+  u32 sel=0, rows;
+  int (*draw)(u32,char *,char *,u16 *);
+  if(page==CARE_NOW_PAGE){ rows=layout?7u:6u; draw=care_now_row; }
+#ifndef FELD_CLEAN
+  else if(page==CARE_DNA_PAGE){
+    if(!care_has_pet()) return;
+    rows=CELL_FIELD+(cell_split()?nfields():3u); draw=cell_row;
+  }else if(page==CARE_NEON_FOOD_PAGE){ rows=4u; draw=neon_food_row; }
+#endif
+  else { rows=layout?5u:2u; draw=care_status_row; }
+  for(;;){
+    int row=care_choose(care_pages[page],rows,sel,draw);
+    if(row<0) return;
+    sel=(u32)row;
+    if(page==CARE_NOW_PAGE) care_now_action(sel,layout);
+#ifndef FELD_CLEAN
+    else if(page==CARE_DNA_PAGE || page==CARE_NEON_FOOD_PAGE) cell_edit(sel+(page==CARE_NEON_FOOD_PAGE?CELL_NEON_FOOD:0u));
+#endif
+    else care_status_action(sel,layout);
+  }
+}
+/* Keep the nested Care and Tama menus separate to fit the PRAM budget. */
+static __attribute__((noinline)) void care_menu(void){
+  const struct CareLayout *layout=care_layout();
+  u32 count=2u, sel=0;
+  g_care_mask=0;
+#ifndef FELD_CLEAN
+  if(layout) count+=1u+neon_food_available();
+#endif
+  for(;;){
+    int row=care_choose("CARE",count,sel,care_page_row);
+    if(row<0) return;
+    sel=(u32)row;
+    care_detail(sel,layout);
+  }
+}
+static void big_entry(int y, int sel, const char *name, const char *st, u16 c, u16 stc);
+static const char *const tama_rows[]={"CARE","CURRENT TAMA","PAST TAMAS","FIELD RESIDENTS"};
+static __attribute__((noinline)) const char *tama_name(char *out){
+  int k=cat_find(t_id());
+  if(k<0) return "UNKNOWN";
+  chr_name((u32)k,out);
+  return out;
+}
+static void tama_care_summary(int y,u16 color){
+  const u8 *pet=g_set+g_cfg.tama_off;
+  char value[8];
+  text(9,y,"FOOD",color,1);
+  utoa_(pet[0x1Cu],value);
+  text(39,y,value,SWITCH_COLOR,1);
+  int x=46+text_w(value,1);
+  text(x,y,"JOY",color,1);
+  utoa_(pet[0x1Du],value);
+  x+=24;
+  text(x,y,value,PINK,1);
+  if(pet[0x10u]) text(x+7+text_w(value,1),y,"SICK",color,1);
+}
+static int current_tama_row(u32 i,char *name,char *right,u16 *col){
+  static const char *const names[]={"PREVIEW","APPEARANCE","AGE (DAYS)"};
+  (void)col;
+  care_label(name,names[i]);
+  if(i==2u) utoa_(t_word(0xCu),right);
+  return ROW_TEXT;
+}
+static void current_tama_menu(void){
+  if(!care_has_pet()) return;
+  u32 sel=0;
+  for(;;){
+    int row=care_choose(tama_rows[1],3u,sel,current_tama_row);
+    if(row<0) return;
+    sel=(u32)row;
+    if(sel==1u) appearance_edit();
+    else if(sel==2u) tama_number(0);
+    else {
+      rect(0,0,FELD_SCREEN_W,FELD_SCREEN_H,BG); menu_title(8,tama_rows[1]); tama_preview(t_id(),t_word(6),t_color());
+      ctext(116,"B / C BACK",GREY,1); show(); wait_release();
+      int k; do { k=menu_key(); } while(k!=K_OK && k!=K_BACK);
+    }
+  }
 }
 struct tama_switch {
   u16 labels, save;
-  u8 marker, off, hint;
+  u8 marker, hint;
 };
 static const struct tama_switch tama_switches[]={
-  {0xF40u,AWAKE_SAVE,AWAKE_ON,10,20},
-  {0xF9Cu,NEON_TRAVEL_SAVE,NEON_TRAVEL_ON,17,0},
-  {0xE80u,TOY_MODE_SAVE,TOY_MODE_ON,15,31},
-  {0x2B8u,HUNT_SAVE,HUNT_ON,17,0},
-  {0x2DBu,HUNT_SAVE+1u,HUNT_ON,15,0},
+  {0xF40u,AWAKE_SAVE,AWAKE_ON,20},
+  {0xF9Cu,NEON_TRAVEL_SAVE,NEON_TRAVEL_ON,0},
+  {0xE80u,TOY_MODE_SAVE,TOY_MODE_ON,31},
+  {0x2B8u,HUNT_SAVE,HUNT_ON,0},
+  {0x2DBu,HUNT_SAVE+1u,HUNT_ON,0},
 };
 static const char gameplay_label[]="GAMEPLAY";
 static __attribute__((noinline)) void tama_menu(int gameplay){
   if(set_check_msg()) return;
   if(!gameplay && !t_layout()){ message("TAMA SAVE FORMAT","NOT SUPPORTED",""); return; }
-  u32 edit_rows=!gameplay && tama_ok()?(care_layout()?5u:4u):0u;
+  u32 edit_rows=!gameplay && tama_ok()?(care_layout()?3u:2u):0u;
 #ifndef FELD_CLEAN
-  if(edit_rows && nfields() && resident_layout()) edit_rows=6u;
+  if(edit_rows && nfields() && resident_layout()) edit_rows=4u;
 #endif
   const struct tama_switch *switches[4];
+  u32 autopilot=edit_rows && (care_patches()&CARE_AUTOPILOT_PATCH);
   u32 count=0;
   u32 enabled=gameplay?(g_cfg.flags>>16&6u):(g_cfg.flags>>15&1u);
   if(gameplay && (g_cfg.flags & F_EGG_HUNT)) enabled|=24u;
   for(u32 i=0;i<5u;i++) if(enabled & (1u<<i)) switches[count++]=tama_switches+i;
-  u32 n=edit_rows+count;
+  u32 n=autopilot+edit_rows+count;
   u32 sel=0;
-  int height=n>=7u?14:17;
   for(;;){
     rect(0,0,FELD_SCREEN_W,FELD_SCREEN_H,BG); menu_title(1,gameplay?gameplay_label:"TAMA");
     for(u32 i=0;i<n;i++){
-      int y=13+(int)i*height;
-      if(i==sel) rect(0,y,128,y+height,RGB(60,60,110));
-      if(i>=edit_rows){
-        const struct tama_switch *sw=switches[i-edit_rows];
+      int y=13+(int)i*17;
+      if(i==sel) rect(0,y,128,y+17,ROW_SELECTED_COLOR);
+      if(autopilot && !i){ text(3,y,autopilot_label,WHITE,1); continue; }
+      u32 row=i-autopilot;
+      if(row>=edit_rows){
+        const struct tama_switch *sw=switches[row-edit_rows];
         const char *labels=(const char*)fl(g_cfg.stub_off+sw->labels);
-        if(sw->hint) text(9,y+7,labels+sw->hint,GREY,1);
-        text(3,y,labels+(g_set[sw->save]==sw->marker?0:sw->off),WHITE,1);
+        if(sw->hint) text(19,y+7,labels+sw->hint,GREY,1);
+        draw_checkbox(y,g_set[sw->save]==sw->marker);
+        textn(19,y,labels,slen(labels)-3,WHITE,1);
         continue;
       }
-      char buf[24]; const char *value=tama_value(i,buf);
-      text(3,y,i==5u && (g_cfg.flags & F_NEON_EDIT)?"PLANET RESIDENTS":tama_rows[i],WHITE,1);
-      if(i==0){
-        int x=9; const char *s=value; u16 digits=RGB(120,240,140);
-        while(*s){
-          if(*s=='J') digits=PINK;
-          char ch[2]={*s,0}; text(x,y+7,ch,*s>='0' && *s<='9'?digits:i==sel?WHITE:GREY,1); x+=6; s++;
-        }
-      } else {
-        u16 color=i==1?chr_color(t_id(),WHITE):i==2?RGB(120,240,140):i==sel?WHITE:GREY;
-        textn(9,y+7,value,19,color,1);
+      text(3,y,row==3u && (g_cfg.flags & F_NEON_EDIT)?"PLANET RESIDENTS":tama_rows[row],WHITE,1);
+      if(row>=2u) continue;
+      if(row==0u) tama_care_summary(y+7,i==sel?WHITE:GREY);
+      else {
+        char buf[24];
+        textn(9,y+7,tama_name(buf),19,chr_color(t_id(),WHITE),1);
       }
     }
     ctext(118,"B OK   C BACK",GREY,1); show(); wait_release();
@@ -2477,26 +2581,21 @@ static __attribute__((noinline)) void tama_menu(int gameplay){
     if(k==1 || k==K_A){ sel=wrap_step(sel,k==K_A?1:g_step,0,n-1u); continue; }
     if(k==K_BACK) return;
     if(k!=K_OK) continue;
-    if(sel>=edit_rows){
-      const struct tama_switch *sw=switches[sel-edit_rows];
+    if(autopilot && !sel){ autopilot_menu(); continue; }
+    u32 row=sel-autopilot;
+    if(row>=edit_rows){
+      const struct tama_switch *sw=switches[row-edit_rows];
       g_set[sw->save]=g_set[sw->save]==sw->marker?0u:sw->marker;
       if(sw->save==AWAKE_SAVE) g_set[g_cfg.tama_off-2u]&=(u8)~4u; /* End a baby nap already in progress. */
       set_commit();
       continue;
     }
-    if(sel==0u){ care_menu(); continue; }
-    if(sel==4u){ stars_menu(); continue; }
+    if(row==0u){ care_menu(); continue; }
+    if(row==1u){ current_tama_menu(); continue; }
+    if(row==2u){ stars_menu(); continue; }
 #ifndef FELD_CLEAN
-    if(sel==5u){ residents_menu(); continue; }
+    residents_menu();
 #endif
-    if(!t_alive()){ message("NO CURRENT TAMA","HATCH AN EGG FIRST",""); continue; }
-    if(sel==1) appearance_edit();
-    else if(sel==2) tama_number(0);
-    else {
-      rect(0,0,FELD_SCREEN_W,FELD_SCREEN_H,BG); menu_title(8,"CURRENT TAMA"); tama_preview(t_id(),t_word(6),t_color());
-      ctext(116,"B / C BACK",GREY,1); show(); wait_release();
-      for(;;){ k=menu_key(); if(k==K_OK || k==K_BACK) break; }
-    }
   }
 }
 
@@ -2690,12 +2789,31 @@ static void saves_menu(int with_app,int top){
 #if defined(FELD_MY_LAB) && !defined(FELD_MY_LAB_ON_PARADISE)
 #define LAB_FT_UPDATE 0xFC0000u
 #endif
+#ifdef FELD_MY_LAB_ON_PARADISE
+#define PORT_FT_BACKUP 0xFC0000u
+__attribute__((used,section(".plversion")))
+static const char port_flash_backup_tag[]="PLFTALT1";
+static int port_flash_backup_marked(void){
+  return rd32(PORT_FT_BACKUP+0xF000u)==0x46504C50u &&
+    rd32(PORT_FT_BACKUP+0xF004u)==0x31304254u;
+}
+#endif
 static int flash_tool_header(u32 base){
   u32 table=base+FT_SIZE, sp=rd32(base), pc=rd32(base+4u);
   return rd32(table)==0x494E4F53u && rd32(table+4u)==0x56454458u &&
     !(rd32(table+8u)&1u) && rd32(table+0x10u)==0x60000000u+base &&
     rd32(table+0x14u)==FT_SIZE && sp>=0x18000000u && sp<=0x18020000u &&
     !(sp&7u) && (pc&1u) && pc<FT_SIZE;
+}
+static int flash_tool_present(void){
+#ifdef LAB_FT_UPDATE
+  if(PLML_WORD(rd32(LAB_FT_UPDATE+0xF000u)) && rd32(LAB_FT_UPDATE+0xF004u)==0x31305446u &&
+     flash_tool_header(LAB_FT_UPDATE)) return 1;
+#endif
+#ifdef PORT_FT_BACKUP
+  if(port_flash_backup_marked() && flash_tool_header(PORT_FT_BACKUP)) return 1;
+#endif
+  return flash_tool_header(FT_BASE);
 }
 static int flash_tool_stub(void){
 #ifdef FELD_MY_LAB
@@ -2722,7 +2840,11 @@ static u32 flash_tool_pick(void){
     if(updated) return updated;
   }
 #endif
-  return flash_tool_valid(FT_BASE);
+  u32 rescue=flash_tool_valid(FT_BASE);
+#ifdef PORT_FT_BACKUP
+  if(!rescue && port_flash_backup_marked()) return flash_tool_valid(PORT_FT_BACKUP);
+#endif
+  return rescue;
 }
 static void flash_tool_launch(u32 base){
   rect(0,0,FELD_SCREEN_W,FELD_SCREEN_H,0); show();
@@ -2737,7 +2859,7 @@ static void flash_tool_launch(u32 base){
   for(;;){}
 }
 static u32 flash_tool_checked(void){
-  if(!flash_tool_header(FT_BASE)){ message("FLASH TOOL MISSING","UPDATE ROM FIRST",""); return 0; }
+  if(!flash_tool_present()){ message("FLASH TOOL MISSING","UPDATE ROM FIRST",""); return 0; }
   if(!flash_tool_stub()){ message("CANNOT START","UPDATE MENU FIRST",""); return 0; }
   rect(0,0,FELD_SCREEN_W,FELD_SCREEN_H,BG); ctext(35,"CHECKING FLASH TOOL",WHITE,1); show();
   u32 base=flash_tool_pick();
@@ -2785,7 +2907,7 @@ static void flash_tool_sd_backup(u32 bank,u32 slot,u32 crc){
 }
 #endif
 
-static void about_menu(void){
+static __attribute__((noinline)) void about_menu(void){
   rect(0,0,FELD_SCREEN_W,FELD_SCREEN_H,BG);
   centered_title(10,"ABOUT",ABOUT_COLOR);
 #ifdef FELD_MY_LAB
@@ -2871,7 +2993,7 @@ static void main_menu(void){
         case 4: { int k=cat_find(t_id()); if(ok && k>=0 && fl(g_cfg.cat_off+8u+28u*(u32)k+2u)[0]==2u) chr_name((u32)k,st); else if(ok) utoa_(t_id(),st); else { st[0]='-'; st[1]=0; }
                   main_entry(y,i==sel,"TAMA",st,RGB(120,220,120),GREY); } break;
         case 7: main_entry(y,i==sel,"PROGRESS","LEVEL / FILES / TASK",PROGRESS_COLOR,GREY); break;
-        case 8: main_entry(y,i==sel,gameplay_label,"",RGB(120,220,120),GREY); break;
+        case 8: main_entry(y,i==sel,gameplay_label,"OPTIONAL GAME RULES",GAMEPLAY_COLOR,GREY); break;
         case 5: main_entry(y,i==sel,"FLASH TOOL","PC FLASH",ORANGE,GREY); break;
         case 6: main_entry(y,i==sel,"ABOUT",PARALAB_VERSION,ABOUT_COLOR,GREY); break;
         default: main_entry(y,i==sel,g_napp>1u ? "PROGRAMS" : g_appnm[0],g_napp>1u ? "CHOOSE" : "START",ORANGE,GREY); break;
@@ -2900,7 +3022,7 @@ static void main_menu(void){
 #endif
 }
 
-static void run(void){
+static __attribute__((noinline)) void run(void){
 #if defined(FELD_MY_LAB_ON_PARADISE) && !defined(HOST)
   const u32 request=REG(MY_LAB_PARADISE_BOOT_BOX);
   const int recovery=(hw_buttons()&BTN_C)!=0;

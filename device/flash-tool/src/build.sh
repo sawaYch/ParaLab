@@ -5,7 +5,7 @@
 set -e
 cd "$(dirname "$0")"
 case "${1:-}" in
-  '') target=thumbv7em-none-eabi; cpu=cortex-m4; variant=; layout=; output=../flashapp.bin ;;
+  '') target=thumbv7em-none-eabi; cpu=cortex-m4; variant=; layout=--defsym=BATCH_PRAM=1; output=../flashapp.bin ;;
   --my-lab) target=thumbv7m-none-eabi; cpu=cortex-m3; variant=-DFLASH_MY_LAB; layout=--defsym=FLASH_CODE_ORIGIN=0x8000; output=../flashapp-mylab.bin ;;
   --my-lab-bootstrap) target=thumbv7m-none-eabi; cpu=cortex-m3; variant='-DFLASH_MY_LAB -DFLASH_UART_BOOTSTRAP'; layout=--defsym=FLASH_CODE_ORIGIN=0x8000; output=../flashapp-mylab-bootstrap.bin ;;
   --my-lab-read-only) target=thumbv7m-none-eabi; cpu=cortex-m3; variant='-DFLASH_MY_LAB -DFLASH_READ_ONLY'; layout=; output=../flashapp-mylab-read-only.bin ;;

@@ -11,7 +11,11 @@
 .global neon_growth_header
 neon_growth_header:
   .word 0x5747524E             @ NRGW
+#ifdef GROWTH_CELL_ICONS
+  .word 5                      @ preserve Neon Young eyes in the cell view
+#else
   .word 4                      @ hold A during baby growth to select the Neon route
+#endif
   .word neon_growth_hook - neon_growth_header
   .word neon_growth_config - neon_growth_header
 
@@ -81,14 +85,20 @@ neon_field_eye_hook:
   ldr r0,neon_eye_range
   uxth r0,r0
   cmp r12,r0
-  blo 1f
+  blo neon_check_cell_eye
   ldr r0,neon_eye_range
   cmp r12,r0,lsr #16
-  bhs 1f
+  bhs neon_check_cell_eye
+neon_default_eye:
   pop {r0}
   ldr r12,=GROWTH_DEFAULT_EYE
   bx r12
-1:pop {r0}
+neon_check_cell_eye:
+#ifdef GROWTH_CELL_ICONS
+  b neon_cell_eye
+#endif
+neon_cached_eye:
+  pop {r0}
   ldr r12,=GROWTH_CACHED_EYE
   bx r12
 .ltorg
@@ -97,6 +107,30 @@ neon_eye_range:
   .word 0
 
 #ifdef GROWTH_CELL_ICONS
+/* The cell scene draws a generic animation shared by every species. Use the
+ * active Young species to keep the original eye layer in that scene as well. */
+.thumb_func
+neon_cell_eye:
+  ldr r0,=0x18001cb4
+  ldrh r0,[r0]
+  cmp r0,#32
+  bne neon_cached_eye
+  push {r1,r2}
+  ldr r0,=0x18000cfc
+  ldrh r0,[r0]
+  ldr r1,=neon_growth_config+6 @ twelve Young species follow the three Kids
+  movs r2,#12
+1:ldrh r12,[r1],#2
+  cmp r0,r12
+  beq 2f
+  subs r2,#1
+  bne 1b
+  pop {r1,r2}
+  b neon_cached_eye
+2:pop {r1,r2}
+  b neon_default_eye
+.ltorg
+
 /* These two history renderers receive the three legacy accumulator slots.
  * The general lookup also accepts raw Neon indices from the native tables. */
 .section .cellicons,"ax"

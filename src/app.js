@@ -97,12 +97,20 @@ const T = {
     infiniteFuelPatchHelp: 'Keeps travel fuel at 60, including after a trip.',
     keepAwakePatch: 'Keep the Tamagotchi awake',
     keepAwakePatchHelp: 'Adds an AWAKE switch to the on-device Tamagotchi menu. It starts off for new saves. Turning it on affects growth.',
+    eggHuntPatch: 'Egg Hunt limits',
+    eggHuntPatchHelp: 'Adds separate switches in GAMEPLAY for nighttime hunts and repeat hunts after the daily limit. Both start off for new saves.',
+    neonTravelPatch: 'Planet travel for younger Tamagotchi',
+    neonTravelPatchHelp: 'Adds a PLANET TRAVEL switch to GAMEPLAY on {editionNeon}. It starts off for new saves.',
+    pointsLockPatch: 'Prevent Tamapoint deductions',
+    myLabPointsLockHelp: 'Include or update ParaLab Menu to add POINTS NEVER DROP to the device’s POINTS menu. You can still earn points when the switch is on. It starts off for new saves.',
+    pointsLockPatchHelp: 'Adds POINTS NEVER DROP to the on-device POINTS menu. With it on, points can still be earned and the balance cannot decrease. It starts off for new saves. On older {editionParadise} editions, this also enables the item and points editor.',
     singleSlotToysPatch: 'Single-slot outdoor toys',
     singleSlotToysPatchHelp: 'Adds a 1-SLOT TOYS switch to the GAMEPLAY menu on the device, off by default. Enabling it can change how Tamagotchi characters use toys. For example, a Ferris Wheel placed in one slot can seat only one Tamagotchi. Reposition existing toys to apply the new setting.',
     fl_slotMigration: 'Keep Saves could not verify the contents of slot {f}. Nothing was written.',
     mmHint2: 'Wait for the connection to finish.',
     fl_slotLayout: 'Keep Saves cannot map slot {f} to a unique slot in the new ROM. Nothing was written.',
     fl_slotSpace: 'The new ROM does not have enough save space to preserve slot {f}. Nothing was written.',
+    fl_slotCapacity: 'Slot {f} could not be preserved. The existing saves need {need} KiB and the new ROM has {available} KiB of save space. Nothing was written.',
     fl_slotResidentBanksRequired: 'This device already uses separate field resident storage. Use a ROM with the same resident storage to keep its saves. Nothing was written.',
     deferResidentBanksTitle: 'Preserve All Save Slots',
     deferResidentBanksHelp: 'Separate field resident storage leaves too little space for save slot {f}. Continue with all saves preserved and keep the current shared resident storage?',
@@ -261,6 +269,24 @@ const T = {
     flashUpgradeStandard: 'Use Standard Writing',
     flashUpgradeOnly: 'Update the stored Flash Tool over UART? This writes {count} blocks of 4 KiB. The ROM and saves outside the Flash Tool area are preserved.',
     flashUpgradeReopen: 'On the device, exit Flash Tool and reopen it from the ParaLab Menu. When the device displays READY, reconnect using the same USB adapter.',
+    flashUpgradeMyLabReopen: 'On My Lab, exit Flash Tool and open Computer → ParaLab → Flash Tool. Press B to confirm. When the device displays READY, select Reconnect.',
+    flashUpgradeMyLabStoredOld: 'The new Flash Tool is still verified in flash, but My Lab started the old version. Reopen it from Computer → ParaLab → Flash Tool.',
+    flashUpgradeMyLabChanged: 'The stored Flash Tool failed verification after reopening. Run Flash Tool Update again.',
+    flashUpgradeRescueTitle: 'Update Rescue Flash Tool',
+    flashUpgradeRescueConfirm: 'The normal Flash Tool and the alternate startup path passed verification. Update {count} blocks in the rescue area? Keep the device powered until verification finishes.',
+    flashUpgradeRescueDone: 'The normal and rescue Flash Tools are up to date.',
+    flashUpgradeOffer: 'Flash Tool v{version} is available. Update this device now?',
+    flashRescueStatusInstalled: 'Rescue Flash Tool v{version}',
+    flashRescueStatusLegacy: 'Rescue Flash Tool verified · version tag unavailable',
+    flashRescueStatusMissing: 'Rescue Flash Tool not installed',
+    flashRescueStatusInvalid: 'Rescue Flash Tool failed verification',
+    flashRescueStatusUnknown: 'Unable to read the Rescue Flash Tool',
+    flashRescueNeedsCurrentTool: 'Open the current writable Flash Tool before updating the rescue version.',
+    flashRescueNormalInvalid: 'The stored normal Flash Tool could not be verified. Update it and reopen it from the ParaLab Menu.',
+    flashRescuePrimaryInvalid: 'The primary boot table could not be verified. The rescue update was paused.',
+    flashRescueColdInvalid: 'The alternate startup hook could not be verified. Install the current ParaLab Menu before updating the rescue version.',
+    flashRescueSdInvalid: 'The required My Lab boot driver copy could not be verified. Reinstall the current ParaLab Menu.',
+    flashRescueIdentityInvalid: 'The existing rescue table could not be matched to this device. The rescue update was paused.',
     flashUpgradeStored: 'Flash Tool is written and verified. Reopen it on the device to use the update.',
     flashUpgradeDone: 'Updated Flash Tool is connected.',
     flashInspectBoot: 'Checking the device boot header',
@@ -269,6 +295,7 @@ const T = {
     flashReadUpdateSlot: 'Reading the My Lab Flash Tool update slot',
     flashCompareTool: 'Comparing blocks with the new Flash Tool',
     flashReloadTool: 'Starting the updated Flash Tool',
+    phcheckFlashTool: 'Checking for Flash Tool updates…',
     phwaitTool: 'Waiting for the updated Flash Tool',
     flashUpgradeStillOld: 'The device is still running the old Flash Tool. Exit it on the device, reopen Flash Tool from the ParaLab Menu, and reconnect.',
     flashUpgradeParadise: 'Exit the running Flash Tool. On the Planet screen, press A and open {path}. Keep the USB adapter connected, then reconnect to load the new Flash Tool into memory.',
@@ -280,7 +307,7 @@ const T = {
     devQuickDumpHint: 'Base ROM · {n}. Only differing sectors are transferred.',
     fl_quickReadSource: 'Quick Read requires a 16 MB ROM from the same product series as the connected firmware.',
     devNoSerial: 'This browser cannot talk to the dongle. Please use Chrome or Edge on a computer.', devNone: 'Not connected',
-    fl_noRescueRoom: 'No room for the write protection (rescue start, top 64 KB of the flash). Nothing was written. Remove a program from the start device and write again.', plHint: 'Prolific adapter (PL2303): newer Windows drivers block older and copied PL2303 chips, then no data gets through. Fix: pick the older Prolific driver 3.3.2.x in the Device Manager, or use an adapter with CH340 or CP2102.', resOn: 'Write protection on: if a write is cut off, the device starts in the flash screen.', resModeGo: 'The last write was cut off. The device is in the flash screen and waits. Press "Continue writing".', resModeRom: 'The last write was cut off. The device is in the flash screen and waits. Open the ROM again (or your backup) and write it to the device.', resResume: 'Continue Writing', resHalf: 'The last write did not finish. Press "Continue writing" so everything fits together again.', resResumed: 'Write complete. {w} sectors written.', resTest: 'Test Rescue Start', resBack: 'Write Header Back', resSure: 'Test: the rescue start goes to 0xFF0000, then the device header (sector 0) is cleared. Then switch the Paradise off and on. If the flash screen appears, connect here and "Write header back". If it does not, the device will not start without your own flash tool. Go on?', resCleared: 'Header cleared. Switch the Paradise off and on. Flash screen there? Then connect and "Write header back".', resBackDone: 'Header written back. Switch the Paradise off and on: it starts normally again.', resNoHdr: 'No header kept.', devOn: 'Connected: {ed}, {mb} MB{l}', devLoaded: ', flash app loaded', devReady: 'Ready', devNeedRom: 'To write, open a ROM first (or read one).',
+    fl_noRescueRoom: 'No room for the write protection (rescue start, top 64 KB of the flash). Nothing was written. Remove a program from the start device and write again.', plHint: 'Prolific adapter (PL2303): newer Windows drivers block older and copied PL2303 chips, then no data gets through. Fix: pick the older Prolific driver 3.3.2.x in the Device Manager, or use an adapter with CH340 or CP2102.', resOn: 'Write protection on: if a write is cut off, the device starts in the flash screen.', resModeGo: 'The last write was cut off. The device is in the flash screen and waits. Press "Continue writing".', resModeRom: 'The last write was cut off. The device is in the flash screen and waits. Open the ROM again (or your backup) and write it to the device.', resResume: 'Continue Writing', resResumeMismatch: 'Unable to verify the recovery data for this device. Reconnect the device before continuing.', resResumed: 'Write complete. {w} sectors written.', resTest: 'Test Rescue Start', resBack: 'Write Header Back', resSure: 'Test: the rescue start goes to 0xFF0000, then the device header (sector 0) is cleared. Then switch the Paradise off and on. If the flash screen appears, connect here and "Write header back". If it does not, the device will not start without your own flash tool. Go on?', resCleared: 'Header cleared. Switch the Paradise off and on. Flash screen there? Then connect and "Write header back".', resBackDone: 'Header written back. Switch the Paradise off and on: it starts normally again.', resNoHdr: 'No header kept.', devOn: 'Connected: {ed}, {mb} MB{l}', devLoaded: ', flash app loaded', devReady: 'Ready', devNeedRom: 'To write, open a ROM first (or read one).',
     visTitle: 'Playdate', visStart: 'Start Playdate', visStop: 'Stop',
     visModel: 'Model', visCapture: 'Download Incoming UART',
     visCharacter: 'Visitor', visMirror: 'Return received character', visImport: 'Load Character File…',
@@ -346,6 +373,8 @@ const T = {
     myLabBootRiskIntro: 'This write may leave My Lab unable to start or enter Recovery. Check that you have a working ROM backup before continuing.',
     myLabBootRiskPrimary: 'The ROM’s primary boot code could not be matched to the connected My Lab. An incompatible boot image can also prevent stock Recovery from opening.',
     myLabBootRiskRescue: 'The ParaLab rescue program or its boot table failed validation. The backup Flash Tool may be unavailable.',
+    myLabBootRiskLegacyRescue: 'The rescue program and boot table passed verification. This older Flash Tool lacks the current full-ROM recovery functions. Update the rescue tool before writing a full ROM.',
+    myLabBootRiskLegacyTitle: 'My Lab Rescue Compatibility',
     myLabBootRiskSd: 'The ROM’s SD driver copy failed validation. ParaLab recovery may be unable to read a microSD card.',
     myLabBootRiskCountdown: 'You can confirm in {seconds} s.',
     myLabBootRiskAccept: 'Write Despite the Risk',
@@ -569,9 +598,15 @@ const entry = (i) => state.changed.get(i) || (state.launch && state.launchMap &&
  * itself, and almost the whole flash is for programs */
 const CLEAN_ROM = false;
 const neonRom = () => state.ctx && state.ctx.editionId === 8 && !state.ctx.clean;
-const menuWanted = () => !!(state.appsOnly || state.feld || state.bag || state.tama || state.autopilot || state.infiniteFuel || state.keepAwake || state.singleSlotToys || state.gplay || state.launch ||
+const gameplayPatches = [
+  { key: 'eggHunt', flag: F.F_EGG_HUNT, feature: 'egg-hunt' },
+  { key: 'neonTravel', flag: F.F_NEON_TRAVEL, feature: 'planet-travel' },
+  { key: 'pointsLock', flag: F.F_POINTS_LOCK, feature: 'points-lock' },
+];
+const gameplayPatchOptions = () => Object.fromEntries(gameplayPatches.map(({ key }) => [key, !!state[key]]));
+const menuWanted = () => !!(state.appsOnly || state.feld || state.bag || state.tama || state.autopilot || state.infiniteFuel || state.keepAwake || state.singleSlotToys || gameplayPatches.some(({ key }) => state[key]) || state.gplay || state.launch ||
   (!state.clean && state.ctx && (state.neonDonor || NT?.installed(state.ctx.rom))));
-const optionalPatchesUnchanged = () => state.autopilot === state.autopilotInit && state.infiniteFuel === state.infiniteFuelInit && state.keepAwake === state.keepAwakeInit && state.singleSlotToys === state.singleSlotToysInit;
+const optionalPatchesUnchanged = () => state.autopilot === state.autopilotInit && state.infiniteFuel === state.infiniteFuelInit && state.keepAwake === state.keepAwakeInit && state.singleSlotToys === state.singleSlotToysInit && gameplayPatches.every(({ key }) => state[key] === state[key + 'Init']);
 /* launcher ROM (1.6.8): the small images, computed once per ROM */
 function launchMapGet() { if (!state.launchMap) state.launchMap = C.launcherChanges(state.ctx); return state.launchMap; }
 function clearDecodedSprites() {
@@ -1139,10 +1174,23 @@ function selectedScreenFit(ctx) {
 function myLabScreenFitChanged() {
   return myLabRom.menu.mode === 'paradise' && MLM.screenFitChanged(myLabRom.rom, selectedScreenFit(myLabRom));
 }
+function myLabPointsLockChanged() {
+  return myLabRom.pointsLock !== myLabRom.pointsLockInitial;
+}
+function renderMyLabPointsPatch() {
+  const image = myLabRom.portDraft?.flashImage || myLabFlashImage();
+  const supported = !!image && MLM.canInstallPointsLock(image);
+  const input = $('myLabPointsLockOn');
+  $('myLabPointsPatch').hidden = myLabRom.pointsLockInitial === null && !supported;
+  if (!supported) myLabRom.pointsLock = myLabRom.pointsLockInitial;
+  input.checked = myLabRom.pointsLock === true;
+  input.disabled = !supported || !!(myLabRom.menuBusy || myLabRom.portBusy || dv.run);
+}
 function myLabOutputImage(base, keepSave = false) {
   if (myLabRom.portDraft || myLabRom.menu.mode === 'paradise') {
     base = MLM.withScreenFit(base, selectedScreenFit(myLabRom));
   }
+  if (myLabPointsLockChanged()) base = MLM.withPointsLock(base, myLabRom.pointsLock);
   const edited = ML.applySpriteChanges(base, myLabRom.spriteChanges[1], C, myLabRom.spriteChanges[0]);
   if (myLabRom.spriteChanges[1].size && ML.isFlashImage(edited, C)) MLM.installGarden(edited);
   return keepSave ? edited : myLabRomWithSave(edited);
@@ -1263,6 +1311,7 @@ function renderMyLabMenu() {
   const toggle = $('myLabMenuSwitch');
   toggle.checked = !!myLabRom.menuDraft;
   renderUartKeyControls();
+  renderMyLabPointsPatch();
   $('myLabMenuSwitchLabel').textContent = action === 'update' ? t("Include ParaLab Menu Update") : t("Include ParaLab Menu");
   $('myLabMenuHint').textContent = myLabRom.menuBusy ? t('myLabMenuChecking') :
     myLabRom.menuDraft ? t("Included in the next ROM export.") : t(action === 'update' ? 'myLabRefreshHint' : 'myLabInstallHint');
@@ -1320,7 +1369,7 @@ function renderMyLabSavePage() {
 function renderMyLabChangeStatus() {
   const portReady = myLabScreenFitChanged() || myLabRom.portDraft || (myLabRom.menu.mode === 'paradise' && myLabRom.menuDraft);
   $('myLabChangeStatus').textContent = portReady ? t('myLabPortDone') : (myLabRom.saveDraft || myLabRom.editorSlotWrites?.size) ? t('myLabSaveDirty') :
-    myLabRom.menuDraft ? t('myLabDirty') : myLabRom.spriteChanges.some(edits => edits.size) ? t('myLabSpriteDirty') : '';
+    myLabRom.menuDraft || myLabPointsLockChanged() ? t('myLabDirty') : myLabRom.spriteChanges.some(edits => edits.size) ? t('myLabSpriteDirty') : '';
 }
 let myLabCardObserver;
 function renderMyLabCharacters(resetPose = false) {
@@ -1862,6 +1911,7 @@ function showMyLabRom(ctx, name) {
   $('romLabItems').replaceChildren();
   clearDecodedSprites();
   const screenFitSupport = MLM.screenFitSupport(ctx.rom);
+  const pointsLock = MLM.pointsLockState(ctx.rom);
   writeMenuSource = null;
   myLabRom = Object.assign(ctx, {
     name,
@@ -1869,6 +1919,7 @@ function showMyLabRom(ctx, name) {
     originalSprites: ctx.archives.map(entries => entries.slice()),
     spriteChanges: ctx.archives.map(() => new Map()),
     screenFitSupport,
+    pointsLock, pointsLockInitial: pointsLock,
     screenFit: screenFitSupport.supported && ctx.menu.mode === 'paradise' ? screenFitSupport.state : false,
     menuAction: MLM?.status(ctx.rom),
     usedFlash: myLabUsedFlash(ctx.rom),
@@ -2019,6 +2070,7 @@ async function openRomWorkspace(buf, filename, stayOnDevice) {
     state.infiniteFuelInit = state.infiniteFuel = !!(care & F.CARE_FUEL_PATCH);
     state.keepAwakeInit = state.keepAwake = !!(f && (f.flags & F.F_KEEP_AWAKE));
     state.singleSlotToysInit = state.singleSlotToys = !!(f && (f.flags & F.F_SINGLE_SLOT_TOYS));
+    for (const { key, flag } of gameplayPatches) state[key + 'Init'] = state[key] = !!(f && (f.flags & flag));
     state.appsOnly = !!(f && (f.flags & F.F_APPS)); state.appsOnlyInit = state.appsOnly;
     state.feldInit = state.feld; state.bagInit = state.bag; state.tamaInit = state.tama; state.paralabShortcutInit = state.paralabShortcut; state.gplayInit = state.gplay; state.savesInit = true;
     state.launch = !!(f && f.version >= 2 && (f.flags & F.F_LAUNCH)); state.launchInit = state.launch; state.launchMap = null;
@@ -2053,7 +2105,7 @@ async function openRomWorkspace(buf, filename, stayOnDevice) {
         const embOld = { stub: fe.stub, oldStub: E.embedded() && E.embedded().stub };
         const fa = F.feldApps(buf, fe.stub), low = fa.apps.length ? Math.min(...fa.apps.map((a) => a.src - 0x10000000 + 0x11000)) : 0;
         const dl = f.version >= 7 ? (buf[f.off + 0x334] | buf[f.off + 0x335] << 8 | buf[f.off + 0x336] << 16 | buf[f.off + 0x337] << 24) >>> 0 : 0, dlo = dl ? dl - 0x10000000 + 0x11000 : 0;
-        const re = F.feldApply(F.feldStrip(buf, embOld, E), { fields: state.feld, bag: state.bag, tama: !neonRom() && state.tama, neonTama: neonRom() && state.tama, autopilot: state.autopilot, infiniteFuel: state.infiniteFuel, keepAwake: state.keepAwake, singleSlotToys: state.singleSlotToys, appsOnly: state.appsOnly, paralabShortcut: state.paralabShortcut, gplay: state.gplay, saves: state.saves, launch: state.launch, apps: fa.apps, name0: fa.name0, appsLow: low, dl, mainSrc: fa.mainSrc, auto: fa.auto, fieldNames: fieldTexts(buf).map((x) => x.name) }, F.feldSlots(buf, fe.stub), { feld: fe.feld, stub: fe.stub }, E);
+        const re = F.feldApply(F.feldStrip(buf, embOld, E), { fields: state.feld, bag: state.bag, tama: !neonRom() && state.tama, neonTama: neonRom() && state.tama, autopilot: state.autopilot, infiniteFuel: state.infiniteFuel, keepAwake: state.keepAwake, singleSlotToys: state.singleSlotToys, ...gameplayPatchOptions(), appsOnly: state.appsOnly, paralabShortcut: state.paralabShortcut, gplay: state.gplay, saves: state.saves, launch: state.launch, apps: fa.apps, name0: fa.name0, appsLow: low, dl, mainSrc: fa.mainSrc, auto: fa.auto, fieldNames: fieldTexts(buf).map((x) => x.name) }, F.feldSlots(buf, fe.stub), { feld: fe.feld, stub: fe.stub }, E);
         if (dlo) re.set(buf.subarray(dlo, dlo + 0x10000), dlo);   // the flash app stays where it is
         F.preserveMenuVersion(buf, re, f.off);
         state.feldStale = re.length !== buf.length || re.some((v, i) => v !== buf[i]);
@@ -2947,7 +2999,7 @@ function renderPlan() {
     planWolf(),
     [t('planDoom'), st(doomOn, !!state.doom, kind === 1, state.doom ? (DOOM_EPS && doomFree() && state.doom.sel ? doomChip(state.doom) : 'E' + $('doomEp').value) + ($('doomMusic').checked ? ' + ' + t('doomMusic') : '') : ''), state.doom ? 'new' : doomOn ? 'keep' : kind === 1 ? 'del' : 'off'],
   ];
-  const menuOn = menuWanted(), parts = [state.appsOnly ? t('appsOnlyOn') : '', state.launch ? t('planLaunch') : '', state.feld ? t(neonRom() ? 'neonSaves' : 'feldOn') : '', state.bag ? t('bagOn') : '', state.tama ? t('tamaOn') : '', state.autopilot ? t('autopilotPatch') : '', state.infiniteFuel ? t('infiniteFuelPatch') : '', state.keepAwake ? t('keepAwakePatch') : '', state.singleSlotToys ? t('singleSlotToysPatch') : '', menuOn && state.paralabShortcut !== false && !state.launch && !state.clean && !state.ctx.clean ? t('paralabShortcut') : '', state.gplay ? t('gplayOn') : ''].filter(Boolean).join(', ');
+  const menuOn = menuWanted(), parts = [state.appsOnly ? t('appsOnlyOn') : '', state.launch ? t('planLaunch') : '', state.feld ? t(neonRom() ? 'neonSaves' : 'feldOn') : '', state.bag ? t('bagOn') : '', state.tama ? t('tamaOn') : '', state.autopilot ? t('autopilotPatch') : '', state.infiniteFuel ? t('infiniteFuelPatch') : '', state.keepAwake ? t('keepAwakePatch') : '', state.singleSlotToys ? t('singleSlotToysPatch') : '', ...gameplayPatches.map(({ key }) => state[key] ? t(key + 'Patch') : ''), menuOn && state.paralabShortcut !== false && !state.launch && !state.clean && !state.ctx.clean ? t('paralabShortcut') : '', state.gplay ? t('gplayOn') : ''].filter(Boolean).join(', ');
   const menuSame = state.appsOnly === state.appsOnlyInit && state.feld === state.feldInit && state.bag === state.bagInit && state.tama === state.tamaInit && optionalPatchesUnchanged() && state.paralabShortcut === state.paralabShortcutInit && !!state.gplay === !!state.gplayInit && state.saves === state.savesInit && state.launch === state.launchInit;
   if (state.clean) chips[0] = [t('planFig'), t('cleanOn'), state.cleanInit ? 'keep' : 'new'];
   chips.push([t('planMenu'), menuOn ? parts + (state.feldStale && menuSame ? ' (' + t('stUpd') + ')' : '') : (menuOld ? t('stDel') : t('stNone')), menuOn ? ((menuSame && !state.feldStale) ? 'keep' : 'new') : menuOld ? 'del' : 'off']);
@@ -4046,7 +4098,7 @@ $('btnCloseRom').onclick = async () => {
   const editorUsesRom = saveEditor.source?.context === context;
   const edited = myLabRom
     ? myLabRom.portDraft || myLabRom.menuDraft || myLabRom.saveDraft || myLabRom.editorSlotWrites?.size ||
-      myLabRom.spriteChanges.some(changes => changes.size) || myLabScreenFitChanged()
+      myLabRom.spriteChanges.some(changes => changes.size) || myLabScreenFitChanged() || myLabPointsLockChanged()
     : state.changed.size !== (state.saved || 0) || state.eyeShift?.size || state.mouthShift?.size ||
       state.poseAdj?.size || paradiseExportFeatures().some(feature => feature !== 'sprites');
   if ((edited || (editorUsesRom && saveEditorDirty(saveEditor.session))) &&
@@ -4122,6 +4174,11 @@ $('myLabMenuSwitch').onchange = event => {
     if (isUartKey(key)) void myLabPrepareMenu(myLabRom, key);
   }
 };
+$('myLabPointsLockOn').onchange = event => {
+  myLabRom.pointsLock = event.target.checked;
+  renderMyLabChangeStatus();
+  devRender();
+};
 function myLabPortNeedsKey(ctx) {
   return ctx?.menuAction === 'install' && !ctx.menuDraft;
 }
@@ -4159,6 +4216,7 @@ function renderMyLabPort() {
 }
 function renderMyLabPortPlan() {
   renderUartKeyControls();
+  renderMyLabPointsPatch();
   renderMyLabOverview();
   renderMyLabChangeStatus();
   devRender();
@@ -4579,6 +4637,14 @@ function renderFeld() {
   toys.checked = !!state.singleSlotToys && !la;
   toys.disabled = !fe || la || !!state.clean || !!state.ctx.clean ||
     (neon && !SV.neonSaveLayout(rom)) || !F.singleSlotToysSupport(rom, installedMenu);
+  const gameplayOff = !fe || !ed || la || !!state.clean || !!state.ctx.clean || (neon && !SV.neonSaveLayout(rom));
+  const gameplaySupport = gameplayOff ? 0 : F.gameplayPatchSupport(rom, installedMenu);
+  for (const { key, flag } of gameplayPatches) {
+    const toggle = $(key + 'On');
+    toggle.checked = !!state[key] && !la;
+    toggle.disabled = !(gameplaySupport & flag) || (key === 'pointsLock' && !neon && bag.disabled);
+  }
+  $('neonTravelRow').hidden = !neon;
   { const g = $('gplayOn'), off = la || !!state.clean || !!state.ctx.clean; $('gplayRow').hidden = !F.GPLAY; g.checked = !!state.gplay && !off; g.disabled = !fe || !ed || neon || off; }
   let s;
   // six fields (Tropical/Glacier): row visible there only
@@ -4687,7 +4753,7 @@ $('exitKey').onchange = (e) => { state.exitKey = +e.target.value; renderPlan(); 
 $('launchOn').onchange = (e) => busy(t("Updating Startup Settings"), async () => {
   state.launch = e.target.checked;
   if (!state.launch) { state.clean = false; await paraMainSync(); doomFreeSync(); cleanTabs(); }
-  if (state.launch) { launchMapGet(); state.appsOnly = false; state.feld = state.bag = state.tama = state.gplay = false; state.autopilot = state.infiniteFuel = state.keepAwake = state.singleSlotToys = false; state.sixWant = false; state.six = null; state.neonDonor = null; }
+  if (state.launch) { launchMapGet(); state.appsOnly = false; state.feld = state.bag = state.tama = state.gplay = false; state.autopilot = state.infiniteFuel = state.keepAwake = state.singleSlotToys = false; for (const { key } of gameplayPatches) state[key] = false; state.sixWant = false; state.six = null; state.neonDonor = null; }
   renderInfo(); renderFeld(); renderEmu(); renderNames();
 });
 /* CLEAN_ROM: the feld build of this Studio knows the clock sector (menu version 10) */
@@ -4747,6 +4813,7 @@ $('neonDonorFile').onchange = async (e) => {
 };
 $('bagOn').onchange = (e) => {
   state.bag = e.target.checked;
+  if (!state.bag && !neonRom()) state.pointsLock = false;
   if (state.bag && neonRom() && !state.appsOnly) { state.appsOnly = true; state.paralabShortcut = true; }
   renderFeld();
 };
@@ -4770,6 +4837,13 @@ $('infiniteFuelOn').onchange = (e) => {
 };
 $('keepAwakeOn').onchange = (e) => { state.keepAwake = e.target.checked; renderFeld(); };
 $('singleSlotToysOn').onchange = (e) => { state.singleSlotToys = e.target.checked; renderFeld(); };
+for (const { key } of gameplayPatches) {
+  $(key + 'On').onchange = (e) => {
+    state[key] = e.target.checked;
+    if (state[key] && key === 'pointsLock' && !neonRom()) state.bag = true;
+    renderFeld();
+  };
+}
 $('paralabShortcut').onchange = (e) => { state.paralabShortcut = e.target.checked; renderFeld(); };
 $('gplayOn').onchange = (e) => { state.gplay = e.target.checked; renderFeld(); };
 
@@ -5114,13 +5188,24 @@ async function composeBaseRom(deferResidentBanks = false) {
   const mainSrcOf = () => { if (!state.launch || !state.mainPick || (a0Free() && !doomL)) return 0; const k = state.mainPick === 'emu' ? (mainX ? 0 : -1) : extrasL.indexOf(state.mainPick); return k >= 0 && apps[k] ? apps[k].src : 0; };
   const name0 = F.appKind(rom) === 1 ? 'DOOM' : state.emu && state.emu.guest ? E.tamaName(state.emu.guest, state.emu.dev) : (!state.emu && !state.emuRemove && fe && F.appKind(state.ctx.rom) === F.appKind(rom) && F.feldApps(state.ctx.rom, fe.stub).name0) || mainName(rom);
   if (fe && menuWanted()) {
-    try { rom = F.feldApply(rom, { fields: state.feld, bag: state.bag, tama: !neonRom() && state.tama, neonTama: neonRom() && state.tama, autopilot: state.autopilot, infiniteFuel: state.infiniteFuel, keepAwake: state.keepAwake, singleSlotToys: state.singleSlotToys, appsOnly: state.appsOnly, paralabShortcut: state.paralabShortcut, gplay: state.gplay && !state.clean, saves: state.saves, launch: !!state.launch, apps, name0, appsLow, dl, mainSrc: mainSrcOf(), auto: !!state.emuAuto, fieldNames: fieldTexts(rom).map((x) => x.name) }, feldSaved, { feld: fe.feld, stub: fe.stub }, E); }
+    const applyMenu = image => F.feldApply(image, { fields: state.feld, bag: state.bag, tama: !neonRom() && state.tama, neonTama: neonRom() && state.tama, autopilot: state.autopilot, infiniteFuel: state.infiniteFuel, keepAwake: state.keepAwake, singleSlotToys: state.singleSlotToys, ...gameplayPatchOptions(), appsOnly: state.appsOnly, paralabShortcut: state.paralabShortcut, gplay: state.gplay && !state.clean, saves: state.saves, launch: !!state.launch, apps, name0, appsLow, dl, mainSrc: mainSrcOf(), auto: !!state.emuAuto, fieldNames: fieldTexts(image).map((x) => x.name) }, feldSaved, { feld: fe.feld, stub: fe.stub }, E);
+    try {
+      try { rom = applyMenu(rom); }
+      catch (error) {
+        if (error.code !== 'slotPoolFull') throw error;
+        try {
+          const compacted = S6.compactSixAssets(rom);
+          if (compacted === rom) throw error;
+          rom = applyMenu(compacted);
+        } catch { throw error; }
+      }
+    }
     catch (e) {
       if (addingResidentBanks && e.code === 'slotPoolFull') {
         e.code = 'slotResidentBankSpace';
         throw e;
       }
-      toast(e.code === 'slotPoolFull' ? t('fl_slotSpace', e.p) : t('feldFail', { e: em(e) }), true);
+      toast(e.code === 'slotPoolFull' ? t(e.p.need ? 'fl_slotCapacity' : 'fl_slotSpace', e.p) : t('feldFail', { e: em(e) }), true);
       return null;
     }
   }
@@ -5178,6 +5263,7 @@ function paradiseExportFeatures() {
   if (state.infiniteFuel !== state.infiniteFuelInit) features.push('travel-fuel');
   if (state.keepAwake !== state.keepAwakeInit) features.push('keep-awake');
   if (state.singleSlotToys !== state.singleSlotToysInit) features.push('single-slot-toys');
+  for (const { key, feature } of gameplayPatches) if (state[key] !== state[key + 'Init']) features.push(feature);
   if (state.gplay !== state.gplayInit) features.push('games');
   if (state.appsOnly !== state.appsOnlyInit || state.launch !== state.launchInit ||
       state.paralabShortcut !== state.paralabShortcutInit || state.exitKey !== state.exitKeyInit || state.feldStale)
@@ -5209,11 +5295,14 @@ function myLabRomExport() {
   if (port) features.push('port');
   if (myLabScreenFitChanged() || (port && selectedScreenFit(myLabRom))) features.push('screen-fit');
   if (myLabRom.menuDraft) features.push('menu');
+  if (myLabPointsLockChanged()) features.push('points-lock');
   features.push(...myLabSaveExportFeatures(myLabRom));
   if (myLabRom.editorSlotWrites?.size && !features.includes('save')) features.push('save');
   if (myLabRom.spriteChanges.some(edits => edits.size)) features.push('sprites');
   const rom = features.length ? myLabOutputImage(port?.flashImage || myLabFlashImage() || myLabRom.rom) : myLabRom.rom;
-  return { rom, edition, features };
+  const withTool = MLM.withNativeFlashTool(rom);
+  if (withTool !== rom) features.push('flash-tool');
+  return { rom: withTool, edition, features };
 }
 
 async function paradiseRomExport() {
@@ -5410,6 +5499,7 @@ function deviceWritePlan() {
     if (paradiseImage && selectedScreenFit(myLabRom)) content.push(t('myLabScreenFit'));
     if (myLabRom.spriteChanges.some(edits => edits.size)) content.push(t('myLabSpriteEdits'));
     if (myLabRom.menuDraft && !stagedPort) content.push(t("Staged menu included"));
+    if (myLabPointsLockChanged()) content.push(t('pointsLockPatch') + ' · ' + t(myLabRom.pointsLock ? 'stNew' : 'stDel'));
     if (myLabRom.saveDraft || myLabRom.editorSlotWrites?.size) content.push(keep ? t("Staged save excluded to keep the device save") : t("Staged save included"));
   } else if (source) {
     if (bridge) content.push(t('myLabPortLoadedBackup'), t("Workspace edits excluded during direct restore"));
@@ -5595,9 +5685,11 @@ function confirmFlashOperation(message, title = t("Confirm Device Write"), actio
 
 function confirmMyLabBootRisk(warnings, count) {
   const blocks = new Intl.NumberFormat(locale()).format(count);
-  const message = [t('myLabBootRiskIntro'), ...warnings.map(warning => '• ' + t(warning)),
+  const legacyOnly = warnings.length === 1 && warnings[0] === 'myLabBootRiskLegacyRescue';
+  const message = [...(legacyOnly ? [] : [t('myLabBootRiskIntro')]), ...warnings.map(warning => '• ' + t(warning)),
     t('Write {count} flash blocks of 4 KiB each?', { count: blocks })].join('\n\n');
-  return deviceDialog(message, t('myLabBootRiskTitle'), t('myLabBootRiskAccept'), false, 'bootRisk');
+  return deviceDialog(message, t(legacyOnly ? 'myLabBootRiskLegacyTitle' : 'myLabBootRiskTitle'),
+    t('myLabBootRiskAccept'), false, 'bootRisk');
 }
 
 function confirmFlashWriteCount(count, plan, autoConfirm = true) {
@@ -5656,16 +5748,26 @@ const DEVICE_ART = {
 function currentFlashTool(info) {
   return info?.revision >= FLASH_TOOL_REVISION;
 }
+function flashToolVersion(revision) {
+  return [revision >>> 16, (revision >>> 8) & 255, revision & 255].join('.');
+}
 
 function renderDeviceConnection() {
   const device = dv.d;
   const info = $('devInfo');
   const revision = device?.info.revision;
-  const toolVersion = revision ? ' · Flash Tool v' + [revision >>> 16, (revision >>> 8) & 255, revision & 255].join('.') : '';
+  const toolVersion = revision ? ' · Flash Tool v' + flashToolVersion(revision) : '';
   info.textContent = dv.connecting ? (dv.cancel ? t("Cancelling…") : t("Connecting…")) :
     device ? t('devOn', { ed: connectedEdition(device), mb: device.info.capacity >> 20, l: dv.loaded ? t('devLoaded') : '' }) +
     toolVersion + (device.info.readOnly ? ' · ' + t('devReadOnly') : '') :
     dv.opening ? t("Choose a USB port…") : dv.run ? t("Connecting…") : t('devNone');
+  const rescue = device && dv.rescueTool, rescueStatus = $('devRescueToolStatus');
+  rescueStatus.hidden = !rescue;
+  if (rescue) {
+    const key = rescue.state === 'installed' ? rescue.revision ? 'Installed' : 'Legacy' :
+      { missing: 'Missing', invalid: 'Invalid', unknown: 'Unknown' }[rescue.state];
+    rescueStatus.textContent = t('flashRescueStatus' + key, { version: flashToolVersion(rescue.revision) });
+  }
   markDeviceEdition(info, device);
   renderDeviceBattery();
 }
@@ -5714,6 +5816,8 @@ function devRender(msg) {
   $('quickDumpHint').textContent = canQuickDump ?
     t('devQuickDumpHint', { n: myLabRom?.name || state.name }) : t('fl_quickReadSource');
   $('btnWrite').disabled = !dv.d || dv.run || myLabRom?.menuBusy || !canWrite || readOnly;
+  $('rescueResume').hidden = !dv.d || !dv.stash || readOnly;
+  $('btnResume').disabled = dv.run || dv.opening;
   $('btnSaveRead').disabled = !dv.d || dv.run;
   $('btnSaveWrite').disabled = !dv.d || dv.run || readOnly;
   renderUartClock();
@@ -5731,9 +5835,12 @@ function devRender(msg) {
   $('devFast').disabled = $('devFastOption').hidden || dv.run;
   $('devFast').checked = plan.fastWrite;
   const upgrade = $('devFlashUpgrade');
-  upgrade.hidden = !dv.d || !dv.io || !!dv.rescue || !!dv.stash || (currentFlashTool(dv.d.info) && !readOnly);
+  const rescueCurrent = dv.rescueTool?.state === 'installed' && currentFlashTool(dv.rescueTool);
+  const rescueUpgrade = ((dv.d?.info.copyMyLabRescue && !rescueCurrent) || dv.rescueToolPending) &&
+    currentFlashTool(dv.d?.info);
+  upgrade.hidden = !dv.d || !dv.io || !!dv.rescue || !!dv.stash || (currentFlashTool(dv.d.info) && !readOnly && !rescueUpgrade);
   upgrade.disabled = dv.run || dv.opening;
-  upgrade.dataset.t = readOnly ? 'flashUseWritable' : 'flashUpgradeTitle';
+  upgrade.dataset.t = readOnly ? 'flashUseWritable' : rescueUpgrade ? 'flashUpgradeRescueTitle' : 'flashUpgradeTitle';
   upgrade.textContent = t(upgrade.dataset.t);
   const remoteRestart = canRestartDevice();
   const clockRestart = dv.restartReason === 'clock';
@@ -9213,6 +9320,10 @@ $('btnConn').onclick = async () => {
   try { port = await getDevicePort(); } catch (e) { return; }
   finally { dv.opening = false; devRender(); }
   await connectDevice(port);
+  const device = dv.d;
+  if (device?.inspectStoredFlashTool && !dv.rescue && !dv.stash && !dv.cancel &&
+      (!currentFlashTool(device.info) || (!device.info.readOnly && dv.rescueToolPending)))
+    await upgradeFlashTool(device, true);
   if (saveReadAfterConnect && dv.d && !dv.run && !dv.cancel &&
       $('deviceTabUart').getAttribute('aria-selected') === 'true') {
     showDestination('save-editor');
@@ -9224,7 +9335,7 @@ async function connectDevice(port, validate, minimumRevision) {
   // A reconnect must not wait for a lock acknowledgement from the old transport.
   const previousIO = dv.io;
   dv.io = null; dv.d = null; dv.loaded = false;
-  dv.rescue = false; dv.stash = null;
+  dv.rescue = false; dv.stash = null; dv.rescueToolPending = false; dv.rescueTool = null;
   const controller = new AbortController(), { signal } = controller;
   dv.reconnecting = !!previousIO;
   dv.connecting = controller;
@@ -9247,10 +9358,19 @@ async function connectDevice(port, validate, minimumRevision) {
       dev.onBatteryChange = () => { if (dv.d === dev) renderDeviceBattery(); };
       dv.d = dev; dv.loaded = loaded;
       devRender(t('devReady'));
+      if (dev.inspectStoredFlashTool) devProg('checkFlashTool', 0, 0);
       if (dev.info.edition === 0xFE) {
         $('rescueBox').hidden = true;
-        $('rescueResume').hidden = true;
       } else await rescueCheck(signal);
+      if (dev.inspectStoredFlashTool && !dv.rescue && !dv.stash) {
+        const stored = await dev.inspectStoredFlashTool((done, total) => devProg('checkFlashTool', done, total))
+          .catch(() => ({ state: 'unknown' }));
+        dv.rescueTool = stored;
+        dv.rescueToolPending = stored.state === 'invalid' ||
+          (stored.state === 'installed' && !currentFlashTool(stored)) ||
+          (stored.state === 'missing' && dev.info.copyMyLabRescue);
+        deviceStatus = () => t('devReady');
+      }
       signal.throwIfAborted();
     } catch (e) {
       if (dv.io) await dv.io.close();
@@ -9269,15 +9389,17 @@ async function connectDevice(port, validate, minimumRevision) {
   });
 }
 
-async function upgradeFlashTool(device) {
+async function upgradeFlashTool(device, automatic = false) {
   const port = selectedDevicePort;
   if (!port || !dv.io || dv.rescue || dv.stash || dv.d !== device || dv.run || dv.opening) return false;
   const edition = device.info.edition;
   const myLab = edition === 0xFE, ported = edition === FL.MY_LAB_ON_PARADISE;
+  if (myLab && device.info.copyMyLabRescue && currentFlashTool(device.info))
+    return upgradeMyLabRescue(device, port);
   let update = null;
   let header;
   try {
-    await busy(t('flashUpgradeTitle'), async progress => {
+    await busy(t('phcheckFlashTool'), async progress => {
       progress('flashInspectBoot');
       if (myLab || ported) await loadMyLabMenu();
       const app = myLab || ported ? MLM.flashToolBinary(ported) : FL.embedded();
@@ -9289,15 +9411,20 @@ async function upgradeFlashTool(device) {
     return false;
   }
   if (dv.d !== device || dv.run || dv.opening || port !== selectedDevicePort) return false;
+  if (automatic && !update && !await deviceDialog(t('flashUpgradeOffer', { version: flashToolVersion(FLASH_TOOL_REVISION) }),
+    t('flashUpgradeTitle'), t('flashUpgradeTitle'))) return false;
+  if (dv.d !== device || dv.run || dv.opening || port !== selectedDevicePort) return false;
   if (update && !update.jobs.length && currentFlashTool(device.info)) {
     const supported = deviceCanFastWrite(device);
     if (supported && deviceFastPreferred === null) rememberFastUart(true);
+    if (myLab && supported) return upgradeMyLabRescue(device, port);
+    dv.rescueToolPending = false;
     devRender(() => t('flashUpgradeDone'));
     return supported;
   }
   let written = false;
   if (update?.jobs.length) {
-    const count = update.jobs.length;
+    const count = update.jobs.length + (update.backup?.jobs.length || 0);
     if (!await confirmFlashOperation(t('flashUpgradeOnly', { count: new Intl.NumberFormat(locale()).format(count) }),
       t('flashUpgradeTitle'), t('Write to Device'))) return false;
     if (dv.d !== device || dv.run || dv.opening || port !== selectedDevicePort) return false;
@@ -9334,14 +9461,20 @@ async function upgradeFlashTool(device) {
   if (dv.d === device || !dv.d) {
     const current = dv.d;
     const path = gameMenuPath(['connection', 'download', 'download'], 'Connect → Download → Download', edition === 8 ? 'neon' : 'paradise');
-    const instructions = t(update ? 'flashUpgradeReopen' : myLab ? 'flashUpgradeMyLab' : ported ? 'flashUpgradePort' : 'flashUpgradeParadise', { path });
+    const instructions = t(update ? (myLab ? 'flashUpgradeMyLabReopen' : 'flashUpgradeReopen') :
+      myLab ? 'flashUpgradeMyLab' : ported ? 'flashUpgradePort' : 'flashUpgradeParadise', { path });
     if (!await deviceDialog(instructions, t('flashUpgradeTitle'), t('Reconnect'))) return false;
     if (dv.d !== current || dv.run || dv.opening || (selectedDevicePort && port !== selectedDevicePort)) return false;
     await connectDevice(port, validate);
   }
   if (!dv.d || dv.rescue || dv.stash) return false;
   if (update && !currentFlashTool(dv.d.info)) {
-    devRender(() => t('flashUpgradeStillOld'));
+    if (myLab && update.expected !== undefined) {
+      await devTask(async () => {
+        const matches = await dv.d.crc(update.base, 0x10000) === update.expected;
+        devRender(() => t(matches ? 'flashUpgradeMyLabStoredOld' : 'flashUpgradeMyLabChanged'));
+      });
+    } else devRender(() => t('flashUpgradeStillOld'));
     return false;
   }
   if (!deviceCanFastWrite(dv.d)) {
@@ -9349,8 +9482,49 @@ async function upgradeFlashTool(device) {
     return false;
   }
   if (deviceFastPreferred === null) rememberFastUart(true);
+  if (update && myLab) return upgradeMyLabRescue(dv.d, port);
+  if (update) dv.rescueToolPending = false;
   devRender(update ? () => t('flashUpgradeDone') : undefined);
   return true;
+}
+async function upgradeMyLabRescue(device, port) {
+  let plan;
+  try {
+    await busy(t('phcheckFlashTool'), async progress => {
+      progress('flashReadStored');
+      await loadMyLabMenu();
+      plan = await device.planMyLabRescueUpdate(MLM.coldRescueSector());
+    }, true);
+  } catch (error) {
+    devRender(() => t('devErr', { e: flMsg(error) }));
+    return false;
+  }
+  const sameTarget = () => dv.d === device && !dv.run && !dv.opening && selectedDevicePort === port;
+  if (!sameTarget()) return false;
+  if (plan.blocked || !plan.jobs.length) {
+    if (!plan.blocked) {
+      const stored = await device.inspectStoredFlashTool().catch(() => ({ state: 'unknown' }));
+      if (!sameTarget()) return false;
+      dv.rescueTool = stored;
+      dv.rescueToolPending = false;
+    }
+    devRender(() => t(plan.blocked || 'flashUpgradeRescueDone'));
+    return true;
+  }
+  const count = plan.jobs.length;
+  if (!await confirmFlashOperation(t('flashUpgradeRescueConfirm', { count: new Intl.NumberFormat(locale()).format(count) }),
+    t('flashUpgradeRescueTitle'), t('Write to Device'))) return true;
+  if (!sameTarget()) return false;
+  let written = false;
+  await devWriteTask(async () => {
+    written = await device.writeMyLabRescueUpdate(plan, devProg, () => dv.cancel) === count;
+    if (written) {
+      dv.rescueTool = { state: 'installed', revision: device.info.revision };
+      dv.rescueToolPending = false;
+      devRender(() => t('flashUpgradeRescueDone'));
+    }
+  });
+  return written;
 }
 $('devFlashUpgrade').onclick = () => upgradeFlashTool(dv.d);
 function readDeviceRom(quick) {
@@ -9471,8 +9645,10 @@ $('btnWrite').onclick = async () => {
   if (!device || dv.run || device.info.readOnly || !plan.canWrite) return;
   if (plan.raw) {
     const screenFit = myLabRom?.screenFit;
+    const pointsLock = myLabRom?.pointsLock;
     const samePlan = () => dv.d === device && !dv.run && !dv.opening &&
       (myLabRom || state.ctx) === plan.source && myLabRom?.screenFit === screenFit &&
+      myLabRom?.pointsLock === pointsLock &&
       deviceWritePlan().labImage === labImage;
     if (plan.reviewMyLabMenu) {
       const choice = await deviceDialog(t('myLabWriteMenuHelp'), t('myLabWriteMenuTitle'), t('myLabWriteMenuBack'),
@@ -9485,7 +9661,7 @@ $('btnWrite').onclick = async () => {
     let image;
     try {
       image = await busy(t("Preparing Write Review"), () =>
-        labImage ? myLabOutputImage(labImage, keepMyLabSaves) : plan.source.rom);
+        labImage ? MLM.withNativeFlashTool(myLabOutputImage(labImage, keepMyLabSaves)) : plan.source.rom);
     } catch (error) {
       toast(em(error), true);
       return;
@@ -9594,13 +9770,17 @@ $('btnWrite').onclick = async () => {
   if (keep && (state.t18Dirty || (state.extras || []).some((x) => x.kind === 't18' && x.items)) && !await deviceDialog(t('t18KeepAsk'))) return;
   if (dv.d !== device || state.ctx !== plan.source) return;
   await devWriteTask(async () => {
+    const recoveryToken = crypto.getRandomValues(new Uint8Array(16));
+    const key = recoveryKey(recoveryToken);
     const fe = F.embedded();
     const writePrepared = async prepared => {
       const keepSaves = keep ? FL.keepPlan(F, E, fe && { stub: fe.stub }, { emuChanged: !!state.emu && !emuSame && !emuSess, emuSess, carried: DLC_KEEP ? carried : null, after: state.stampSet ? stampSess : null, t7Save: !!state.t7save, t7SaveX: state.t7saveX ? state.t7saveX.i : -1, t18Imp: !!(state.extras || []).some((x) => x.saveImp), mine: studioSecs(state.ctx.rom, prepared.rom), fresh: prepared.fresh || [] }) : null;
       let img = prepared.rom;
       if (!cleanNew && F.emuType(img) === 't7') { const ck = await device.clockRead(); if (ck && (ck.ctrl & 0x80)) img = E.t7Wall(img, ck.counter, new Date()); }
       if (!cleanNew && F.emuType(img) === 't18') { const ck = await device.clockRead(); if (ck && (ck.ctrl & 0x80)) img = E.t18Wall(img, ck.counter, new Date()); }
-      return device.write(img, { onlyChanged, fastWrite, keep: keepSaves, rescueApp: FL.embedded(), t18Bases: t18Bases(img, fe), onImage: stashPut, confirmWrite: confirmFlashWriteCount }, devProg, () => dv.cancel);
+      return device.write(img, { onlyChanged, fastWrite, keep: keepSaves, rescueApp: FL.embedded(), t18Bases: t18Bases(img, fe), recoveryToken, onImage: image => {
+        if (recoveryKey(FL.recoveryToken(image)) === key) return stashPut(key, image);
+      }, confirmWrite: confirmFlashWriteCount }, devProg, () => dv.cancel);
     };
     let r;
     try {
@@ -9616,7 +9796,8 @@ $('btnWrite').onclick = async () => {
     }
     catch (e) { if (e && e.code === 'noRescueRoom') await deviceDialog(t('fl_noRescueRoom'), t("Write Stopped"), t("Close"), true); else if (e && e.code === 'cancelledWrite') await rescueCheck(); throw e; }
     if (r.cancelled) { devRender(t('devCancelled')); return; }
-    await stashDel();
+    await stashDel(key);
+    dv.rescue = false; dv.stash = null;
     dv.restartReason = r.written > 0 ? 'rom' : null;
     if (r.written) measure('operation', 'write_rom', romEditionKey(device.info.edition));
     devRender(() => {
@@ -9658,64 +9839,84 @@ function moveStorageKey(from, to) {
     localStorage.removeItem(from);
   } catch {}
 }
-const STASH_DB = 'plStash', LEGACY_STASH_DB = 'pmxStash';
-// With create false, a missing database is not created and resolves to null.
-function openStash(name, create) {
+const STASH_DB = 'plStash';
+// Older recovery entries were shared by the entire origin and have no device-side token.
+const recoveryKey = token => token && Array.from(token, byte => byte.toString(16).padStart(2, '0')).join('');
+function openStash() {
   return new Promise((ok, no) => {
-    try {
-      const q = indexedDB.open(name, 1);
-      q.onupgradeneeded = () => { if (create) q.result.createObjectStore('img'); else q.transaction.abort(); };
-      q.onsuccess = () => ok(q.result);
-      q.onerror = () => create ? no(q.error) : ok(null);
-    } catch (e) { create ? no(e) : ok(null); }
+    const request = indexedDB.open(STASH_DB, 1);
+    request.onupgradeneeded = () => request.result.createObjectStore('img');
+    request.onsuccess = () => ok(request.result);
+    request.onerror = () => no(request.error);
   });
 }
-const idbRequest = (q) => new Promise((ok) => { q.onsuccess = () => ok(q.result); q.onerror = () => ok(undefined); });
-async function moveLegacyStash(db) {
-  const old = await openStash(LEGACY_STASH_DB, false);
-  if (!old) return;
-  let value;
-  try { value = await idbRequest(old.transaction('img', 'readonly').objectStore('img').get('last')); }
-  finally { old.close(); }
-  if (value !== undefined) {
-    await new Promise((ok, no) => {
-      const tx = db.transaction('img', 'readwrite'), st = tx.objectStore('img'), q = st.get('last');
-      q.onsuccess = () => { if (q.result === undefined) st.put(value, 'last'); };
-      tx.oncomplete = ok;
-      tx.onerror = () => no(tx.error);
+async function stashOp(mode, fn) {
+  let db;
+  try {
+    db = await openStash();
+    return await new Promise((ok, no) => {
+      const tx = db.transaction('img', mode);
+      const request = fn(tx.objectStore('img'));
+      tx.oncomplete = () => ok(request.result);
+      tx.onabort = () => no(tx.error);
     });
-  }
-  await new Promise((ok) => { const q = indexedDB.deleteDatabase(LEGACY_STASH_DB); q.onsuccess = q.onerror = q.onblocked = () => ok(); });
+  } catch { return null; }
+  finally { db?.close(); }
 }
-let stashMoved;
-async function stashDb() {
-  const db = await openStash(STASH_DB, true);
-  stashMoved ||= moveLegacyStash(db).catch(() => {});
-  await stashMoved;
-  return db;
+const stashPut = (key, img) => stashOp('readwrite', store => store.put(img, key));
+const stashGet = key => stashOp('readonly', store => store.get(key));
+const stashDel = key => stashOp('readwrite', store => store.delete(key));
+
+async function interruptedWrite(device) {
+  const header = await device.read(0, 16);
+  const needsRecovery = String.fromCharCode(...header.subarray(0, 8)) !== 'SONIXDEV';
+  if (!needsRecovery) return { needsRecovery, token: null };
+  try {
+    const token = FL.recoveryToken(await device.read(FL.RESCUE_TOKEN_OFF, FL.RESCUE_TOKEN_SIZE));
+    return { needsRecovery, token };
+  } catch { return { needsRecovery, token: null }; }
 }
-async function stashOp(mode, fn) { try { const db = await stashDb(); return await new Promise((ok, no) => { const tx = db.transaction('img', mode), st = tx.objectStore('img'), q = fn(st); tx.oncomplete = () => ok(q && q.result); tx.onerror = () => no(tx.error); }); } catch (e) { return null; } }
-const stashPut = (img) => stashOp('readwrite', (st) => st.put({ img, time: Date.now() }, 'last'));
-const stashGet = () => stashOp('readonly', (st) => st.get('last'));
-const stashDel = () => stashOp('readwrite', (st) => st.delete('last'));
-/* test15: after connecting: a device without its table is in the rescue start (a write was cut off) */
 async function rescueCheck(signal) {
-  let h; try { h = await dv.d.read(0, 16); } catch (e) { return; }
-  dv.rescue = String.fromCharCode(...h.subarray(0, 8)) !== 'SONIXDEV';
-  const st = await stashGet();
+  const device = dv.d;
+  let state;
+  try { state = await interruptedWrite(device); } catch { return; }
+  const key = recoveryKey(state.token);
+  const image = key && await stashGet(key);
   signal?.throwIfAborted();
-  dv.stash = st && st.img && st.img.length === 0x1000000 ? st.img : null;
-  $('rescueResume').hidden = !dv.stash;
-  // a write that did not finish (cut before the device's table went off): the device starts, but go on anyway
-  const k = dv.rescue ? (dv.stash ? 'resModeGo' : 'resModeRom') : dv.stash ? 'resHalf' : '';
-  if (k) { devRender(t(k)); await deviceDialog(t(k), t("Device Recovery"), t("Close"), true); }
+  if (device !== dv.d) return;
+  dv.rescue = state.needsRecovery;
+  dv.stash = image?.length === FL.FLASH_SIZE && recoveryKey(FL.recoveryToken(image)) === key
+    ? { key, image, token: state.token } : null;
+  if (!dv.rescue) { devRender(); return; }
+  const message = t(dv.stash ? 'resModeGo' : 'resModeRom');
+  devRender(message);
+  await deviceDialog(message, t("Device Recovery"), t("Close"), true);
 }
 $('btnResume').onclick = () => devWriteTask(async () => {
-  if (!dv.stash) return;
-  const r = await dv.d.write(dv.stash, { onlyChanged: true, keep: null, rescueApp: FL.embedded(),
-    confirmWrite: (count, plan) => confirmFlashWriteCount(count, plan, false), confirmMyLabBootRisk }, devProg, () => dv.cancel);
+  const device = dv.d, pending = dv.stash;
+  if (!device || device.info.readOnly || !pending) return;
+  const checkTarget = async () => {
+    const current = await interruptedWrite(device).catch(() => null);
+    if (device === dv.d && recoveryKey(current?.token) === pending.key) return;
+    if (device === dv.d) {
+      dv.stash = null;
+      if (current) dv.rescue = current.needsRecovery;
+    }
+    throw new Error('resResumeMismatch');
+  };
+  await checkTarget();
+  const r = await device.write(pending.image, {
+    onlyChanged: true, keep: null, rescueApp: FL.embedded(), recoveryToken: pending.token,
+    async confirmWrite(count, plan) {
+      if (!await confirmFlashWriteCount(count, plan, false) || dv.cancel) return false;
+      await checkTarget();
+      return true;
+    },
+    confirmMyLabBootRisk,
+  }, devProg, () => dv.cancel);
   if (r.cancelled) { devRender(t('devCancelled')); return; }
-  await stashDel(); dv.rescue = false; dv.stash = null; $('rescueResume').hidden = true;
+  await stashDel(pending.key);
+  dv.rescue = false; dv.stash = null;
   dv.restartReason = 'rom';
   dv.restartFailed = !r.written;
   devRender(t('resResumed', { w: r.committed }));

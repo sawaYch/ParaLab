@@ -72,13 +72,31 @@ static u32* const g_write_approved=(u32*)0x1801A864u;
 #define PAU_FAST_WRITE 64u
 #define PAU_REMOTE_RESTART 256u
 #define PAU_FLASH_TOOL_RELOAD 512u
+#define COPY_MY_LAB_RESCUE_SECTOR 27u
+#if defined(FLASH_MY_LAB) && !defined(FLASH_READ_ONLY) && !defined(FLASH_UART_BOOTSTRAP)
+#define PAU_COPY_MY_LAB_RESCUE 4096u
+#else
+#define PAU_COPY_MY_LAB_RESCUE 0u
+#endif
 #define PAU_RESTART_COUNTDOWN ((ANZEIGE && HALTBILD) ? 1024u : 0u)
 #define COMPARE_SECTORS 19u
+#if !defined(FLASH_MY_LAB) && !defined(FLASH_MY_LAB_ON_PARADISE) && !defined(FLASH_READ_ONLY)
+#define FLASH_BATCH_WRITE
+#endif
 #ifdef FLASH_MY_LAB
 #define MY_LAB_RESCUE 0xFF0000u
 #endif
 #ifndef MAXP
 #define MAXP 4096u           /* Block size. 1024 = proven fallback. */
+#endif
+#define BATCH_READ 26u
+#define BATCH_READ_CAPABILITY 2048u
+#define BATCH_READ_SIZE 0x10000u
+#define BATCH_READ_CHUNK 0x1000u
+#if MAXP >= BATCH_READ_CHUNK
+#define PAU_BATCH_READ BATCH_READ_CAPABILITY
+#else
+#define PAU_BATCH_READ 0u
 #endif
 
 static u8* const dma  = (u8*)DMABUF;
@@ -314,6 +332,24 @@ static u32 crc32_flash(u32 foff, u32 len){
     flash_read(foff+o, DMABUF, n); crc=crc32_buf(crc, dma, n); }
   return crc ^ 0xFFFFFFFFu;
 }
+
+#ifdef FLASH_BATCH_WRITE
+/* The upper half of PRAM is reserved by the linker. The lower 32 KiB of
+ * SRAM ends where the Paradise framebuffer begins. DMA always uses SECBUF. */
+extern u8 batch_pram_start[];
+static u8 *block_sector_data(u32 index){
+  return index<8u ? (u8*)(0x18000000u+index*0x1000u) : batch_pram_start+(index-8u)*0x1000u;
+}
+static void block_read_sector(u32 address, u8 *data){
+  flash_read(address,(u32)data,0x1000u);
+}
+static void block_program_sector(u32 address, const u8 *data){
+  for(u32 i=0;i<0x1000u/4u;i++) ((u32*)sec)[i]=((const u32*)data)[i];
+  prog_sector_fu(address,SECBUF);
+}
+#include "block_write.h"
+static BlockWrite *const g_block_write=(BlockWrite*)0x1801A874u;
+#endif
 
 /* ============================ COBS ============================ */
 static u32 cobs_decode(const u8* s, u32 n, u8* o){
@@ -766,6 +802,13 @@ static u8* reply_head(u8 type, u32 seq, u32 off, u16 status, u16 plen){
   return outf+24;
 }
 
+static void send_flash_data(u8 type, u32 seq, u32 off, u32 len){
+  flash_read(off, DMABUF, len);
+  u8 *p=reply_head(type,seq,off,0,(u16)len);
+  for(u32 i=0;i<len;i++) p[i]=dma[i];
+  send_frame(28u+len);
+}
+
 #ifndef FLASH_READ_ONLY
 static void drain_uart(void){
   for(u32 i=0;i<100000u && !(U_LSR & 0x40u);i++) __asm__ volatile("nop");
@@ -790,6 +833,24 @@ static u32 reload_source(u32 expected){
      sp<0x18000000u || sp>0x18020000u || (sp&7u) || !(pc&1u) || pc>=0xE000u) return 0;
   return crc32_flash(base,0xE000u)==expected ? 0x60000000u+base : 0;
 }
+#if PAU_COPY_MY_LAB_RESCUE
+static int copy_my_lab_rescue_sector(u32 off,u32 crc){
+  if(off<MY_LAB_RESCUE || off>0xFFE000u || (off&0xFFFu) ||
+     !g_reset->writing || !*g_write_approved || !reset_boot_valid() ||
+     REG(0x60000008u)!=0x13u || REG(0x60000010u)!=0x60001000u ||
+     REG(0x60000014u)!=0x10000u || REG(0x60000024u)!=SD_BOOT_CRC ||
+     REG(0x6002216Cu)!=0xFF48F02Du || !PLML_WORD(REG(0x60050004u)) ||
+     REG(0x60050008u)!=0x444C4F43u || !reload_source(crc)) return 0;
+  flash_read(off-0x30000u,SECBUF,0x1000u);
+  if(off==0xFFE000u){
+    if(!sd_table(sec,0x12,0xFC0000u,0xE000u) ||
+       crc32_flash(MY_LAB_RESCUE,0xE000u)!=crc) return 0;
+    wr32(sec+0x10,0x60FF0000u);
+    wr32(sec+0x1FC,rd32(sec+0x1FC)+0x30000u);
+  }
+  return sd_match(sec,sd_flash(off),0x1000u) || sd_write(off);
+}
+#endif
 static void reload_tool(u32 source){
 #ifdef FLASH_MY_LAB_ON_PARADISE
   ((void(*)(u32))MY_LAB_PARADISE_LAUNCH_FROM_FLASH)(source);
@@ -844,12 +905,22 @@ static void handle(const u8* f, u32 flen){
   u8 type=f[6];
   u32 seq=rd32(f+12), off=rd32(f+16);
   const u8* pl=f+24;
+#ifdef FLASH_BATCH_WRITE
+  if(type!=STAGE_BLOCK && type!=STAGE_BLOCK_SECTOR && type!=COMMIT_BLOCK)
+    g_block_write->mask=0;
+#endif
 #ifdef FLASH_READ_ONLY
   if((type>=8 && type<=13) || type==15 || type==WRITE_SECTOR){
     reply_head(type,seq,off,1,0); send_frame(28); return;
   }
 #endif
 #ifndef FLASH_READ_ONLY
+#if PAU_COPY_MY_LAB_RESCUE
+  if(type==COPY_MY_LAB_RESCUE_SECTOR){
+    u32 ok=plen==4u && copy_my_lab_rescue_sector(off,rd32(pl));
+    reply_head(type,seq,off,ok?0:1,0); send_frame(28); return;
+  }
+#endif
 #if ANZEIGE && HALTBILD
   if(type==RESTART_COUNTDOWN){
     u32 status=1;
@@ -964,14 +1035,38 @@ static void handle(const u8* f, u32 flen){
     wr32(p+32, FLASH_SIZE);  /* capacity */
     wr32(p+36, 0);           /* flashError */
 #ifdef FLASH_READ_ONLY
-    wr32(p+40, 19 | 32);     /* RESET_CONTROL | READ_ONLY | DISPLAY_PROGRESS | BATTERY_STATUS */
+    wr32(p+40, 19 | 32 | PAU_BATCH_READ);     /* RESET_CONTROL | READ_ONLY | DISPLAY_PROGRESS | BATTERY_STATUS */
 #elif defined(FLASH_UART_BOOTSTRAP)
-    wr32(p+40, 29 | 32 | PAU_FAST_WRITE | PAU_REMOTE_RESTART | PAU_FLASH_TOOL_RELOAD | PAU_RESTART_COUNTDOWN);
+    wr32(p+40, 29 | 32 | PAU_FAST_WRITE | PAU_REMOTE_RESTART | PAU_FLASH_TOOL_RELOAD | PAU_RESTART_COUNTDOWN | PAU_BATCH_READ);
+#elif defined(FLASH_BATCH_WRITE)
+    wr32(p+40, 25 | 32 | PAU_FAST_WRITE | BLOCK_WRITE_CAPABILITY | PAU_REMOTE_RESTART | PAU_FLASH_TOOL_RELOAD | PAU_RESTART_COUNTDOWN | PAU_BATCH_READ);
 #else
-    wr32(p+40, 25 | 32 | PAU_FAST_WRITE | PAU_REMOTE_RESTART | PAU_FLASH_TOOL_RELOAD | PAU_RESTART_COUNTDOWN);
+    wr32(p+40, 25 | 32 | PAU_FAST_WRITE | PAU_REMOTE_RESTART | PAU_FLASH_TOOL_RELOAD | PAU_RESTART_COUNTDOWN | PAU_BATCH_READ | PAU_COPY_MY_LAB_RESCUE);
 #endif
     send_frame(28+44); return;
   }
+#if PAU_BATCH_READ
+  if(type==BATCH_READ){
+    if(plen || (off & (BATCH_READ_SIZE-1u)) || !flash_range(off,BATCH_READ_SIZE)){
+      reply_head(type,seq,off,1,0); send_frame(28); return;
+    }
+#if ANZEIGE
+    arm_for_dump();
+#if HALTBILD
+    if(!*g_host_progress && !g_reset->writing && (off & 0x000FFFFFu)==0)
+      draw_live(st_reading,off,FLASH_SIZE);
+#endif
+#endif
+    for(u32 next=off;next<off+BATCH_READ_SIZE;next+=BATCH_READ_CHUNK)
+      send_flash_data(type,seq,next,BATCH_READ_CHUNK);
+    reply_head(type,seq,off,0,0); send_frame(28);
+#if ANZEIGE && HALTBILD
+    if(!*g_host_progress && !g_reset->writing && off+BATCH_READ_SIZE==FLASH_SIZE)
+      draw_live(st_done,1,1);
+#endif
+    return;
+  }
+#endif
   if(type==5){ /* READ len@payload at off */
     u32 len=plen==4?rd32(pl):MAXP;
     if(len>MAXP) len=MAXP;
@@ -1024,10 +1119,7 @@ static void handle(const u8* f, u32 flen){
       send_frame(28+len); return;
     }
 #endif
-    flash_read(off, DMABUF, len);
-    u8* p=reply_head(5,seq,off,0,(u16)len);
-    for(u32 i=0;i<len;i++) p[i]=dma[i];
-    send_frame(28+len);
+    send_flash_data(type,seq,off,len);
 #if ANZEIGE && HALTBILD
     /* Last block of the dump: set the display to "done", otherwise "reading..."
        would stay on screen (a dump has no finish command). */
@@ -1052,6 +1144,31 @@ static void handle(const u8* f, u32 flen){
     send_frame(28+4); return;
   }
 #ifndef FLASH_READ_ONLY
+#ifdef FLASH_BATCH_WRITE
+  if(type==STAGE_BLOCK || type==STAGE_BLOCK_SECTOR || type==COMMIT_BLOCK){
+    u32 session=rd32(f+8), ok=0, actual=0, result=0;
+    if(type==STAGE_BLOCK){
+      g_block_write->mask=0;
+      if(plen==8u && g_reset->writing && *g_write_approved){
+#if ANZEIGE
+        arm_for_dump();
+#endif
+        ok=block_write_start(g_block_write,session,off,rd32(pl),rd32(pl+4),
+            REG(0x60000000u+ASSET_ARCHIVE_START),REG(0x60000000u+ASSET_ARCHIVE_START+8u));
+      }
+    } else if(type==STAGE_BLOCK_SECTOR){
+      ok=plen==BLOCK_SECTOR_BYTES && block_write_stage(g_block_write,session,off,pl);
+    } else if(plen==4u && g_reset->writing && *g_write_approved){
+      result=block_write_commit(g_block_write,session,off,rd32(pl),&actual);
+      if(result) *g_remote_restart=result==1u ? RESTART_COMMITTED : RESTART_NONE;
+      ok=result!=0u;
+    }
+    u16 reply_len=result ? 8u : 0u;
+    u8 *reply=reply_head(type,seq,off,ok?0:1,reply_len);
+    if(result){ wr32(reply,actual); wr32(reply+4,result-1u); }
+    send_frame(28u+reply_len); return;
+  }
+#endif
   if(type==COMPARE_SECTORS){ /* Compare sixteen 4 KiB CRCs in one aligned 64 KiB block. */
     if(off>=FLASH_SIZE || (off&0xFFFFu) || plen!=64u){
       reply_head(type,seq,off,1,0); send_frame(28); return;
@@ -1292,6 +1409,9 @@ void Reset_Handler(void){
   *g_written_image=0;
 #endif
   *g_host_progress=0;
+#ifdef FLASH_BATCH_WRITE
+  g_block_write->mask=0;
+#endif
 #ifndef FLASH_READ_ONLY
   *g_write_approved=0;
 #endif

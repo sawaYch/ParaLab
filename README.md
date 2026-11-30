@@ -88,7 +88,13 @@ To update an existing v0.1.89 port, open its exported ROM in ParaLab v0.2.1 or l
 | **Remote Connection** | Link two Paradise consoles, or a Paradise and a My Lab, with a short-lived code or invitation link. Requires a configured relay and a USB–UART adapter at each end. |
 | 🎁 **Send Gift · Send Lab Item** | Browse gifts by Paradise edition or preview Lab Items and edit their prices before sending. |
 
+**Read ROM** uses 64 KiB UART batches with Flash Tool v2.2.9 or later. Each batch streams sixteen 4 KiB packets with checksums. With an older Flash Tool, ParaLab automatically reads one 4 KiB packet at a time.
+
 **Quick Read ROM** compares the connected flash with the original 16 MB ROM open in Workspace. It transfers only differing 4 KiB sectors and saves a complete `.bin` backup, including the device's current saves. Paradise editions can share a base. Native My Lab and My Lab on Paradise each require their own matching firmware family.
+
+On Paradise, **Fast UART transfer** can group eligible ROM asset writes into 64 KiB batches with Flash Tool v2.2.8 or later. A batch requires at least 11 changed sectors in one aligned 64 KiB asset block. The write confirmation lists the batch count when applicable. Web progress advances by 16 units per verified batch. Use **Flash Tool Update** if the connected device has an older Flash Tool.
+
+If a Paradise write is interrupted, **Continue Writing** appears when ParaLab can match the saved write to the connected device. When it cannot match the recovery data, open the correct ROM or backup and review the write again.
 
 > [!IMPORTANT]
 > For UART ROM or save operations, check the adapter pins before connecting. Back up your ROM and saves before writing, and keep the device powered throughout the write.
@@ -151,7 +157,7 @@ Open a supported stock My Lab ROM, a dump with a supported writable UART bootstr
 - **Loaded ROM** creates an update from the ROM. Automatic key search runs locally in the browser.
 - **Existing update file** opens a stock `MLTUPD.BIN`. Use **Patch Update with Key** to use the key already in the field, or **Choose Key and Patch Update…** to load a key and patch in one step. ParaLab authenticates the update against the loaded ROM before adding the writable UART Flash Tool.
 
-Copy the resulting `MLTUPD.BIN` to the root of the microSD card and use the stock Settings update flow. This package installs the writable UART Flash Tool.
+Copy the resulting `MLTUPD.BIN` to the root of the microSD card and use the stock Settings update flow. The package installs the writable UART bootstrap bundled with the ParaLab build that created it. It leaves the rescue area available for recovery.
 
 ### 2. Install the full Menu and rescue region
 
@@ -165,6 +171,12 @@ For supported My Lab v1.0.00 dumps that already have the temporary **UART** entr
 
 > [!WARNING]
 > The stock My Lab Settings update flow with `MLTUPD.BIN` and the full Menu and rescue-region install have been verified on hardware. Keep a working recovery card and a ROM backup.
+
+### Update the installed Flash Tool and rescue
+
+Use **Flash Tool Update** from the UART console. On native My Lab, first reopen the updated tool from **Computer → ParaLab → Flash Tool** and reconnect. ParaLab checks the separate startup path before offering **Update Rescue Flash Tool**. The device copies the verified tool and writes its rescue boot table after checking the copied program. Older menus that use the original launch marker receive the compatible marker.
+
+On My Lab on Paradise, install the current ParaLab Menu first. Flash Tool Update stages and verifies a separate bootable copy before replacing the rescue tool. The menu can open that copy if a rescue update is interrupted. On Paradise, the updater keeps the game boot and Download entry available and verifies the new rescue program before publishing its boot table.
 
 ### Flash a full ROM from microSD
 

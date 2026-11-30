@@ -1573,6 +1573,75 @@ function sixFix(rom) {
   return out;
 }
 
+// Reclaim padding in self-contained byte-RLE sprites, including older sprites
+// compressed in place. Keep the encoded cells and their palette bytes intact.
+function compactSixAssets(rom) {
+  if (sixInfo(rom)?.kind !== 'gen3' || u32(rom, B_OFF) !== B_MAGIC) return rom;
+  const ctx = C.openRom(rom), pack = ctx.files[1];
+  const starts = ctx.entries.map((_, i) => u32(pack, 4 * i));
+  const protectedEntries = new Set(), tables = new Map();
+  const rain = new Map(), count = u32(rom, B_OFF + 4);
+  if (!count || count > 256) return rom;
+  const rainData = B_OFF + 8 + count * 260;
+  const packStart = C.ASSET_BASE + ctx.root.ents[1].offset;
+  for (let i = 0; i < count; i++) {
+    const at = B_OFF + 8 + i * 260;
+    rain.set(u32(rom, at), at + 4);
+  }
+  for (const [i, entry] of ctx.entries.entries()) {
+    const h = C.spriteHeader(entry), head = h.pixOffset + 8 * h.numSprites;
+    if (!(h.flags & 0x68) || h.bpp > 3 || h.pixOffset < 24 || head > entry.length) continue;
+    const blocks = [];
+    for (let cell = 0; cell < h.numSprites; cell++) {
+      const at = h.pixOffset + cell * 8, pointer = u32(entry, at);
+      const start = h.pixOffset + (pointer & 0x7FFFFFFF), length = u32(entry, at + 4);
+      if (start + length > entry.length) {
+        const end = starts[i] + start + length;
+        if (end > pack.length) {
+          const relative = rain.has(i) && cell < 64 ? u32(rom, rain.get(i) + cell * 4) : 0xFFFFFFFF;
+          if (relative === 0xFFFFFFFF || packStart + starts[i] + start !== rainData + relative ||
+              rainData + relative + length > B_END) return rom;
+          protectedEntries.add(i);
+        } else {
+          // Relative references into later sprites must span the same bytes
+          // after packing, including the entry that owns the shared cell.
+          for (let j = i; j < starts.length && starts[j] < end; j++) protectedEntries.add(j);
+        }
+      }
+      blocks.push({ at, pointer, start, length });
+    }
+    if ((h.flags & 0x68) === 0x20) tables.set(i, { h, head, blocks });
+  }
+  const changes = new Map();
+  for (const [i, { h, head, blocks }] of tables) {
+    if (protectedEntries.has(i) || !blocks.length || h.dataLength > ctx.entries[i].length) continue;
+    const entry = ctx.entries[i], header = entry.slice(0, head), parts = [header];
+    const padding = (start, end) => entry.subarray(start, end).every(byte => byte === 0 || byte === 255);
+    let end = head, next = head, previous;
+    const valid = blocks.sort((a, b) => a.start - b.start).every(block => {
+      const { at, pointer, start, length } = block;
+      if (!length || start < head || start + length > h.dataLength) return false;
+      if (previous && start === previous.start && length === previous.length) {
+        w32(header, at, (pointer & 0x80000000) | previous.offset);
+        return true;
+      }
+      if (start < end || !padding(end, start)) return false;
+      const aligned = (next + 3) & ~3, offset = aligned - h.pixOffset;
+      parts.push(new Uint8Array(aligned - next), entry.subarray(start, start + length));
+      w32(header, at, (pointer & 0x80000000) | offset);
+      end = start + length;
+      next = aligned + length;
+      previous = { start, length, offset };
+      return true;
+    });
+    const aligned = (next + 3) & ~3;
+    if (!valid || aligned >= entry.length || !padding(end, entry.length)) continue;
+    w32(header, 0, aligned);
+    changes.set(i, concat([...parts, new Uint8Array(aligned - next)]));
+  }
+  return changes.size ? sixFix(C.buildRom(ctx, changes).rom) : rom;
+}
+
 const SIX_B64 = '__SIX_B64__';
 function embedded() { return SIX_B64.startsWith('__') ? null : b64(SIX_B64); }
 
@@ -1838,6 +1907,6 @@ function sixBookStrip(rom, stubOff) {
   sites.forEach(([off, orig]) => rom.set(bookBytes(orig), off));
 }
 
-root.ParaLabSix = { sixStale, sixWalkingUpdate, VERSION: SIX_VERSION, DNA: SIX_DNA, HUNT: SIX_HUNT, sixHunt, sixLabGamesUpdate, sixLabGamesUpdateNeeded, sixSceneUpdate, sixSceneUpdateNeeded, sixEggIntroUpdate, sixMatchingResultNeeded, sixMatchingResultUpdate, sixFieldsUpdate, sixFieldsUpdateNeeded, sixShopUpdate, sixShopUpdateNeeded, sixDna, sixDnaCan, sixApply, sixStrip, sixFix, sixCan, sixSource, sixInfo, sixNeedsSource, sixBookApply, sixBookStrip, kindOf, embedded, FLAG_OFF, SIX_OFF, packGroup, reduceOne, mapCells };
+root.ParaLabSix = { sixStale, sixWalkingUpdate, VERSION: SIX_VERSION, DNA: SIX_DNA, HUNT: SIX_HUNT, sixHunt, sixLabGamesUpdate, sixLabGamesUpdateNeeded, sixSceneUpdate, sixSceneUpdateNeeded, sixEggIntroUpdate, sixMatchingResultNeeded, sixMatchingResultUpdate, sixFieldsUpdate, sixFieldsUpdateNeeded, sixShopUpdate, sixShopUpdateNeeded, sixDna, sixDnaCan, sixApply, sixStrip, sixFix, compactSixAssets, sixCan, sixSource, sixInfo, sixNeedsSource, sixBookApply, sixBookStrip, kindOf, embedded, FLAG_OFF, SIX_OFF, packGroup, reduceOne, mapCells };
 if (typeof module !== 'undefined') module.exports = root.ParaLabSix;
 })(typeof window !== 'undefined' ? window : globalThis);

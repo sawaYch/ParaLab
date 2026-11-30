@@ -140,19 +140,44 @@ function installNativeMenu(image, hook, stub, size) {
 
 // The running Flash Tool protects the top 64 KiB. Keep that working rescue
 // and put a newer normal-use Flash Tool in a separate updatable region.
-function installFlashToolUpdate(image, app) {
-  if (!app || !app.length || same(image.subarray(FL.RESCUE_OFF, FL.RESCUE_OFF + app.length), app)) return;
+function flashToolUpdateBlock(image, app, skipOccupied = false) {
+  if (!app?.length) return null;
   const slot = image.subarray(TOOL_ENTRY, TOOL_ENTRY + TOOL_SIZE);
-  if (labTag(slot, TOOL_MARKER) !== 'PLMLFT01' && !slot.every(byte => byte === 0xFF)) {
+  const rescue = image.subarray(FL.RESCUE_OFF, FL.RESCUE_OFF + 0xE000);
+  const empty = slot.every(byte => byte === 0xFF);
+  const bundledRevision = FL.flashToolRevision(app);
+  const rescueRevision = labTag(rescue, 8) === 'PLMLSD01' ? FL.flashToolRevision(rescue) : 0;
+  const revision = Math.max(bundledRevision, rescueRevision);
+  if (empty && (same(rescue.subarray(0, app.length), app) || (rescueRevision && rescueRevision === revision))) return null;
+  const marker = FL.myLabMenuToolMarker(image.subarray(MENU, MENU + u32(image, NATIVE_HOOK + 0x108))) || 'PLMLFT01';
+  if (FL.validMyLabToolSlot(slot) && revision &&
+      FL.flashToolRevision(slot.subarray(0, 0xE000)) >= revision) {
+    if (marker !== 'PXMLFT01' || tag(slot, TOOL_MARKER, 8) === marker) return null;
+    const compatible = Uint8Array.from(slot);
+    compatible.set(encoder.encode(marker), TOOL_MARKER);
+    return compatible;
+  }
+  if (labTag(slot, TOOL_MARKER) !== 'PLMLFT01' && !empty) {
+    if (skipOccupied) return null;
     throw new Error('The My Lab Flash Tool update would overwrite occupied flash');
   }
-  const block = FL.rescueBlock(app, image.subarray(0, 0x1000));
+  const block = FL.rescueBlock(rescueRevision > bundledRevision ? rescue : app, image.subarray(0, 0x1000));
   if (!block) throw new Error('Invalid My Lab Flash Tool');
   const table = 0xE000;
   w32(block, 0x60000000 + TOOL_ENTRY, table + 0x10);
   tableSum(block, table);
-  block.set(encoder.encode('PLMLFT01'), TOOL_MARKER);
-  slot.set(block);
+  block.set(encoder.encode(marker), TOOL_MARKER);
+  if (!FL.validMyLabToolSlot(block)) throw new Error('Invalid My Lab Flash Tool');
+  return same(slot, block) ? null : block;
+}
+
+function withNativeFlashTool(image, app = flashToolBinary(false)) {
+  if (labTag(image, NATIVE_HOOK + 0x100) !== 'PLMLAB02' || !M.isFlashImage(image, C)) return image;
+  const block = flashToolUpdateBlock(image, app, true);
+  if (!block) return image;
+  const out = Uint8Array.from(image);
+  out.set(block, TOOL_ENTRY);
+  return out;
 }
 
 function reserveSaveSlots(image) {
@@ -329,7 +354,8 @@ function updateMenu(rom, { feld, stub, hook, flashApp }) {
   w32(image, C.crc32(image.subarray(MENU, MENU + size)), NATIVE_HOOK + 0x10C);
   installGarden(image);
   installColdRescue(image, hook);
-  installFlashToolUpdate(image, flashApp);
+  const tool = flashToolUpdateBlock(image, flashApp);
+  if (tool) image.set(tool, TOOL_ENTRY);
   reserveSaveSlots(image);
   if (!M.isFlashImage(image, C)) throw new Error('Invalid My Lab menu or rescue layout');
   return image;
@@ -343,6 +369,12 @@ const bins = () => ({
   feld: bundled('__MYLAB_MENU_B64__'), hook: bundled('__MYLAB_HOOK_B64__'),
   stub: bundled('__MYLAB_STUB_B64__'), flashApp: flashToolBinary(false),
 });
+function coldRescueSector() {
+  const hook = bundled('__MYLAB_HOOK_B64__');
+  const sector = new Uint8Array(0x1000).fill(0xFF);
+  sector.set(hook.subarray(0x100));
+  return sector;
+}
 
 async function decryptBoot(rom, key, subtle = root.crypto?.subtle) {
   if (!subtle) throw new Error('This browser does not support local My Lab boot decoding');
@@ -402,7 +434,22 @@ const UPDATE_FIRST = 0x100000, UPDATE_LAST = 0xE00000, UPDATE_HEADER = 0x100;
 
 // Verify the entire reserved area, including erased padding, before reclaiming
 // it. These are writable My Lab UART bootstrap payloads from earlier builds.
-const uartBootstrapCrcs = [0x1DACC93A, 0xD05CCD00];
+const uartBootstrapCrcs = [0x1DACC93A, 0xD05CCD00, 0x8BCDE04B];
+const uartBootstrapBinary = '__MYLAB_UART_WRITE_APP_B64__';
+let bundledBootstrapCrc;
+function uartBootstrapMatches(bytes) {
+  const crc = C.crc32(bytes);
+  if (uartBootstrapCrcs.includes(crc)) return true;
+  if (bundledBootstrapCrc === undefined) {
+    const app = uartBootstrapBinary.startsWith('__') ?
+      require('node:fs').readFileSync(require('node:path').join(__dirname, '../../device/flash-tool/flashapp-mylab-bootstrap.bin')) :
+      bundled(uartBootstrapBinary);
+    const padded = new Uint8Array(UART_APP_CAPACITY).fill(0xFF);
+    padded.set(app);
+    bundledBootstrapCrc = C.crc32(padded);
+  }
+  return crc === bundledBootstrapCrc;
+}
 
 function uartBootstrapLabel(rom) {
   if (labTag(rom, UART_APP + 8) !== 'PLMLBS01' ||
@@ -412,7 +459,7 @@ function uartBootstrapLabel(rom) {
         rom.subarray(UART_STOCK_ROWS, UART_STOCK_ROWS + UART_ROW_BYTES)) ||
       u32(rom, UART_ROWS + UART_ROW_BYTES + 4) !== 0x7FFD ||
       !rom.subarray(UART_ROWS + UART_ROW_BYTES + 8, UART_APP).every(byte => byte === 0xFF) ||
-      !uartBootstrapCrcs.includes(C.crc32(rom.subarray(UART_APP, UART_APP + UART_APP_CAPACITY)))) return null;
+      !uartBootstrapMatches(rom.subarray(UART_APP, UART_APP + UART_APP_CAPACITY))) return null;
 
   const label = u32(rom, UART_ROWS + UART_ROW_BYTES);
   try {
@@ -548,8 +595,7 @@ async function createUartUpdate(rom, deviceKey, subtle = root.crypto?.subtle) {
   const pram = await decryptBoot(rom, parseInt(deviceKey, 16), subtle);
   if (C.crc32(pram) !== BOOT_CRC) throw new Error('My Lab device key does not match this ROM');
   if (!canCreateUartUpdate(rom)) throw new Error('Open a supported stock My Lab ROM or its ParaLab menu build');
-  const target = uartProbeRom(rom, bundled('__MYLAB_UART_ENTRY_B64__'),
-    bundled('__MYLAB_UART_WRITE_APP_B64__'), false, pram);
+  const target = uartProbeRom(rom, bundled('__MYLAB_UART_ENTRY_B64__'), bundled(uartBootstrapBinary), false, pram);
   return packUartUpdate(target, pram, subtle);
 }
 async function findUartDeviceKey(rom, onProgress = () => {}, subtle = root.crypto?.subtle) {
@@ -596,8 +642,7 @@ async function patchUartUpdateFromRom(packageBytes, rom, deviceKey, subtle = roo
   if (!/^(?:0x)?[0-9a-f]{8}$/i.test(deviceKey))
     throw new Error('Open the matching eight-digit My Lab device key');
   const pram = await decryptBoot(rom, parseInt(deviceKey, 16), subtle);
-  return patchUartUpdate(packageBytes, pram, bundled('__MYLAB_UART_ENTRY_B64__'),
-    bundled('__MYLAB_UART_WRITE_APP_B64__'), subtle);
+  return patchUartUpdate(packageBytes, pram, bundled('__MYLAB_UART_ENTRY_B64__'), bundled(uartBootstrapBinary), subtle);
 }
 async function apply(rom, key) {
   const mode = status(rom);
@@ -622,6 +667,49 @@ function branch(from, to, link = false) {
   w16(instruction, 0xF000 | (sign << 10) | ((delta >>> 12) & 0x3FF));
   w16(instruction, (link ? 0xD000 : 0x9000) | (j1 << 13) | (j2 << 11) | ((delta >>> 1) & 0x7FF), 2);
   return Array.from(instruction, byte => byte.toString(16).padStart(2, '0')).join('');
+}
+
+// Both the native firmware and the Paradise port use the same game XIP map.
+// The reserved APPDATA word (page +0xFD0) lives at 0x18001640 in the game.
+const POINTS_GUARD = NATIVE_HOOK + 0x1C0;
+const pointsSites = [
+  [GAME_XIP + 0xDA34, '019840f27461c1f60001', 'c86703b0', '7047', 0],
+  [GAME_XIP + 0xDA6C, '40f27461c1f60001c86f801a', 'c8670120', '8df80700', 0x16],
+].map(([offset, before, stock, after, entry]) => ({
+  offset, before: hex(before), stock: hex(stock), after: hex(after),
+  patched: hex(branch(offset, POINTS_GUARD + entry)),
+}));
+const pointsGuard = concat([
+  // Adjust: accept increases and replay the native return sequence.
+  hex('094a1268094b9a4202d1ca6f904200d3c86703b07047'),
+  // Spend: preserve the affordability check and success result.
+  hex('044b1b68044a934200d0c8670120'),
+  hex(branch(POINTS_GUARD + 0x24, GAME_XIP + 0xDA70)),
+  hex('4016001850544c4b'),
+]);
+function pointsLockState(image) {
+  if (image.length !== FL.FLASH_SIZE || pointsSites.some(({ offset, before, stock, after }) =>
+    !same(image.subarray(offset - before.length, offset), before) ||
+    !same(image.subarray(offset + stock.length, offset + stock.length + after.length), after))) return null;
+  const guard = image.subarray(POINTS_GUARD, POINTS_GUARD + pointsGuard.length);
+  const matches = key => pointsSites.every(site =>
+    same(image.subarray(site.offset, site.offset + site.stock.length), site[key]));
+  if (same(guard, pointsGuard) && matches('patched')) return true;
+  if (guard.every(byte => byte === 0xFF) && matches('stock')) return false;
+  return null;
+}
+function canInstallPointsLock(image) {
+  return M.isFlashImage(image, C) && pointsLockState(image) !== null &&
+    new TextDecoder().decode(image.subarray(MENU, MENU + 0xE000)).includes('POINTS NEVER DROP\0');
+}
+function withPointsLock(image, enabled) {
+  if (pointsLockState(image) === enabled) return image;
+  if (!canInstallPointsLock(image)) throw new Error('The My Lab Points patch requires a supported ParaLab menu');
+  const out = Uint8Array.from(image);
+  for (const { offset, stock, patched } of pointsSites) out.set(enabled ? patched : stock, offset);
+  if (enabled) out.set(pointsGuard, POINTS_GUARD);
+  else out.fill(0xFF, POINTS_GUARD, POINTS_GUARD + pointsGuard.length);
+  return out;
 }
 
 // The v1.0.00 layout decoder and a reserved slot in the port's native hook page.
@@ -950,8 +1038,12 @@ const screenFitOperations = {
   }),
 };
 function screenFitSupport(image, legacyCode, firmwareOnly = false) {
-  const stock = uartBootstrapLabel(image) !== null && status(image) === 'install'
+  let stock = uartBootstrapLabel(image) !== null && status(image) === 'install'
     ? removeUartBootstrap(Uint8Array.from(image)) : image;
+  if (pointsLockState(stock) === true) {
+    if (stock === image) stock = Uint8Array.from(image);
+    for (const { offset, stock: original } of pointsSites) stock.set(original, offset);
+  }
   return screenSupport.inspect(stock, id => screenFitOperations[id]?.(legacyCode), firmwareOnly);
 }
 function requireScreenFitPort(image, legacyCode) {
@@ -1384,6 +1476,6 @@ async function createParadiseImage(rom, backup, key) {
   return forParadise(rom, paradiseBins(), backup);
 }
 
-root.ParaLabMyLabMenu = { screenFitSupport, screenFitState, screenFitChanged, withScreenFit, hasMenuBars, withMenuBars, hasCornerLayout, withCornerLayout, hasLegacySettingsLayout, hasSettingsLayout, withSettingsLayout, forParadise, createParadiseImage, validateParadiseBackup, pairParadiseBackup, build, updateMenu, updateParadiseImage, installGarden, removeColdRescue, tableSum, patchBytes, addMyLabLabel, menuTemplate, decryptBoot, status, canCreateUartUpdate, apply, uartProbeRom, packUartUpdate, patchUartUpdate, patchUartUpdateFromRom, createUartUpdate, findUartDeviceKey, flashToolBinary };
+root.ParaLabMyLabMenu = { pointsLockState, canInstallPointsLock, withPointsLock, screenFitSupport, screenFitState, screenFitChanged, withScreenFit, hasMenuBars, withMenuBars, hasCornerLayout, withCornerLayout, hasLegacySettingsLayout, hasSettingsLayout, withSettingsLayout, forParadise, createParadiseImage, validateParadiseBackup, pairParadiseBackup, build, updateMenu, updateParadiseImage, installGarden, removeColdRescue, tableSum, patchBytes, addMyLabLabel, menuTemplate, decryptBoot, status, canCreateUartUpdate, apply, uartProbeRom, packUartUpdate, patchUartUpdate, patchUartUpdateFromRom, createUartUpdate, findUartDeviceKey, flashToolBinary, withNativeFlashTool, coldRescueSector };
 if (typeof module !== 'undefined') module.exports = root.ParaLabMyLabMenu;
 })(typeof window !== 'undefined' ? window : globalThis);

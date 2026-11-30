@@ -97,7 +97,7 @@ static u32 progress_flag(u32 field,u32 index,u32 id){
   }
   return off*8u+bit;
 }
-static int progress_bit(u32 bit,int unlock){
+static __attribute__((noinline)) int progress_bit(u32 bit,int unlock){
   u8 *p=&g_set[bit>>3]; u8 mask=(u8)(1u<<(bit&7u));
   if(*p&mask) return 0;
   if(unlock) *p|=mask;

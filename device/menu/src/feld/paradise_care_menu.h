@@ -88,8 +88,18 @@ static void care_edit_condition(const struct CareLayout *layout,int illness){
   set_write("CARE SAVED");
 }
 #ifndef FELD_CLEAN
-enum { CELL_MEALS, CELL_HAPPY, CELL_MISTAKES, CELL_VITAMIN, CELL_FIELD };
-enum { CELL_FIELD_CAP=11, CELL_MISTAKE_CAP=6 };
+enum { CELL_MEALS, CELL_HAPPY, CELL_MISTAKES, CELL_VITAMIN, CELL_FIELD, CELL_NEON_FOOD=16 };
+enum { CELL_FIELD_CAP=11, CELL_MISTAKE_CAP=6, NEON_FOOD_CAP=4, NEON_FOOD_OTHER=0x100 };
+static const char neon_food_title[]="NEON FOOD";
+static const char *const neon_food_types[]={"TYPE 1","TYPE 2","TYPE 3","OTHER"};
+/* The count and four FIFO entries lie just after the field DNA history. */
+static u8 *neon_food_history(void){ return g_set+g_cfg.tama_off+0x2Eu; }
+static int neon_food_available(void){
+  if((g_cfg.flags&F_NEON_EDIT) || t_stage()!=3u ||
+     rd32(0x107000u)!=0x5747524Eu || rd32(0x107004u)<4u) return 0;
+  int k=cat_find(t_id());
+  return k>=0 && fl(g_cfg.cat_off+8u+28u*(u32)k+7u)[0]>=7u;
+}
 /* Multi-field DNA stores slot + 3 for the fields in the alternate bank. */
 #define CELL_DNA_MARK 0xF0Fu
 static int cell_split(void){ return g_cfg.nfields>3u && (fl(0x10F020u)[0]&8u); }
@@ -101,40 +111,52 @@ static u32 cell_legacy_id(u32 slot){
 
 static const char *cell_label(u32 row){
   static const char *const labels[]={"FULL MEALS","FULL HAPPINESS","CARE MISTAKES","VITAMIN"};
+  if(row>=CELL_NEON_FOOD) return neon_food_types[row-CELL_NEON_FOOD];
   if(row<CELL_FIELD) return labels[row];
   u32 field=row-CELL_FIELD;
   if(!cell_split() && g_cfg.six_off) field=g_cfg.six_map[(g_set[g_cfg.six_off]==1u?4u:0u)+field];
   return fname(field);
 }
 static u8 *cell_counter(u32 row){
+  if(row>=CELL_NEON_FOOD) return neon_food_history();
   /* Offsets relative to the Tama record in the CRC-prefixed settings page. */
   static const u8 rel[]={0x3A,0x3B,0x1E,0x14,0x21};
   return g_set+g_cfg.tama_off+rel[row<CELL_FIELD?row:CELL_FIELD]
       +(row<CELL_MISTAKES && (g_cfg.flags&F_NEON_EDIT)?1u:0u);
 }
-static u32 cell_field_count(const u8 *cells,u32 field){
-  int legacy=cell_split() && g_set[CELL_DNA_MARK]!=0x5Au;
+static u32 cell_history_type(u32 row){
+  if(row>=CELL_NEON_FOOD) return row==CELL_NEON_FOOD+3u?NEON_FOOD_OTHER:row-CELL_NEON_FOOD;
+  u32 field=row-CELL_FIELD;
+  return cell_split()?cell_field_id(field):field;
+}
+static u32 history_match(u32 entry,u32 field){
+  if(field==NEON_FOOD_OTHER) return entry>=3u;
+  return entry==field;
+}
+static u32 history_count(const u8 *cells,u32 field,u32 cap){
+  int legacy=cap!=NEON_FOOD_CAP && cell_split() && g_set[CELL_DNA_MARK]!=0x5Au;
   u32 count=0;
-  for(u32 i=1u;i<=cells[0] && i<=CELL_FIELD_CAP;i++)
-    count+=(legacy?cell_legacy_id(cells[i]):cells[i])==field;
+  for(u32 i=1u;i<=cells[0] && i<=cap;i++)
+    count+=history_match(legacy?cell_legacy_id(cells[i]):cells[i],field);
   return count;
 }
-static void cell_field_set(u8 *cells,u32 field,u32 value){
-  if(cell_split() && g_set[CELL_DNA_MARK]!=0x5Au){
+/* Keep the order of remaining records and append additions as the newest entries. */
+static void history_set(u8 *cells,u32 field,u32 value,u32 cap){
+  if(cap!=NEON_FOOD_CAP && cell_split() && g_set[CELL_DNA_MARK]!=0x5Au){
     for(u32 i=1u;i<=cells[0];i++) cells[i]=(u8)cell_legacy_id(cells[i]);
     /* Mirror dna_init's empty per-field stash and migration marker. */
     for(u32 i=0xF10u;i<(g_cfg.nfields==6u?0xF71u:0xF11u);i++) g_set[i]=0;
     g_set[CELL_DNA_MARK]=0x5Au;
   }
-  u32 end=cells[0]+1u, remaining=value, write=1u;
+  u32 end=cells[0]+1u, write=1u;
   for(u32 i=1u;i<end;i++){
-    if(cells[i]==field){
-      if(!remaining) continue;
-      remaining--;
+    if(history_match(cells[i],field)){
+      if(!value) continue;
+      value--;
     }
     cells[write++]=cells[i];
   }
-  while(remaining){ cells[write++]=(u8)field; remaining--; }
+  while(value){ cells[write++]=(u8)field; value--; }
   cells[0]=(u8)(write-1u);
   while(write<end) cells[write++]=0;
 }
@@ -148,33 +170,36 @@ static void cell_mistakes_set(u8 *pet,u32 value){
   pet[0x33]=visible;
 }
 static int cell_row(u32 row,char *name,char *right,u16 *col){
-  if(row>=CELL_FIELD){ care_label(name,"CELL "); name+=5; }
+  if(row>=CELL_FIELD && row<CELL_NEON_FOOD){ care_label(name,"CELL "); name+=5; }
   care_label(name,cell_label(row));
   u8 *at=cell_counter(row);
-  if(row==CELL_VITAMIN) care_label(right,*at&2u?"ON":"OFF");
-  else utoa_(row<CELL_FIELD?*at:cell_field_count(at,cell_split()?cell_field_id(row-CELL_FIELD):row-CELL_FIELD),right);
-  return 1;
+  if(row==CELL_VITAMIN) return *at&2u?ROW_CHECKED:ROW_UNCHECKED;
+  utoa_(row<CELL_FIELD?*at:history_count(at,cell_history_type(row),row>=CELL_NEON_FOOD?NEON_FOOD_CAP:CELL_FIELD_CAP),right);
+  return ROW_TEXT;
+}
+static int neon_food_row(u32 row,char *name,char *right,u16 *col){
+  return cell_row(row+CELL_NEON_FOOD,name,right,col);
 }
 static void cell_edit(u32 selected){
   u8 *at=cell_counter(selected);
-  u32 field=selected-CELL_FIELD;
-  if(selected>=CELL_FIELD && cell_split()) field=cell_field_id(field);
-  u32 old=*at, max=99u;
+  u32 old=*at, max=99u, cap=selected>=CELL_NEON_FOOD?NEON_FOOD_CAP:CELL_FIELD_CAP;
   if(selected==CELL_VITAMIN){
     if(!care_confirm("VITAMIN",old&2u?"TURN OFF":"TURN ON")) return;
     *at=old&2u?old&~2u:(old&16u)|2u; /* Native immunity replaces other temporary conditions. */
   }else{
     if(selected==CELL_MISTAKES) max=255u;
+    u32 field=0;
     if(selected>=CELL_FIELD){
-      if(old>CELL_FIELD_CAP){ message("INVALID FIELD CELLS","",""); return; }
-      u32 count=cell_field_count(at,field);
-      max=CELL_FIELD_CAP-old+count;
+      if(old>cap){ message("INVALID HISTORY","",""); return; }
+      field=cell_history_type(selected);
+      u32 count=history_count(at,field,cap);
+      max=selected==CELL_NEON_FOOD+3u?count:cap-old+count;
       old=count;
     }
     int value=care_value_edit(cell_label(selected),old,max,0);
     if(value<0) return;
     if(selected==CELL_MISTAKES) cell_mistakes_set(g_set+g_cfg.tama_off,(u32)value);
-    else if(selected>=CELL_FIELD) cell_field_set(at,field,(u32)value);
+    else if(selected>=CELL_FIELD) history_set(at,field,(u32)value,cap);
     else *at=(u8)value;
   }
   set_write("CARE SAVED");

@@ -48,7 +48,8 @@ const CELL_TABLE = CELL_CODE + 0x50;
 const CELL_SPECIES = CELL_CODE + 0x88, CELL_SPECIES_END = CELL_SPECIES + 30;
 const CELL_LOOKUP = 0x1BE78, CELL_BASE_TABLE = 0xA3DE2, CELL_SOURCE_TABLE = 0xA5812;
 const CELL_HISTORY_CALLS = [0x4D79A, 0x95B30];
-const GROWTH_VERSION = 4;
+const GROWTH_VERSION = 5;
+const growthVersion = kind => kind === 'gen3' ? GROWTH_VERSION : 4;
 const FOOD_ENTRY = GROWTH_PAGE + 0x40, EYE_ENTRY = GROWTH_PAGE + 0xA0, EYE_RANGE = GROWTH_PAGE + 0xE0;
 const NATIVE_TEENS = 4, NATIVE_ADULTS = 16, MAX_ADULTS = 33;
 const GROWTH_CONFIG_SIZE = (3 + 3 * NATIVE_TEENS + 3 * NATIVE_ADULTS + 3 + 3 * MAX_ADULTS) * 2;
@@ -723,7 +724,8 @@ function growthBinary(kind) {
 function growthUpdateNeeded(rom) {
   if (!installed(rom)) return false;
   const version = u32(rom, GROWTH_PAGE + 4);
-  return version < GROWTH_VERSION || (version === GROWTH_VERSION && foodCellHistoryUpgradeNeeded(rom));
+  const current = growthVersion(growthKind(rom));
+  return version < current || (version === current && foodCellHistoryUpgradeNeeded(rom));
 }
 
 function installGrowthHooks(rom, kind, records) {
@@ -744,17 +746,18 @@ function installGrowthHooks(rom, kind, records) {
 
 function upgradeGrowth(rom) {
   if (!growthUpdateNeeded(rom)) return rom;
-  if (u32(rom, GROWTH_PAGE + 4) === GROWTH_VERSION) return upgradeFoodCellHistory(rom);
-  const code = growthBinary(growthKind(rom)), fresh = growthHeader(code);
+  const kind = growthKind(rom), version = growthVersion(kind);
+  if (u32(rom, GROWTH_PAGE + 4) === version) return upgradeFoodCellHistory(rom);
+  const code = growthBinary(kind), fresh = growthHeader(code);
   const old = growthHeader(rom.subarray(GROWTH_PAGE, PROFILE_STATE));
-  if (fresh?.version !== GROWTH_VERSION || !old || code.length > PROFILE_STATE - GROWTH_PAGE) {
+  if (fresh?.version !== version || !old || code.length > PROFILE_STATE - GROWTH_PAGE) {
     throw new Error('Cannot update the Neon growth helper');
   }
   const config = rom.subarray(GROWTH_PAGE + old.config, GROWTH_PAGE + old.config + GROWTH_CONFIG_SIZE);
   const out = new Uint8Array(rom);
   out.set(code.subarray(0, fresh.config + GROWTH_CONFIG_SIZE), GROWTH_PAGE);
   out.set(config, GROWTH_PAGE + fresh.config);
-  installGrowthHooks(out, growthKind(rom), C.charTable(C.arcFiles(rom, C.ASSET_BASE)[0]));
+  installGrowthHooks(out, kind, C.charTable(C.arcFiles(rom, C.ASSET_BASE)[0]));
   return upgradeFoodCellHistory(out);
 }
 

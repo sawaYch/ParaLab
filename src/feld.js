@@ -35,6 +35,7 @@ const F_BOOK6 = 256; // native Tama File has the three additional regions
 const F_BOOK_SKY = 0x10000; // Jade Forest's separate Sky Tama File
 const F_NEON_TRAVEL = 0x20000, F_SINGLE_SLOT_TOYS = 0x40000;
 const F_EGG_HUNT = 0x80000;
+const F_POINTS_LOCK = 0x100000;
 const F_APPS = 512;  // ordinary launcher menu without legacy Paradise save tools
 const F_NEON_TAMA = 0x800;
 const F_NEON_EDIT = 1024;
@@ -95,7 +96,7 @@ function linkedBranch(from, to) {
 }
 
 const NEON_TRAVEL_SITE = 0x29CD0, NEON_TRAVEL_HELPER = 0xF80;
-function neonTravelPatch(rom, stub, restore = false) {
+function neonTravelPatch(rom, stub, restore = false, probe = false) {
   const site = NEON_TRAVEL_SITE, at = stub + NEON_TRAVEL_HELPER;
   const stageCheck = 0xBFC82803; // cmp r0, #3; it gt
   const branch = linkedBranch(xip(site), xip(at));
@@ -106,7 +107,7 @@ function neonTravelPatch(rom, stub, restore = false) {
       u16(rom, site + 4) !== (restore ? 0xBF00 : 0x2201)) return false;
   if (restore) {
     if (u32(rom, at + 0x14) !== optionAddress || u32(rom, at + 0x18) !== magic) return false;
-  } else {
+  } else if (!probe) {
     const labels = 'PLANET TRAVEL ON\0PLANET TRAVEL OFF\0';
     if (!isFF(rom, at, 0x1C + labels.length)) return false;
     // r0 is the growth stage, r2 starts at zero. Replay the original
@@ -123,6 +124,7 @@ function neonTravelPatch(rom, stub, restore = false) {
     w32(rom, at + 0x18, magic);
     for (let i = 0; i < labels.length; i++) rom[at + 0x1C + i] = labels.charCodeAt(i);
   }
+  if (probe) return true;
   w32(rom, site, restore ? stageCheck : branch);
   w16(rom, site + 4, restore ? 0x2201 : 0xBF00);
   return true;
@@ -239,7 +241,7 @@ const HUNT_PROFILES = {
   gen3: [0x4223A, 0x10C18, [0x42410, 0x42642, 0x4266A], [0x9976, 0x9B77, 0x9A77]],
   neon: [0x42A4C, 0x11B24, [0x42B76, 0x42CFA, 0x42D22], [0x9978, 0x9B79, 0x9A79]],
 };
-function eggHuntPatch(rom, stub, profile, restore = false) {
+function eggHuntPatch(rom, stub, profile, restore = false, probe = false) {
   const spec = HUNT_PROFILES[profile];
   if (!spec) return false;
   const [time, clock, reads, loads] = spec;
@@ -252,6 +254,7 @@ function eggHuntPatch(rom, stub, profile, restore = false) {
   if (sites.some((site, i) => u32(rom, site) !== (restore ? branches[i] : originals[i]) ||
       u16(rom, site + 4) !== [0xF88D, 0x07C0, 0xF002, 0xF001][i])) return false;
 
+  if (probe && !restore) return true;
   const helper = new Uint8Array(0x48 + HUNT_LABELS.length);
   const emit = (off, code) => code.forEach((word, i) => w16(helper, off + 2 * i, word));
   // At night the hunt sees a valid time bucket. When off, tail-call the native classifier.
@@ -268,9 +271,59 @@ function eggHuntPatch(rom, stub, profile, restore = false) {
   w32(helper, 0x44, (0x10000000 + clock) | 1);
   for (let i = 0; i < HUNT_LABELS.length; i++) helper[0x48 + i] = HUNT_LABELS.charCodeAt(i);
   if (restore ? !helper.every((byte, i) => rom[at + i] === byte) : !isFF(rom, at, helper.length)) return false;
+  if (probe) return true;
   if (!restore) rom.set(helper, at);
   sites.forEach((site, i) => w32(rom, site, restore ? originals[i] : branches[i]));
   return true;
+}
+const POINTS_LOCK_HELPER = 0xEB0, POINTS_LOCK_SAVE = 0xFD2;
+const POINTS_LOCK_PROFILES = {
+  gen1: [0xD442, 0xF230, 0xB0],
+  jade: [0xD6AA, 0xF33C, 0xB0],
+  gen3: [0xF232, 0x10E58, 0xBC],
+  neon: [0xFC42, 0x11D64, 0xBC],
+};
+function pointsLockPatch(rom, stub, profile, restore = false, probe = false) {
+  const spec = POINTS_LOCK_PROFILES[profile];
+  if (!spec) return false;
+  const [adjust, spend, points] = spec;
+  const sites = [adjust, spend].map(off => XIP_DEC + off);
+  const at = stub + POINTS_LOCK_HELPER, original = (points << 16) | 0xF8C1;
+  const jump = (from, to) => {
+    const [lo, hi] = bw(xip(from), xip(to));
+    return (lo | (hi << 16)) >>> 0;
+  };
+  const branches = [jump(sites[0], at), jump(sites[1], at + 24)];
+  const preceding = [0x0100F6C1, 0x1A800000 | points];
+  const following = [0x4770B004, 0xF88D2001];
+  if (sites.some((site, i) => u32(rom, site) !== (restore ? branches[i] : original) ||
+      u32(rom, site + 4) !== following[i])) return false;
+  if (u32(rom, sites[0] - 4) !== preceding[0] || u32(rom, sites[1] - 4) !== preceding[1] ||
+      u16(rom, sites[1] - 6) !== 0xF8D1) return false;
+
+  if (probe && !restore) return true;
+  const helper = new Uint8Array(44);
+  // Adjust: the game has already computed the capped result. Suppress a
+  // smaller balance when locked, then run the original leaf epilogue.
+  const code = [0x4A09, 0x7812, 0x2ABA, 0xD103, 0xF8D1, 0x2000 | points, 0x4290, 0xD301,
+    0xF8C1, points, 0xB004, 0x4770,
+    // Spend: the game already checked affordability. Preserve its success
+    // return, item/transaction effects, and original link register.
+    0x4B03, 0x781B, 0x2BBA, 0xD001, 0xF8C1, points];
+  code.forEach((word, i) => w16(helper, 2 * i, word));
+  w32(helper, 36, jump(at + 36, sites[1] + 4));
+  w32(helper, 40, CARE_PROFILES[profile].settings + POINTS_LOCK_SAVE);
+  if (restore ? !helper.every((byte, i) => rom[at + i] === byte) : !isFF(rom, at, helper.length)) return false;
+  if (probe) return true;
+  if (!restore) rom.set(helper, at);
+  sites.forEach((site, i) => w32(rom, site, restore ? original : branches[i]));
+  return true;
+}
+function gameplayPatchSupport(rom, menu) {
+  const profile = edition(rom)?.profile.name, stub = menu?.stubOff ?? 0, flags = menu?.flags ?? 0;
+  return (profile === 'neon' && neonTravelPatch(rom, stub, !!(flags & F_NEON_TRAVEL), true) ? F_NEON_TRAVEL : 0) |
+    (eggHuntPatch(rom, stub, profile, !!(flags & F_EGG_HUNT), true) ? F_EGG_HUNT : 0) |
+    (pointsLockPatch(rom, stub, profile, !!(flags & F_POINTS_LOCK), true) ? F_POINTS_LOCK : 0);
 }
 const CARE_B64 = '__FELD_CARE_B64__';
 function careOptions(rom, menu) {
@@ -766,6 +819,36 @@ async function slotReadAsync(read, f, i, progress) {
   }
   return p;
 }
+function packedSlotPage(save, index) {
+  const start = index * 0x1000, data = new Uint8Array(0x1000).fill(0xFF);
+  data.set(save.stream.subarray(start, Math.min(save.bytes, start + 0x1000)));
+  return data;
+}
+function poolRequirements(saved, nslots) {
+  const core = root.ParaLabCore || (typeof require !== 'undefined' && require('./core.js'));
+  const pages = new Map(), requirements = [];
+  let count = 0;
+  for (const save of saved || []) {
+    if (save.index < 0 || save.index >= nslots) continue;
+    for (let i = 0; i * 0x1000 < save.bytes; i++) {
+      const data = packedSlotPage(save, i), hash = core.crc32(data);
+      const sameHash = pages.get(hash);
+      if (sameHash?.some(other => data.every((value, k) => value === other[k]))) continue;
+      if (sameHash) sameHash.push(data);
+      else pages.set(hash, [data]);
+      count++;
+    }
+    requirements.push({ index: save.index, count });
+  }
+  return requirements;
+}
+function storedSlotError(profile, neon, index, cause, capacity) {
+  const error = new Error(neon ? 'stored save ' + (index + 1) + ' does not fit here' :
+    'the stored save of ' + cap(profile.names[index]) + ' does not fit here', { cause });
+  error.code = capacity ? 'slotPoolFull' : cause?.code;
+  error.p = { f: index + 1, ...capacity };
+  return error;
+}
 /**
  * Write a saved field into slot i of image out (pool format). used: Set of pool pages taken
  * by fields already placed. Returns the written addresses; throws if the pool is full.
@@ -777,8 +860,7 @@ function slotPlace(out, f, i, s, used) {
   // used pages are immutable, including pages referenced by another save.
   const pending = new Map(), added = new Set();
   for (let k = 0; k < nd; k++) {
-    const pg = new Uint8Array(0x1000).fill(0xFF);
-    pg.set(s.stream.subarray(k * 0x1000, Math.min(s.bytes, (k + 1) * 0x1000)));
+    const pg = packedSlotPage(s, k);
     let found = -1;
     for (const x of [...used, ...added]) {
       const data = pending.get(x) || out.subarray(poolAddr(f, x), poolAddr(f, x) + 0x1000);
@@ -1346,6 +1428,8 @@ function feldStrip(rom, emb, E) {
     throw new Error('Neon Planets travel hook does not match this ROM');
   if ((f.flags & F_EGG_HUNT) && !eggHuntPatch(out, f.stubOff, edition(out)?.profile.name, true))
     throw new Error('Egg hunt patch does not match this ROM');
+  if ((f.flags & F_POINTS_LOCK) && !pointsLockPatch(out, f.stubOff, edition(out)?.profile.name, true))
+    throw new Error('Points lock patch does not match this ROM');
   const tab = E.sceneTable(out);
   launchRestore(out, f.stubOff);   // start device: scene handlers back, trampolines gone (before the menu area is erased)
   const prev = f.stubOff === STUB_OFF ? E.installedOrigs(out, tab) : [0, 1, 2, 3].map((k) => u32(out, f.stubOff + 0x94 + 4 * k));
@@ -1431,12 +1515,36 @@ function sixPoolTail(rom, limit = 0xFF0000) {
   end=page(end);
   return end<z?{poolExtraOff:end,poolExtraPages:(z-end)/0x1000}:null;
 }
+function planSixSlots(rom, nslots, code, assets, minSize, includeGaps, tail) {
+  const [codeStart, codeEnd] = code, [assetStart, assetEnd] = assets;
+  const slotsIn = ([start, end], size) => Math.max(0, Math.floor((end - start) / size));
+  for (let slotSize = SLOT_SIZE; slotSize >= minSize; slotSize -= 0x1000) {
+    const codeSlots = Math.min(nslots, slotsIn(code, slotSize)), assetSlots = nslots - codeSlots;
+    if (slotsIn(assets, slotSize) < assetSlots) continue;
+    const slotOff = codeSlots ? codeStart : assetStart;
+    const slotOff2 = codeSlots && assetSlots ? assetStart : 0;
+    const poolGaps = includeGaps ? [
+      [codeStart + codeSlots * slotSize, codeEnd],
+      [assetStart + assetSlots * slotSize, assetEnd]
+    ].map(([start, end]) => {
+      let freeEnd = start;
+      while (freeEnd < end && isFF(rom, freeEnd, 0x1000)) freeEnd += 0x1000;
+      return freeEnd > start ? [start, freeEnd] : [0, 0];
+    }) : [];
+    const geometry = { nslots, slotOff, slotSize, slotOff2, slotN1: codeSlots, ...tail,
+      poolGaps: poolGaps.filter(([start]) => start) };
+    if (Array.from({ length: nslots }, (_, i) => slotAddr(geometry, i)).some(at => !isFF(rom, at, slotSize)))
+      continue;
+    return { ...geometry, gapDescriptors: poolGaps };
+  }
+  return null;
+}
 /**
  * Install the menu into an image without a menu (after emulator/DOOM).
  * opts: { fields, bag, appsOnly }, saved: feldSlots() of the source ROM,
  * emb: { feld, stub } (embedded), E: ParaLabEmu. Returns a new image.
  */
-function feldApply(rom, opts, saved, emb, E, placeCatalogAfterAssets = false) {
+function feldApply(rom, opts, saved, emb, E) {
   if (rom.length !== 0x1000000) throw new Error('the Paradise image must be 16 MB');
   const payload = menuPayload(emb.feld);
   const out = new Uint8Array(rom);
@@ -1464,12 +1572,16 @@ function feldApply(rom, opts, saved, emb, E, placeCatalogAfterAssets = false) {
   const launch = !!opts.launch;
   const keepAwake = !launch && !opts.clean && !!opts.keepAwake;
   const singleSlotToys = !launch && !opts.clean && !!opts.singleSlotToys;
+  const canPatchGameplay = !launch && !opts.clean;
+  const eggHunt = canPatchGameplay && !!opts.eggHunt;
+  const neonTravel = canPatchGameplay && !!opts.neonTravel;
+  const pointsLock = canPatchGameplay && !!opts.pointsLock;
   const care = launch || opts.clean ? 0 :
     (opts.autopilot ? CARE_AUTOPILOT_PATCH : 0) | (opts.infiniteFuel ? CARE_FUEL_PATCH : 0);
   const neonLaunch = P.ring && launch;
   const neonSaves = P.ring && !!opts.fields && !launch;
   const neonBag = P.ring && !!opts.bag && !launch;
-  const appsOnly = P.ring && !launch && (!!opts.appsOnly || neonSaves || neonBag || !!opts.neonTama || !!care || keepAwake || singleSlotToys);
+  const appsOnly = P.ring && !launch && (!!opts.appsOnly || neonSaves || neonBag || !!opts.neonTama || !!care || keepAwake || singleSlotToys || eggHunt || neonTravel || pointsLock);
   const save = (appsOnly || neonLaunch) && (root.ParaLabSaves || (typeof require !== 'undefined' ? require('./saves.js') : null));
   const neonEdit = save && save.neonSaveLayout(out);
   const neonTama = appsOnly && !!opts.neonTama;
@@ -1484,7 +1596,7 @@ function feldApply(rom, opts, saved, emb, E, placeCatalogAfterAssets = false) {
   if (book9) neonGrowth.fixLayerIndices(out);
   const gplay = GPLAY && !!opts.gplay && !launch && !opts.clean; const fields = !!opts.fields && !launch, bag = !!opts.bag && !launch, tama = !!opts.tama && v6 && !launch, saves = fields && v6 && opts.saves !== false;
   if (care & CARE_AUTOPILOT_PATCH && !(tama || neonTama)) throw new Error('Autopilot requires the Tama Editor');
-  if (!fields && !bag && !tama && !gplay && !launch && !appsOnly && !book9 && !care && !keepAwake && !singleSlotToys) throw new Error('nothing chosen');
+  if (!fields && !bag && !tama && !gplay && !launch && !appsOnly && !book9 && !care && !keepAwake && !singleSlotToys && !eggHunt && !neonTravel && !pointsLock) throw new Error('nothing chosen');
   if (launch && (u32(emb.stub, LAUNCH_ENTRY) !== 0x4C01B672 || (u32(emb.stub, LCHECK_ENTRY) & 0xF800) !== 0xF000)) throw new Error('launcher template does not fit');   // cpsid i; ldr r4, feld_src / b.w lcheck
   const tab = E.sceneTable(out);
   if (!tab.PSID_HOME) throw new Error('home screen not found');
@@ -1515,20 +1627,28 @@ function feldApply(rom, opts, saved, emb, E, placeCatalogAfterAssets = false) {
   if (doom) while (prog + fsz + csz + tsz <= doomEnd && !isFF(out, prog, fsz + csz + tsz)) prog += 0x1000;
   let codeCat = csz, catOff = cat.length ? prog + fsz : 0, catEnd = 0;
   const progEnd = Math.min(stubOff === STUB_OFF ? FELD_END : CODE_END, codeEnd);
-  if (!doom && cat.length && (placeCatalogAfterAssets || prog + fsz + csz + tsz > progEnd)) {
+  const planArchiveCatalog = () => {
     // Keep the emulator save region at C0000 intact. Put references in unused
     // flash behind assets, reserving them before allocating any save slots.
-    catOff = Math.max(SLOT_BASE, page(assetEnd(out))); catEnd = catOff + csz;
+    const start = Math.max(SLOT_BASE, page(assetEnd(out))), end = start + csz;
     const t18low = kind === 2 && E.t18Low && u32(out, 0xA0140) === 0x38584D50 ? E.t18Low(out) : 0;
     const guestLow = kind === 2 ? (u32(out, 0xA0140) === PMXC ? Math.min(u32(out, 0xA0148), GUEST_OFF) : t18low || GUEST_OFF) : P.idPage - 0x1000;
-    if (catEnd > Math.min(banks ? 0xD01000 : P.idPage - 0x1000, guestLow, opts.appsLow || 0x1000000) || !isFF(out, catOff, csz)) throw new Error('no room for the menu catalog');
+    return end <= Math.min(banks ? 0xD01000 : P.idPage - 0x1000, guestLow, opts.appsLow || 0x1000000) &&
+      isFF(out, start, csz) ? [start, end] : null;
+  };
+  if (!doom && cat.length && prog + fsz + csz + tsz > progEnd) {
+    const archive = planArchiveCatalog();
+    if (!archive) throw new Error('no room for the menu catalog');
+    [catOff, catEnd] = archive;
     codeCat = 0;
   }
-  const tOff = page(prog + fsz + codeCat);
 
   const nslots = neonSaves ? NEON_SLOT_COUNT : fields ? P.ids.length : 0;
   let slotOff = 0, slotSize = 0, slotOff2 = 0, slotN1 = 0;
-  const poolGaps = [];
+  let poolGaps = [];
+  const configVersion = u32(payload, findWord(payload, FELD_MAGIC) + 4);
+  const sixStandalone = fields && P.six && !kind && !launch && !opts.appsLow && !opts.apps?.length;
+  const tail = sixStandalone && configVersion >= 11 ? sixPoolTail(out, banks ? 0xFB7000 : 0xFF0000) : null;
   if (doom) {
     if (prog + fsz + csz + tsz > doomEnd) throw new Error('no room for the menu next to DOOM and the language patch');
     if (fields) {
@@ -1545,24 +1665,28 @@ function feldApply(rom, opts, saved, emb, E, placeCatalogAfterAssets = false) {
         throw new Error('the reserved Neon save area is in use');
       slotOff = NEON_SLOT_OFF; slotSize = NEON_SLOT_SIZE;
     } else if (fields && P.six) {
-      // six fields: slots behind the menu (up to the helper page) and behind the character data
-      const a1 = page(prog + fsz + codeCat), r1 = codeEnd - a1, a2 = Math.max(page(assetEnd(out)), catEnd);
-      const end2 = banks ? 0xD01000 : P.idPage - 0x1000, r2 = end2 - a2;
-      // The shared pool lends data pages to any save. Slot size controls its geometry, not a per-save limit.
-      for (let s = SLOT_SIZE; s >= (banks ? 0x2000 : 0x10000); s -= 0x1000) {
-        const n1 = Math.max(0, Math.floor(r1 / s)), n2 = Math.max(0, Math.floor(r2 / s));
-        if (n1 + n2 >= nslots) { slotSize = s; slotN1 = Math.min(n1, nslots); slotOff = slotN1 ? a1 : a2; slotOff2 = slotN1 && slotN1 < nslots ? a2 : 0; if (!slotN1) slotN1 = 0; break; }
-      }
-      if (!slotSize) throw new Error('no room for the saves');
-      if (P.idPage === 0xD29000 && !kind && !opts.appsLow && !opts.apps?.length && u32(payload, findWord(payload, FELD_MAGIC) + 4) >= 12) {
-        for (const [start, end] of [[a1 + slotN1 * slotSize, codeEnd], [a2 + (nslots - slotN1) * slotSize, end2]]) {
-          // Use the erased prefix of each remainder. An unrelated patch can own
-          // pages in these regions even when there is room for all slot headers.
-          let freeEnd = start;
-          while (freeEnd < end && isFF(out, freeEnd, 0x1000)) freeEnd += 0x1000;
-          poolGaps.push(freeEnd > start ? [start, freeEnd] : [0, 0]);
+      const assetStart = page(assetEnd(out)), assetLimit = banks ? 0xD01000 : P.idPage - 0x1000;
+      const minSize = banks ? 0x2000 : 0x10000;
+      const includeGaps = sixStandalone && P.idPage === 0xD29000 && configVersion >= 12;
+      const plan = (catalogInCode, catalogEnd) => planSixSlots(out, nslots,
+        [page(prog + fsz + catalogInCode), codeEnd],
+        [Math.max(assetStart, catalogEnd), assetLimit], minSize, includeGaps, tail);
+      let geometry = plan(codeCat, catEnd);
+      const requirements = poolRequirements(saved, nslots);
+      const need = requirements.at(-1)?.count || 0;
+      if (codeCat && (!geometry || poolCount(geometry) < need)) {
+        const archive = planArchiveCatalog();
+        const alternative = archive && plan(0, archive[1]);
+        if (alternative && (!geometry || poolCount(alternative) > poolCount(geometry))) {
+          geometry = alternative;
+          [catOff, catEnd] = archive;
+          codeCat = 0;
         }
       }
+      if (!geometry) throw new Error('no room for the saves');
+      const available = poolCount(geometry), blocked = requirements.find(slot => slot.count > available);
+      if (blocked) throw storedSlotError(P, false, blocked.index, undefined, { need: need * 4, available: available * 4 });
+      ({ slotOff, slotSize, slotOff2, slotN1, gapDescriptors: poolGaps } = geometry);
     } else if (fields) {
       slotOff = Math.max(SLOT_BASE, page(assetEnd(out)), catEnd);
       // the emulator's firmware starts at 0x940000, a big one (P's, 4U+) already at 0x840000 (1.3.2)
@@ -1576,11 +1700,9 @@ function feldApply(rom, opts, saved, emb, E, placeCatalogAfterAssets = false) {
       if (slotSize < 0x10000) throw new Error('no room for the saves');
     }
   }
-  const fs = { slotOff, slotSize, slotOff2, slotN1, poolExtraOff:0, poolExtraPages:0 };
+  const tOff = page(prog + fsz + codeCat);
+  const fs = { slotOff, slotSize, slotOff2, slotN1, poolExtraOff:0, poolExtraPages:0, ...tail };
   fs.poolGaps = poolGaps.filter(([start]) => start);
-  if(fields && P.six && v6 && u32(emb.feld,findWord(emb.feld,FELD_MAGIC)+4)>=11 && !kind && !launch && !opts.appsLow && !(opts.apps&&opts.apps.length)){
-    const tail=sixPoolTail(out, banks ? 0xFB7000 : 0xFF0000);if(tail)Object.assign(fs,tail);
-  }
   if (fields) for (let i = 0; i < nslots; i++) if (!isFF(out, slotAddr(fs, i), slotSize)) throw new Error('the area for the saves is in use');
   // Program with settings
   const f = new Uint8Array(payload);
@@ -1662,18 +1784,8 @@ function feldApply(rom, opts, saved, emb, E, placeCatalogAfterAssets = false) {
     for (const s of saved || []) {
       const i = s.index;
       if (i < 0 || i >= nslots) continue;
-      try { slotPlace(out, g, i, s, used); } catch (cause) {
-        // Equal-sized slots can waste different amounts in the two regions.
-        // Retry from the input image so the first placement leaves no writes behind.
-        if (cause.code === 'slotPoolFull' && P.six && !doom && codeCat) {
-          try { return feldApply(rom, opts, saved, emb, E, true); }
-          catch { /* Report the original slot failure if relocation did not fit. */ }
-        }
-        const error = new Error(neonSaves ? 'stored save ' + (i + 1) + ' does not fit here' : 'the stored save of ' + cap(P.names[i]) + ' does not fit here', { cause });
-        error.code = cause.code;
-        error.p = { f: i + 1 };
-        throw error;
-      }
+      try { slotPlace(out, g, i, s, used); }
+      catch (cause) { throw storedSlotError(P, neonSaves, i, cause); }
     } }
   if (neonSaves) {
     const at = slotOff - 0x1000, active = saved?.neonActive ?? 0;
@@ -1714,14 +1826,22 @@ function feldApply(rom, opts, saved, emb, E, placeCatalogAfterAssets = false) {
     w32(out, prog + ci + 36, u32(out, prog + ci + 36) | F_SINGLE_SLOT_TOYS);
     w32(out, prog + ci + 492, P.tama);
   }
-  if (neonEdit && !launch && !opts.clean && neonTravelPatch(out, stubOff)) {
+  if (neonTravel) {
+    if (!neonEdit || !neonTravelPatch(out, stubOff)) throw new Error('Planet Travel patch does not match this ROM');
     w32(out, prog + ci + 36, u32(out, prog + ci + 36) | F_NEON_TRAVEL);
     w32(out, prog + ci + 492, P.tama);
   }
-  if (!launch && !opts.clean && (!P.ring || neonEdit) && (u32(payload, ci + 36) & F_EGG_HUNT) &&
-      eggHuntPatch(out, stubOff, P.name)) {
+  if (eggHunt) {
+    if ((P.ring && !neonEdit) || !(u32(payload, ci + 36) & F_EGG_HUNT) || !eggHuntPatch(out, stubOff, P.name))
+      throw new Error('Egg Hunt patch does not match this ROM');
     w32(out, prog + ci + 36, u32(out, prog + ci + 36) | F_EGG_HUNT);
     w32(out, prog + ci + 492, P.tama);
+  }
+  if (pointsLock) {
+    if (!(P.ring ? neonEdit : bag)) throw new Error('Points Lock requires the on-device Points menu');
+    if (!(u32(payload, ci + 36) & F_POINTS_LOCK) || !pointsLockPatch(out, stubOff, P.name))
+      throw new Error('Points Lock patch does not match this ROM');
+    w32(out, prog + ci + 36, u32(out, prog + ci + 36) | F_POINTS_LOCK);
   }
   // The compiler can place this string at any byte offset after the version tag.
   const fontVersion = new TextDecoder().decode(f).match(/(?:PLFONT|PMXFONT)([123])\x00/)?.[1];
@@ -1847,7 +1967,7 @@ function embedded() {
 }
 
 function emuType(rom) { const m = u32(rom, APP_OFF + 0x140); return m === 0x37584D50 ? 't7' : m === 0x38584D50 ? 't18' : m === 0x31584D50 ? 'v1' : m === PMXC && appKind(rom) === 2 ? 'tama' : ''; }
-root.ParaLabFeld = { F_KEEP_AWAKE, F_NEON_TRAVEL, F_SINGLE_SLOT_TOYS, keepAwakeSupport, singleSlotToysSupport, poolCount, slotRanges, sixPoolTail, F_RING, F_RESIDENT_BANKS, F_NO_SHORTCUT, F_APPS, F_NEON_EDIT, F_NEON_TAMA, F_NEON_SAVES, CARE_AUTOPILOT_PATCH, CARE_FUEL_PATCH, careOptions, careSupport, neonSlotRange, neonActive, neonSwitchPending, neonAppearance, neonBagLayout, languagePatchPages, F_GPLAY, GPLAY, CLEAN_ROM, F_CLEAN, CLOCK_SEC, cleanReserved, cleanInfo, cleanBase, cleanApply, isClean, saveSlots, fieldOfSettings, lzPack, lzUnpack, slotPages, slotExportPages, slotBuild, poolUsed, slotParse, FIELD_TEXT, characters, saveEditorRoster, F_TAMA, F_SAVES, F_LAUNCH, isLaunch, launchRestore, emuType, familyOf, isSix, slotAddr, slotReadAsync, slotPlace, poolAddr, textTabelle, zeichenkette, edition, feldId, canFields, fieldNames, fieldNow, feldFind, feldSlots, feldStrip, feldApply, feldApps, appKind, itemCatalog, embedded, NAMES, F_FIELDS, F_BAG };
+root.ParaLabFeld = { F_KEEP_AWAKE, F_NEON_TRAVEL, F_SINGLE_SLOT_TOYS, F_EGG_HUNT, F_POINTS_LOCK, gameplayPatchSupport, keepAwakeSupport, singleSlotToysSupport, poolCount, slotRanges, sixPoolTail, F_RING, F_RESIDENT_BANKS, F_NO_SHORTCUT, F_APPS, F_NEON_EDIT, F_NEON_TAMA, F_NEON_SAVES, CARE_AUTOPILOT_PATCH, CARE_FUEL_PATCH, careOptions, careSupport, neonSlotRange, neonActive, neonSwitchPending, neonAppearance, neonBagLayout, languagePatchPages, F_GPLAY, GPLAY, CLEAN_ROM, F_CLEAN, CLOCK_SEC, cleanReserved, cleanInfo, cleanBase, cleanApply, isClean, saveSlots, fieldOfSettings, lzPack, lzUnpack, slotPages, slotExportPages, slotBuild, poolUsed, slotParse, FIELD_TEXT, characters, saveEditorRoster, F_TAMA, F_SAVES, F_LAUNCH, isLaunch, launchRestore, emuType, familyOf, isSix, slotAddr, slotReadAsync, slotPlace, poolAddr, textTabelle, zeichenkette, edition, feldId, canFields, fieldNames, fieldNow, feldFind, feldSlots, feldStrip, feldApply, feldApps, appKind, itemCatalog, embedded, NAMES, F_FIELDS, F_BAG };
 if (typeof module !== 'undefined') module.exports = root.ParaLabFeld;
 root.ParaLabFeld.menuPayload = menuPayload;
 root.ParaLabFeld.menuVersion = menuVersion;

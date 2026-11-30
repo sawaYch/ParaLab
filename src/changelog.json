@@ -1,6 +1,157 @@
 {
   "releases": [
     {
+      "version": "0.3.16",
+      "changes": [
+        {
+          "kind": "bug",
+          "text": {
+            "en": "UART ROM writes wait for confirmation before reading save blocks that can be preserved unchanged. Flash Tool shows reading progress while those blocks are copied.",
+            "zh-Hant": "透過 UART 寫入 ROM 時，可原樣保留的存檔區塊會等到確認寫入後才讀取。Flash Tool 會在複製這些區塊時顯示讀取進度。",
+            "zh-Hans": "通过 UART 写入 ROM 时，可原样保留的存档区块会等到确认写入后再读取。Flash Tool 会在复制这些区块时显示读取进度。"
+          }
+        },
+        {
+          "kind": "feature",
+          "text": {
+            "en": "My Lab can update its rescue Flash Tool after ParaLab verifies the normal tool and the alternate startup path. Rescue updates verify the program before publishing its boot table.",
+            "zh-Hant": "ParaLab 驗證一般版工具及替代啟動路徑後，My Lab 可以更新救援版 Flash Tool。救援更新會先校驗程式，再寫入開機表。",
+            "zh-Hans": "ParaLab 验证普通版工具及备用启动路径后，My Lab 可以更新救援版 Flash Tool。救援更新会先校验程序，再写入启动表。"
+          }
+        },
+        {
+          "kind": "bug",
+          "text": {
+            "en": "Flash Tool Update uses the launch marker recognized by older My Lab menus so they can reopen the updated tool.",
+            "zh-Hant": "更新 Flash Tool 時會使用舊版 My Lab 選單認得的啟動標記，讓選單能重新開啟更新後的版本。",
+            "zh-Hans": "更新 Flash Tool 时会使用旧版 My Lab 菜单识别的启动标记，让菜单能重新打开更新后的版本。"
+          }
+        },
+        {
+          "kind": "bug",
+          "text": {
+            "en": "Save As and UART ROM writes update the Flash Tool bundled in compatible My Lab images, preserving newer copies and the rescue tool.",
+            "zh-Hant": "相容的 My Lab ROM 在另存新檔或透過 UART 寫入時會一併更新 Flash Tool，並保留較新的版本與救援程式。",
+            "zh-Hans": "兼容的 My Lab ROM 在另存新文件或通过 UART 写入时会一并更新 Flash Tool，并保留较新的版本与救援程序。"
+          }
+        },
+        {
+          "kind": "feature",
+          "text": {
+            "en": "Read ROM streams full ROM backups to the computer in 64 KiB UART batches with Flash Tool v2.2.9.",
+            "zh-Hant": "更新至 Flash Tool v2.2.9 後，「讀取 ROM」會透過 UART 以 64 KiB 為一批，將完整 ROM 備份傳回電腦。",
+            "zh-Hans": "更新至 Flash Tool v2.2.9 后，“读取 ROM”会通过 UART 以 64 KiB 为一批，将完整 ROM 备份传回电脑。"
+          }
+        },
+        {
+          "kind": "bug",
+          "text": {
+            "en": "Paradise UART recovery matches the saved write to the connected device. Writing to separate devices in different tabs keeps their recovery data separate.",
+            "zh-Hant": "Paradise 的 UART 救援會核對連接中的裝置與待續寫的資料。不同分頁寫入不同裝置時，各自保留救援資料。",
+            "zh-Hans": "Paradise 的 UART 恢复会核对已连接设备与待续写的数据。在不同标签页写入不同设备时，分别保留恢复数据。"
+          }
+        },
+        {
+          "kind": "feature",
+          "text": {
+            "en": "With Flash Tool v2.2.8, Fast UART transfer on Paradise groups eligible ROM asset writes into 64 KiB batches. The write confirmation shows the batch count.",
+            "zh-Hant": "Paradise 更新至 Flash Tool v2.2.8 後，快速 UART 傳輸會將符合條件的 ROM 素材以 64 KiB 批次寫入。寫入確認視窗會顯示批次數量。",
+            "zh-Hans": "Paradise 更新至 Flash Tool v2.2.8 后，快速 UART 传输会将符合条件的 ROM 素材以 64 KiB 批次写入。写入确认窗口会显示批次数量。"
+          }
+        },
+        {
+          "kind": "bug",
+          "text": {
+            "en": "6-in-1 export reclaims unused padding in sprite data when more space is needed to preserve saves after selecting a source ROM.",
+            "zh-Hant": "6 合 1 匯出在選擇來源 ROM 後若需要更多存檔空間，會回收圖像資料中的填充空間，以保留原有存檔。",
+            "zh-Hans": "6 合 1 导出在选择来源 ROM 后若需要更多存档空间，会回收图像数据中的填充空间，以保留原有存档。",
+            "ja": "元の ROM を選んだ後、セーブデータの保持に空き容量が足りない場合、6-in-1 の書き出し時に画像データの余白を再利用します。",
+            "ko": "원본 ROM을 선택한 뒤 저장 데이터를 보존할 공간이 부족하면 6-in-1 내보내기에서 이미지 데이터의 빈 공간을 확보합니다.",
+            "fr": "L’export 6-en-1 récupère l’espace de remplissage des images si nécessaire pour conserver les sauvegardes après la sélection d’une ROM source.",
+            "de": "Beim 6-in-1-Export wird bei Bedarf ungenutzter Platz in den Bilddaten freigegeben, um die Spielstände nach der Auswahl einer Quell-ROM zu behalten.",
+            "es": "La exportación 6 en 1 recupera el espacio de relleno de las imágenes cuando hace falta para conservar las partidas tras seleccionar una ROM de origen.",
+            "it": "L’esportazione 6 in 1 recupera lo spazio di riempimento delle immagini quando serve per conservare i salvataggi dopo aver scelto una ROM di origine.",
+            "pt": "A exportação 6 em 1 recupera o espaço de preenchimento das imagens quando necessário para preservar os jogos salvos após a escolha de uma ROM de origem."
+          }
+        },
+        {
+          "kind": "bug",
+          "text": {
+            "en": "On Tropical and Glacier ROMs with imported Neon Planets content, affected Young characters now show their eyes in the cell view.",
+            "zh-Hant": "修正 Tropical 和 Glacier ROM 匯入霓虹星球內容後，部分青少年角色在細胞畫面中眼睛消失的問題。",
+            "zh-Hans": "修复 Tropical 和 Glacier ROM 导入霓虹星球内容后，部分青少年角色在细胞画面中眼睛消失的问题。",
+            "ja": "ネオンプラネットのコンテンツを取り込んだ Tropical と Glacier の ROM で、細胞画面に一部のヤング期キャラクターの目が表示されない問題を修正しました。",
+            "ko": "네온 플래닛 콘텐츠를 가져온 Tropical 및 Glacier ROM에서 일부 영 단계 캐릭터의 눈이 세포 화면에 표시되지 않는 문제를 수정했습니다.",
+            "fr": "Sur les ROM Tropical et Glacier avec du contenu Neon Planets importé, les yeux des personnages Young concernés sont de nouveau visibles dans la vue cellulaire.",
+            "de": "In Tropical- und Glacier-ROMs mit importierten Neon-Planets-Inhalten werden die Augen der betroffenen Young-Figuren in der Zellansicht wieder angezeigt.",
+            "es": "En las ROM Tropical y Glacier con contenido de Neon Planets importado, se han restaurado los ojos de los personajes Young afectados en la vista celular.",
+            "it": "Nelle ROM Tropical e Glacier con contenuti di Neon Planets importati, gli occhi dei personaggi Young interessati sono di nuovo visibili nella vista cellulare.",
+            "pt": "Nas ROMs Tropical e Glacier com conteúdo de Neon Planets importado, os olhos das personagens Young afetadas voltam a aparecer na vista celular."
+          }
+        },
+        {
+          "kind": "feature",
+          "text": {
+            "en": "Enable POINTS NEVER DROP in the on-device POINTS menu to keep your balance from decreasing. You can still earn points.",
+            "zh-Hant": "在裝置的 POINTS 選單開啟 POINTS NEVER DROP，點數就只增不減。",
+            "zh-Hans": "在设备的 POINTS 菜单开启 POINTS NEVER DROP，点数就只增不减。",
+            "ja": "本体の POINTS メニューで POINTS NEVER DROP をオンにすると、ポイントは増えても減らなくなります。",
+            "ko": "기기의 POINTS 메뉴에서 POINTS NEVER DROP를 켜면 포인트를 계속 얻을 수 있으며 잔액은 줄어들지 않습니다.",
+            "fr": "Activez POINTS NEVER DROP dans le menu POINTS de la console pour empêcher le solde de diminuer. Vous pouvez toujours gagner des points.",
+            "de": "Aktiviere POINTS NEVER DROP im POINTS-Menü des Geräts, damit dein Punktestand nicht sinkt. Du kannst weiterhin Punkte verdienen.",
+            "es": "Activa POINTS NEVER DROP en el menú POINTS del dispositivo para impedir que baje el saldo. Puedes seguir ganando puntos.",
+            "it": "Attiva POINTS NEVER DROP nel menu POINTS del dispositivo per impedire al saldo di diminuire. Puoi continuare a guadagnare punti.",
+            "pt": "Ative POINTS NEVER DROP no menu POINTS do aparelho para impedir que o saldo diminua. Você ainda pode ganhar pontos."
+          }
+        },
+        {
+          "kind": "feature",
+          "text": {
+            "en": "Choose whether to install the Egg Hunt, Planet Travel, and Tamapoint protection patches when exporting a ROM. Opening a ROM with an installed patch keeps that option selected.",
+            "zh-Hant": "匯出 ROM 前可選擇是否安裝尋蛋、星球旅行和點數只增不減補丁。開啟已安裝補丁的 ROM 時，會保留勾選狀態。",
+            "zh-Hans": "导出 ROM 前可选择是否安装寻蛋、星球旅行和点数只增不减补丁。打开已安装补丁的 ROM 时会保留勾选状态。",
+            "ja": "ROM の書き出し時に、たまご探し、惑星間移動、ポイントロックのパッチを個別に選べます。適用済みの ROM を開くと、該当する項目が選択されます。",
+            "ko": "ROM을 내보낼 때 알 찾기, 행성 여행, 타마포인트 잠금 패치의 설치 여부를 각각 선택할 수 있습니다. 패치가 설치된 ROM을 열면 해당 항목이 선택됩니다.",
+            "fr": "Choisissez à l’exportation de la ROM les correctifs à installer pour la chasse aux œufs, les voyages planétaires et le verrouillage des Tamapoints. À l’ouverture d’une ROM, les correctifs déjà installés sont cochés.",
+            "de": "Beim ROM-Export lässt sich auswählen, welche Patches für Eiersuche, Planetenreisen und Tamapunkte installiert werden. Beim Öffnen einer ROM sind bereits installierte Patches ausgewählt.",
+            "es": "Al exportar una ROM puedes elegir si instalas los parches de búsqueda de huevos, viajes entre planetas y bloqueo de Tamapuntos. Al abrir una ROM, se marcan los parches ya instalados.",
+            "it": "Quando esporti una ROM puoi scegliere se installare le patch per la caccia alle uova, i viaggi tra pianeti e il blocco dei Tamapunti. All’apertura di una ROM, le patch già installate sono selezionate.",
+            "pt": "Ao exportar uma ROM, você pode escolher se instala os patches de caça aos ovos, viagem entre planetas e bloqueio dos Tamapontos. Ao abrir uma ROM, os patches já instalados aparecem selecionados."
+          }
+        },
+        {
+          "kind": "feature",
+          "text": {
+            "en": "The optional Points protection patch now supports My Lab and My Lab on Paradise. Enable POINTS NEVER DROP on the device to keep earning points without deductions.",
+            "zh-Hant": "「點數只增不減」選用補丁現已支援巨型樂園塔麻歌子及其樂園移植版。在裝置開啟 POINTS NEVER DROP，即可繼續獲得點數並防止扣點。",
+            "zh-Hans": "“点数只增不减”选用补丁现已支持巨型乐园拓麻歌子及其乐园移植版。在设备开启 POINTS NEVER DROP，即可继续获得点数并防止扣点。",
+            "ja": "ポイントが減らない追加パッチが My Lab と My Lab on Paradise に対応しました。本体で POINTS NEVER DROP を有効にすると、ポイントは増えても減りません。",
+            "ko": "포인트 차감 방지 선택 패치가 My Lab 및 My Lab on Paradise를 지원합니다. 기기에서 POINTS NEVER DROP을 켜면 포인트는 계속 쌓이고 줄어들지 않습니다.",
+            "fr": "Le correctif facultatif de protection des points prend désormais en charge My Lab et My Lab on Paradise. Activez POINTS NEVER DROP sur la console pour continuer à gagner des points sans en dépenser.",
+            "de": "Der optionale Punkteschutz unterstützt jetzt My Lab und My Lab on Paradise. Aktiviere POINTS NEVER DROP am Gerät, um weiter Punkte zu verdienen, ohne dass sie abgezogen werden.",
+            "es": "El parche opcional de protección de puntos ya es compatible con My Lab y My Lab on Paradise. Activa POINTS NEVER DROP en el dispositivo para seguir ganando puntos sin que se descuenten.",
+            "it": "La patch facoltativa per proteggere i punti supporta ora My Lab e My Lab on Paradise. Attiva POINTS NEVER DROP sul dispositivo per continuare a guadagnare punti senza perderli.",
+            "pt": "O patch opcional de proteção de pontos agora funciona no My Lab e no My Lab on Paradise. Ative POINTS NEVER DROP no aparelho para continuar ganhando pontos sem ter descontos."
+          }
+        },
+        {
+          "kind": "feature",
+          "text": {
+            "en": "Imported Neon Planets Kids can edit their food history under TAMA → CARE → NEON FOOD. The edited record is used at their next growth.",
+            "zh-Hant": "移植的霓虹星球幼年角色可從 TAMA → CARE → NEON FOOD 編輯食物紀錄，並在下一次成長時套用。",
+            "zh-Hans": "移植的霓虹星球幼年角色可从 TAMA → CARE → NEON FOOD 编辑食物记录，并在下一次成长时应用。",
+            "ja": "移植したネオンプラネットの幼年期キャラクターは TAMA → CARE → NEON FOOD で食事履歴を編集でき、次の成長時に反映されます。",
+            "ko": "이식한 네온 플래닛 유년기 캐릭터는 TAMA → CARE → NEON FOOD에서 식사 기록을 편집할 수 있으며, 다음 성장에 반영됩니다.",
+            "fr": "Pour les jeunes personnages importés de Neon Planets, modifiez l’historique des repas dans TAMA → CARE → NEON FOOD. Il sera utilisé lors de la prochaine évolution.",
+            "de": "Bei importierten jungen Neon-Planets-Charakteren kannst du den Essensverlauf unter TAMA → CARE → NEON FOOD bearbeiten. Er wird beim nächsten Wachstum berücksichtigt.",
+            "es": "Edita el historial de comida de los personajes infantiles importados de Neon Planets en TAMA → CARE → NEON FOOD. Se aplica en su siguiente evolución.",
+            "it": "Modifica la cronologia dei pasti dei personaggi giovani importati da Neon Planets in TAMA → CARE → NEON FOOD. Verrà usata alla prossima crescita.",
+            "pt": "Edite o histórico de refeições dos personagens infantis importados de Neon Planets em TAMA → CARE → NEON FOOD. Ele será usado na próxima evolução."
+          }
+        }
+      ]
+    },
+    {
       "version": "0.2.198",
       "changes": [
         {
@@ -26,16 +177,16 @@
         {
           "kind": "bug",
           "text": {
-            "en": "Special Food updates the Playdate sender when an older Jade Forest ROM still sends compressed Tama graphics that My Lab cannot display. Verified in an emulator. Hardware testing for this fix is pending.",
-            "zh-Hant": "舊版 Jade Forest ROM 若仍會傳送 My Lab 無法顯示的壓縮塔麻圖層，套用特殊食物時會一併更新 Playdate 的傳送程式。 已在模擬器驗證，這項修正仍待實機測試。",
-            "zh-Hans": "旧版 Jade Forest ROM 若仍会发送 My Lab 无法显示的压缩拓麻图层，应用特殊食物时会一并更新 Playdate 的发送程序。 已在模拟器验证，此修正仍待实机测试。",
-            "ja": "古い Jade Forest ROM が My Lab で表示できない圧縮画像を送信する場合、スペシャルフードの適用時にツーしんの送信処理を更新します。 エミュレーターで確認済みです。実機での確認は今後行います。",
-            "ko": "이전 Jade Forest ROM이 My Lab에서 표시할 수 없는 압축 타마 이미지를 보내는 경우, 스페셜 푸드를 적용할 때 플레이데이트 전송 기능도 업데이트합니다. 에뮬레이터에서 확인했으며, 이 수정 사항의 실기기 테스트는 아직 진행되지 않았습니다.",
-            "fr": "L’activation de la nourriture spéciale met à jour l’envoi des rencontres sur les anciennes ROM Jade Forest qui transmettent des images de Tama compressées que My Lab ne peut pas afficher. Correctif vérifié dans un émulateur. Le test sur console reste à faire.",
-            "de": "Beim Anwenden von Spezialspeisen wird die Übertragung für Spieltreffen aktualisiert, wenn eine ältere Jade-Forest-ROM komprimierte Tama-Grafiken sendet, die My Lab nicht anzeigen kann. Die Korrektur wurde im Emulator geprüft. Der Test auf dem Gerät steht noch aus.",
-            "es": "Al aplicar la comida especial se actualiza el envío de las citas si una ROM antigua de Jade Forest envía gráficos comprimidos de Tama que My Lab no puede mostrar. Corrección verificada en un emulador. La prueba en el dispositivo sigue pendiente.",
-            "it": "Applicando il cibo speciale si aggiorna l’invio degli incontri se una vecchia ROM di Jade Forest trasmette immagini compresse dei Tama che My Lab non può visualizzare. Correzione verificata in un emulatore. Il test sul dispositivo è ancora da eseguire.",
-            "pt": "Ao aplicar a comida especial, a transmissão dos encontros é atualizada se uma ROM antiga de Jade Forest enviar gráficos compactados de Tamas que o My Lab não consegue exibir. Correção verificada em um emulador. O teste no aparelho ainda está pendente."
+            "en": "Special Food updates the Playdate sender when an older Jade Forest ROM still sends compressed Tama graphics that My Lab cannot display. Verified in an emulator and on hardware.",
+            "zh-Hant": "舊版 Jade Forest ROM 若仍會傳送 My Lab 無法顯示的壓縮塔麻圖層，套用特殊食物時會一併更新 Playdate 的傳送程式。已在模擬器與實機驗證。",
+            "zh-Hans": "旧版 Jade Forest ROM 若仍会发送 My Lab 无法显示的压缩拓麻图层，应用特殊食物时会一并更新 Playdate 的发送程序。已在模拟器和实机验证。",
+            "ja": "古い Jade Forest ROM が My Lab で表示できない圧縮画像を送信する場合、スペシャルフードの適用時にツーしんの送信処理を更新します。エミュレーターと実機で確認済みです。",
+            "ko": "이전 Jade Forest ROM이 My Lab에서 표시할 수 없는 압축 타마 이미지를 보내는 경우, 스페셜 푸드를 적용할 때 플레이데이트 전송 기능도 업데이트합니다. 에뮬레이터와 실기기에서 확인했습니다.",
+            "fr": "L’activation de la nourriture spéciale met à jour l’envoi des rencontres sur les anciennes ROM Jade Forest qui transmettent des images de Tama compressées que My Lab ne peut pas afficher. Correctif vérifié dans un émulateur et sur console.",
+            "de": "Beim Anwenden von Spezialspeisen wird die Übertragung für Spieltreffen aktualisiert, wenn eine ältere Jade-Forest-ROM komprimierte Tama-Grafiken sendet, die My Lab nicht anzeigen kann. Die Korrektur wurde im Emulator und auf dem Gerät geprüft.",
+            "es": "Al aplicar la comida especial se actualiza el envío de las citas si una ROM antigua de Jade Forest envía gráficos comprimidos de Tama que My Lab no puede mostrar. Corrección verificada en un emulador y en el dispositivo.",
+            "it": "Applicando il cibo speciale si aggiorna l’invio degli incontri se una vecchia ROM di Jade Forest trasmette immagini compresse dei Tama che My Lab non può visualizzare. Correzione verificata in un emulatore e sul dispositivo.",
+            "pt": "Ao aplicar a comida especial, a transmissão dos encontros é atualizada se uma ROM antiga de Jade Forest enviar gráficos compactados de Tamas que o My Lab não consegue exibir. Correção verificada em um emulador e no aparelho."
           }
         }
       ]

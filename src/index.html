@@ -886,6 +886,7 @@ __ANALYTICS_CARD__
                 <span id="connectedDeviceArt" class="device-art" aria-hidden="true" hidden></span>
                 <div class="device-status">
                   <span class="devinfo" id="devInfo" role="status"></span>
+                  <span class="devinfo" id="devRescueToolStatus" role="status" hidden></span>
                   <span class="device-battery" id="devBattery" role="status" hidden>
                     <span class="battery-icon" aria-hidden="true"></span>
                     <span id="devBatteryReading"></span>
@@ -1681,6 +1682,13 @@ __ANALYTICS_CARD__
         </aside>
         <div id="myLabMenuKeySlot"></div>
       </section>
+      <section class="menu-group" id="myLabPointsPatch" hidden>
+        <h3 class="menu-heading" data-t="optionalRomPatches"></h3>
+        <div class="menu-option">
+          <label class="check"><input id="myLabPointsLockOn" type="checkbox" aria-describedby="myLabPointsLockHelp"> <span data-t="pointsLockPatch"></span></label>
+          <p class="hint" id="myLabPointsLockHelp" data-t="myLabPointsLockHelp"></p>
+        </div>
+      </section>
       <section class="menu-group" id="myLabMenuContents" hidden>
         <h3 class="menu-heading" id="myLabEntriesHeading">Device Menu Entries</h3>
         <div class="computer-screen" aria-label="My Lab Computer menu preview">
@@ -2099,6 +2107,9 @@ __ANALYTICS_CARD__
         <div class="menu-option"><label class="check"><input type="checkbox" id="infiniteFuelOn" aria-describedby="infiniteFuelHelp"> <span data-t="infiniteFuelPatch"></span></label><p class="hint" id="infiniteFuelHelp" data-t="infiniteFuelPatchHelp"></p></div>
         <div class="menu-option"><label class="check"><input type="checkbox" id="keepAwakeOn" aria-describedby="keepAwakeHelp"> <span data-t="keepAwakePatch"></span></label><p class="hint" id="keepAwakeHelp" data-t="keepAwakePatchHelp"></p></div>
         <div class="menu-option"><label class="check"><input type="checkbox" id="singleSlotToysOn" aria-describedby="singleSlotToysHelp"> <span data-t="singleSlotToysPatch"></span></label><p class="hint" id="singleSlotToysHelp" data-t="singleSlotToysPatchHelp"></p></div>
+        <div class="menu-option"><label class="check"><input type="checkbox" id="eggHuntOn" aria-describedby="eggHuntHelp"> <span data-t="eggHuntPatch"></span></label><p class="hint" id="eggHuntHelp" data-t="eggHuntPatchHelp"></p></div>
+        <div class="menu-option" id="neonTravelRow" hidden><label class="check"><input type="checkbox" id="neonTravelOn" aria-describedby="neonTravelHelp"> <span data-t="neonTravelPatch"></span></label><p class="hint" id="neonTravelHelp" data-t="neonTravelPatchHelp"></p></div>
+        <div class="menu-option"><label class="check"><input type="checkbox" id="pointsLockOn" aria-describedby="pointsLockHelp"> <span data-t="pointsLockPatch"></span></label><p class="hint" id="pointsLockHelp" data-t="pointsLockPatchHelp"></p></div>
       </section>
       <section class="menu-group">
         <h3 class="menu-heading">Fields and Planets</h3>

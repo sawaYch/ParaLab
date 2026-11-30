@@ -39,7 +39,7 @@ const FIRST_USER = 0x111000;   // write order starts here
 // PAU1 commands
 const CLOCK_READ = 14, CLOCK_SET = 15, RESET_CONTROL = 16;
 const DISPLAY_PROGRESS = 17;
-const DISPLAY_PHASE = { read: 0, compare: 1, write: 2, check: 3 };
+const DISPLAY_PHASE = { read: 0, copySaves: 0, compare: 1, write: 2, check: 3 };
 const DISPLAY_SAMPLE_BATTERY = 1, BATTERY_SAMPLE_INTERVAL_MS = 3000;
 const HELLO = 1, READ = 5, CRC = 6, WRITE_TEST = 8, WRITE_BEGIN = 9, WRITE_DATA = 10, WRITE_COMMIT = 11, WRITE_FINISH = 12, WRITE_STATE = 13;
 const WRITE_SECTOR = 18, COMPARE_SECTORS = 19, FAST_WRITE_CAPABILITY = 64;
@@ -47,6 +47,8 @@ const STAGE_BLOCK = 20, STAGE_BLOCK_SECTOR = 21, COMMIT_BLOCK = 22, BLOCK_WRITE_
 const RESTART_DEVICE = 23, REMOTE_RESTART_CAPABILITY = 256;
 const RELOAD_FLASH_TOOL = 24, FLASH_TOOL_RELOAD_CAPABILITY = 512;
 const RESTART_COUNTDOWN = 25, RESTART_COUNTDOWN_CAPABILITY = 1024;
+const READ_BATCH = 26, BATCH_READ_CAPABILITY = 2048;
+const COPY_MY_LAB_RESCUE_SECTOR = 27, COPY_MY_LAB_RESCUE_CAPABILITY = 4096;
 const SECTORS_PER_BLOCK = BLOCK64 / SECTOR, BLOCK_WRITE_THRESHOLD = 11;
 const WRITE_ALLOW_LOW_BATTERY = 1;
 // App loading: constants of the device's download protocol (needed to load our
@@ -66,6 +68,19 @@ const MY_LAB_ON_PARADISE = 0xFD;
 const myLabSaveSector = off =>
   (off >= 0xA6C000 && off < 0xC64000) || off === 0xC65000 ||
   (off >= 0xCA1000 && off < 0xE00000) || (off >= 0xFD0000 && off < 0xFEC000);
+
+async function copySaveBlocks(device, image, sectors, progress, cancel) {
+  if (!sectors.length) return;
+  const report = device.reportProgress
+    ? done => device.reportProgress('copySaves', done, sectors.length, progress)
+    : done => progress?.('copySaves', done, sectors.length);
+  await report(0);
+  for (const [i, sector] of sectors.entries()) {
+    if (cancel?.()) throw fe('cancelled');
+    image.set(await device.read(sector, SECTOR), sector);
+    await report(i + 1);
+  }
+}
 
 // ------------------------------------------------------------------ messages
 // English texts; every error and note carries .code and .p so the page can show
@@ -233,6 +248,32 @@ class Link {
       return null;
     }, ms, { c: type, a: hex(off >>> 0) });
   }
+  /** Read one aligned 64 KiB block as sixteen checked 4 KiB replies and an end marker. */
+  async readBatch(off) {
+    const seq = ++this.seq;
+    const bytes = new Uint8Array(BLOCK64);
+    let received = 0, valid = true;
+    await this.write(this.frame(READ_BATCH, seq, off, new Uint8Array(0)));
+    const result = await this.until(() => {
+      while (this.frames.length) {
+        const frame = this.frames.shift();
+        if (frame.type !== READ_BATCH || frame.seq !== seq) continue;
+        if (frame.off === off && !frame.payload.length)
+          return { complete: valid && !frame.status && received === 0xffff };
+        const relative = frame.off - off;
+        const bit = 1 << (relative / SECTOR);
+        if (frame.status || frame.payload.length !== SECTOR || relative < 0 ||
+            relative >= BLOCK64 || relative % SECTOR || (received & bit)) {
+          valid = false;
+          continue;
+        }
+        bytes.set(frame.payload, relative);
+        received |= bit;
+      }
+      return null;
+    }, 6000, { c: READ_BATCH, a: hex(off) });
+    return result.complete ? bytes : null;
+  }
 }
 class TimeoutError extends Error { constructor(what) { super(fill(MSG.timeout, what)); this.code = 'timeout'; this.p = what; } }
 
@@ -307,7 +348,17 @@ async function loadApp(link, img, progress) {
  */
 const PARA_RESCUE = true, RESCUE_FIRST = true, SECTOR_RETRY = true;   // SECTOR_RETRY: test16, see putSector   // test15: RESCUE_FIRST on (test13 on the device: the ROM took the second table)
 const RESCUE_OFF = 0xFF0000, RESCUE_TAB = 0xFFE000, RESCUE_CODE = 0xE000;
+const RESCUE_TOKEN_MAGIC = ascii('PLRCJOB1'), RESCUE_TOKEN_SIZE = 24;
+const RESCUE_TOKEN_OFF = RESCUE_TAB - RESCUE_TOKEN_SIZE;
+function recoveryToken(data) {
+  if (!(data instanceof Uint8Array)) return null;
+  const tag = data.length === FLASH_SIZE ? data.subarray(RESCUE_TOKEN_OFF, RESCUE_TAB) : data;
+  return tag.length === RESCUE_TOKEN_SIZE && RESCUE_TOKEN_MAGIC.every((byte, i) => tag[i] === byte)
+    ? Uint8Array.from(tag.subarray(RESCUE_TOKEN_MAGIC.length)) : null;
+}
 const MY_LAB_TOOL_OFF = 0xFC0000, TOOL_MARKER_OFF = 0xF000;
+const PORT_BACKUP_MARKER = ascii('PLPFTB01');
+const PORT_BACKUP_MENU_TAG = 'PLFTALT1';
 const MY_LAB_BOOT_COPY = 0x18D000, MY_LAB_BOOT_CRC = 0x3A4F8F7D;
 /* test23 BAT_PIC: the Paradise's "battery empty" picture in the last sector of the rescue block (0xFFF000), for the
  * emulators to show before they switch off on empty batteries: "BAT1", byte count, 16 colours (RGB565), then one byte
@@ -366,10 +417,16 @@ function batText() {
   for (let j = 0; j < 16; j++) { const c = pal[j] || 0; out[8 + 2 * j] = c & 255; out[9 + 2 * j] = c >> 8; }
   return out;
 }
-function rescueBlock(app, hdr, pic) {
+function rescueBlock(app, hdr, pic, token) {
   if (!app || app.length > RESCUE_CODE || !hdr || hdr.length < SECTOR || String.fromCharCode(...hdr.subarray(0, 8)) !== 'SONIXDEV') return null;
   const b = new Uint8Array(BLOCK64).fill(0xFF);
   b.set(app, 0);
+  if (token) {
+    const start = RESCUE_TOKEN_OFF - RESCUE_OFF;
+    if (app.length > start || token.length !== RESCUE_TOKEN_SIZE - RESCUE_TOKEN_MAGIC.length) return null;
+    b.set(RESCUE_TOKEN_MAGIC, start);
+    b.set(token, start + RESCUE_TOKEN_MAGIC.length);
+  }
   if (pic && pic.length === SECTOR) b.set(pic, BATPIC_OFF - RESCUE_OFF);   // test23: not part of the start (CRC_CHK_SUM covers the code only)
   const t = new Uint8Array(hdr.subarray(0, SECTOR));
   w32(t, 0x08, u32(t, 0x08) & ~1);                        // LOAD_CFG: not encrypted (CRC check stays on)
@@ -405,10 +462,33 @@ const myLabTag = (text, name) => text === 'PLML' + name || text === 'PXML' + nam
 function hasMyLabToolMarker(block) {
   return myLabTag(String.fromCharCode(...block.subarray(TOOL_MARKER_OFF, TOOL_MARKER_OFF + 8)), 'FT01');
 }
+function myLabMenuToolMarker(menu) {
+  const version = new TextDecoder().decode(menu).match(
+    /PLVER:0\.\d+\.\d+\0|PMXVER:(?:0\.\d+\.\d+\0|1\.7\.6-plus\.\d+\0)/);
+  if (!version) return null;
+  // Menus built before the rename only launch a slot marked PXMLFT01.
+  return version[0].startsWith('PMX') ? 'PXMLFT01' : 'PLMLFT01';
+}
 function validMyLabToolSlot(block) {
   return hasMyLabToolMarker(block) && u32(block, RESCUE_CODE + 8) === 0x12 &&
     myLabTag(String.fromCharCode(...block.subarray(8, 16)), 'SD01') &&
     validFlashTool(block, MY_LAB_TOOL_OFF);
+}
+function hasPortBackupMenu(menu) {
+  return new TextDecoder().decode(menu).includes(PORT_BACKUP_MENU_TAG + '\0');
+}
+function validPortToolBackup(block) {
+  return PORT_BACKUP_MARKER.every((byte, i) => block[TOOL_MARKER_OFF + i] === byte) &&
+    validFlashTool(block, MY_LAB_TOOL_OFF);
+}
+function portToolBackup(rescue) {
+  const block = new Uint8Array(BLOCK64).fill(0xFF);
+  block.set(rescue.subarray(0, TOOL_MARKER_OFF));
+  const table = block.subarray(RESCUE_CODE, TOOL_MARKER_OFF);
+  w32(table, 0x10, 0x60000000 + MY_LAB_TOOL_OFF);
+  w32(table, 0x1FC, bootTableSum(table));
+  block.set(PORT_BACKUP_MARKER, TOOL_MARKER_OFF);
+  return block;
 }
 function flashToolRevision(app) {
   if (app.length > RESCUE_CODE) return 0;
@@ -424,6 +504,15 @@ function bootTableSum(table) {
   let sum = 0;
   for (let off = 0; off < 0x1fc; off += 4) sum = (sum + u32(table, off)) >>> 0;
   return sum;
+}
+function sameRescueIdentity(a, b) {
+  return a.every((byte, i) => (i >= 0x24 && i < 0x28) || (i >= 0x1FC && i < 0x200) || byte === b[i]);
+}
+function myLabPrimaryHeader(boot) {
+  return String.fromCharCode(...boot.subarray(0, 8)) === 'SONIXDEV' &&
+    u32(boot, 8) === 0x13 && u32(boot, 0x10) === 0x60001000 &&
+    u32(boot, 0x14) === BLOCK64 && u32(boot, 0x24) === MY_LAB_BOOT_CRC &&
+    u32(boot, 0x1F8) === 0x5A5A0033;
 }
 /** The image with the rescue start, or null when 0xFF0000 holds something else. */
 /* CLEAN_ROM: a ROM without the Paradise has no battery picture of its own, it shows a short text */
@@ -520,6 +609,8 @@ class Paradise {
       fastWrite: !!(capabilities & FAST_WRITE_CAPABILITY), blockWrite: !!(capabilities & BLOCK_WRITE_CAPABILITY),
       remoteRestart: !!(capabilities & REMOTE_RESTART_CAPABILITY),
       restartCountdown: !!(capabilities & RESTART_COUNTDOWN_CAPABILITY),
+      batchRead: !!(capabilities & BATCH_READ_CAPABILITY),
+      copyMyLabRescue: !!(capabilities & COPY_MY_LAB_RESCUE_CAPABILITY),
       flashToolReload: !!(capabilities & FLASH_TOOL_RELOAD_CAPABILITY) };
     if (this.info.batteryStatus) {
       this.updateBattery(u32(p, 12), u32(p, 20));
@@ -769,7 +860,7 @@ class Paradise {
     }
     return this.#writeSectorJobs(jobs, progress, cancel, finishCheck, extra);
   }
-  async #writeSectorJobs(jobs, progress, cancel, finishCheck, extra = 0) {
+  async #writeSectorJobs(jobs, progress, cancel, finishCheck, extra = 0, write = (s, d) => this.putSector(s, d)) {
     const myLab = this.info.edition === 0xFE || this.info.edition === MY_LAB_ON_PARADISE;
     const st = await this.writeState();
     if (!(st.payload.length >= 16 && u32(st.payload, 12))) await this.link.request(WRITE_TEST, 0, undefined, 15000);
@@ -785,7 +876,7 @@ class Paradise {
         else throw fe('cancelledWrite');
       }
       const [s, d] = jobs[q];
-      await this.putSector(s, d);
+      await write(s, d);
       await this.reportProgress('write', ++n, jobs.length, progress);
     }
     // Final read-back checks must pass before the device clears its incomplete-write latch.
@@ -860,7 +951,7 @@ class Paradise {
     w32(stage, 4, expected);
     const ask = async (type, off, payload) => {
       if (cancel?.()) throw fe('cancelledWrite');
-      const reply = await this.link.request(type, off, payload, 15000);
+      const reply = await this.link.request(type, off, payload, type === COMMIT_BLOCK ? 45000 : 15000);
       checkWriteBattery(reply);
       if (reply.status) throw fe('notAccepted', { a: hex(off) });
       return reply.payload;
@@ -906,6 +997,7 @@ class Paradise {
     if (flags === 0x12 && await this.crc(source, length) !== u32(header, 0x24)) return null;
 
     const native = this.info.edition === 0xFE, ported = this.info.edition === MY_LAB_ON_PARADISE;
+    let nativeToolMarker;
     if (native || ported) {
       progress?.('flashFindMenu');
       const hook = await this.read(0x19D100, 16);
@@ -920,9 +1012,10 @@ class Paradise {
         const menu = await readStage('flashFindMenu', 0x37000, menuLength);
         // Recognize the fork's native Menu, which already checks the separate
         // update slot. Older builds place the version tag near the end.
+        nativeToolMarker = myLabMenuToolMarker(menu);
         if (crc32(menu) !== u32(hook, 12) || u32(menu, 0x140) !== 0x444c4546 || u32(menu, 0x160) !== 0x36000 ||
-            !/(?:PLVER:0\.\d+\.\d+\0|PMXVER:(?:0\.\d+\.\d+\0|1\.7\.6-plus\.\d+\0))/.test(new TextDecoder().decode(menu))) return null;
-      }
+            !nativeToolMarker) return null;
+      } else if (!hasPortBackupMenu(await readStage('flashFindMenu', source, length))) return null;
     } else {
       if (!stub) return null;
       const F = root.ParaLabFeld || require('./feld.js');
@@ -937,25 +1030,36 @@ class Paradise {
     const rescue = await readStage('flashReadStored', RESCUE_OFF, BLOCK64);
     // The existing table identifies the installed tool even when a canceled
     // update left its code incomplete. Native My Lab needs a working fallback.
-    if (!hasFlashToolTable(rescue, RESCUE_OFF) || (native && !validFlashTool(rescue, RESCUE_OFF))) return null;
     const base = native ? MY_LAB_TOOL_OFF : RESCUE_OFF;
     const before = native ? await readStage('flashReadUpdateSlot', base, BLOCK64) : rescue;
     progress?.('flashCompareTool');
-    const updateMarker = ascii('PLMLFT01');
     const nativeSlotMarked = native && hasMyLabToolMarker(before);
     const boot = crc32(header);
+    const compatibleSlot = native && validMyLabToolSlot(before) &&
+      flashToolRevision(before.subarray(0, RESCUE_CODE)) >= flashToolRevision(app);
+    if (compatibleSlot && (nativeToolMarker !== 'PXMLFT01' || before[TOOL_MARKER_OFF + 1] === 0x58))
+      return { base, jobs: [], boot, expected: crc32(before) };
+    if (native && !validFlashTool(rescue, RESCUE_OFF)) {
+      return null;
+    }
+    const rescueTable = rescue.subarray(RESCUE_CODE, RESCUE_CODE + SECTOR);
+    const tableFound = hasFlashToolTable(rescue, RESCUE_OFF);
     if (native && allFF(before, 0, BLOCK64) && crc32(rescue, 0, app.length) === crc32(app) &&
         allFF(rescue, app.length, RESCUE_CODE - app.length)) {
       return { base, jobs: [], boot };
     }
     // Keep the existing table's device fields, battery picture and pairing
     // record. Native My Lab publishes its selection marker after the table.
-    const next = rescueBlock(app, rescue.subarray(RESCUE_CODE, RESCUE_CODE + SECTOR));
+    const next = compatibleSlot ? new Uint8Array(before) : rescueBlock(app, tableFound ? rescueTable : header);
     next.set(before.subarray(TOOL_MARKER_OFF), TOOL_MARKER_OFF);
-    if (native) next.set(updateMarker, TOOL_MARKER_OFF);
+    if (native) next.set(ascii(nativeToolMarker), TOOL_MARKER_OFF);
     const table = next.subarray(RESCUE_CODE, RESCUE_CODE + SECTOR);
     w32(table, 0x10, 0x60000000 + base);
     w32(table, 0x1fc, bootTableSum(table));
+    // If a rescue-table write was interrupted, its verified body and a
+    // partially programmed copy of the expected table identify the retry.
+    if (!tableFound && (crc32(rescue, 0, RESCUE_CODE) !== u32(table, 0x24) ||
+        rescueTable.some((byte, i) => (byte | table[i]) !== byte))) return null;
     if (native && !nativeSlotMarked) {
       if (!allFF(before, TOOL_MARKER_OFF, SECTOR)) return null;
       for (let off = 0; off < TOOL_MARKER_OFF; off += SECTOR)
@@ -968,19 +1072,116 @@ class Paradise {
       const bytes = next.subarray(off, off + SECTOR);
       if (bytes.some((byte, i) => byte !== before[off + i])) jobs.push([base + off, bytes]);
     }
-    return { base, jobs, previous: crc32(before), expected: crc32(next), boot, codeCRC: u32(table, 0x24) };
+    let backup;
+    if (ported && jobs.length) {
+      const oldBackup = await readStage('flashReadUpdateSlot', MY_LAB_TOOL_OFF, BLOCK64);
+      if (validPortToolBackup(oldBackup)) backup = { jobs: [], expected: crc32(oldBackup), previous: crc32(oldBackup) };
+      else {
+        if (!validFlashTool(rescue, RESCUE_OFF)) return null;
+        const target = portToolBackup(rescue);
+        if (oldBackup.some((byte, i) => (byte | target[i]) !== byte)) return null;
+        const jobs = [];
+        for (let off = 0; off < BLOCK64; off += SECTOR) {
+          const data = target.subarray(off, off + SECTOR);
+          if (data.some((byte, i) => byte !== oldBackup[off + i])) jobs.push([MY_LAB_TOOL_OFF + off, data]);
+        }
+        backup = { jobs, expected: crc32(target), previous: crc32(oldBackup) };
+      }
+    }
+    return { base, jobs, backup, previous: crc32(before), expected: crc32(next), boot, codeCRC: u32(table, 0x24) };
   }
   async writeFlashToolUpdate(plan, progress, cancel) {
     this.ready();
     const base = this.info.edition === 0xFE ? MY_LAB_TOOL_OFF : RESCUE_OFF;
     const last = base + (base === MY_LAB_TOOL_OFF ? TOOL_MARKER_OFF : RESCUE_CODE);
     if (!plan.jobs.length || cancel?.()) return 0;
+    const backup = plan.backup;
+    const ported = this.info.edition === MY_LAB_ON_PARADISE;
     if (this.info.readOnly || plan.base !== base ||
+        !!backup !== ported ||
         plan.jobs.some(([off, data]) => !Number.isInteger(off) || off % SECTOR || off < base ||
           off > last || data.length !== SECTOR) || await this.crc(0, SECTOR) !== plan.boot ||
         await this.crc(plan.base, BLOCK64) !== plan.previous) throw fe('checkFail', { a: hex(plan.base) });
-    return this.#writeSectorJobs(plan.jobs, progress, cancel, async () => {
+    if (backup && (backup.jobs.some(([off, data]) => !Number.isInteger(off) || off % SECTOR ||
+        off < MY_LAB_TOOL_OFF || off >= MY_LAB_TOOL_OFF + BLOCK64 || data.length !== SECTOR) ||
+        await this.crc(MY_LAB_TOOL_OFF, BLOCK64) !== backup.previous))
+      throw fe('checkFail', { a: hex(MY_LAB_TOOL_OFF) });
+    let backupChecked = false;
+    const jobs = backup ? backup.jobs.concat(plan.jobs) : plan.jobs;
+    return this.#writeSectorJobs(jobs, progress, cancel, async () => {
       if (await this.crc(plan.base, BLOCK64) !== plan.expected) throw fe('checkFail', { a: hex(plan.base) });
+    }, 0, async (off, data) => {
+      if (backup && !backupChecked && off >= RESCUE_OFF) {
+        if (await this.crc(MY_LAB_TOOL_OFF, BLOCK64) !== backup.expected)
+          throw fe('checkFail', { a: hex(MY_LAB_TOOL_OFF) });
+        backupChecked = true;
+      }
+      if (off === plan.base + RESCUE_CODE && await this.crc(plan.base, RESCUE_CODE) !== plan.codeCRC)
+        throw fe('checkFail', { a: hex(plan.base) });
+      await this.putSector(off, data);
+    });
+  }
+
+  async inspectStoredFlashTool(progress) {
+    const stored = await this.read(RESCUE_OFF, BLOCK64, progress);
+    if (allFF(stored, 0, BLOCK64)) return { state: 'missing' };
+    if (!validFlashTool(stored, RESCUE_OFF)) return { state: 'invalid' };
+    const codeCRC = u32(stored, RESCUE_CODE + 0x24);
+    const revision = flashToolRevision(stored.subarray(0, RESCUE_CODE)) ||
+      (codeCRC === 0xFF50CA83 || codeCRC === 0xC3FB3A0C ? 0x010000 : 0);
+    return { state: 'installed', revision };
+  }
+
+  async planMyLabRescueUpdate(coldHook) {
+    this.ready();
+    if (this.info.edition !== 0xFE || !this.info.copyMyLabRescue || this.info.readOnly)
+      return { blocked: 'flashRescueNeedsCurrentTool' };
+    const current = await this.read(RESCUE_OFF, BLOCK64);
+    const installedRevision = validFlashTool(current, RESCUE_OFF) ?
+      flashToolRevision(current.subarray(0, RESCUE_CODE)) : 0;
+    if (installedRevision >= this.info.revision) return { jobs: [] };
+    const slot = await this.read(MY_LAB_TOOL_OFF, BLOCK64);
+    const table = slot.subarray(RESCUE_CODE, TOOL_MARKER_OFF);
+    if (!validMyLabToolSlot(slot) || flashToolRevision(slot.subarray(0, RESCUE_CODE)) !== this.info.revision ||
+        u32(table, 0x1F8) !== 0x5A5A0033 || u32(table, 0x1FC) !== bootTableSum(table))
+      return { blocked: 'flashRescueNormalInvalid' };
+    const boot = await this.read(0, SECTOR);
+    if (!myLabPrimaryHeader(boot)) return { blocked: 'flashRescuePrimaryInvalid' };
+    if (!coldHook || coldHook.length !== SECTOR || u32(await this.read(0x2216C, 4), 0) !== 0xFF48F02D ||
+        await this.crc(0x50000, SECTOR) !== crc32(coldHook)) return { blocked: 'flashRescueColdInvalid' };
+    if (await this.crc(MY_LAB_BOOT_COPY, BLOCK64) !== MY_LAB_BOOT_CRC) return { blocked: 'flashRescueSdInvalid' };
+    const target = new Uint8Array(current);
+    target.set(slot.subarray(0, TOOL_MARKER_OFF));
+    const nextTable = target.subarray(RESCUE_CODE, TOOL_MARKER_OFF);
+    w32(nextTable, 0x10, 0x60000000 + RESCUE_OFF);
+    w32(nextTable, 0x1FC, bootTableSum(nextTable));
+    const codeCRC = u32(nextTable, 0x24);
+    const currentTable = current.subarray(RESCUE_CODE, TOOL_MARKER_OFF);
+    if (!allFF(current, 0, BLOCK64) && (hasFlashToolTable(current, RESCUE_OFF) ? !sameRescueIdentity(currentTable, nextTable) :
+        crc32(current, 0, RESCUE_CODE) !== codeCRC || currentTable.some((byte, i) => (byte | nextTable[i]) !== byte)))
+      return { blocked: 'flashRescueIdentityInvalid' };
+    const jobs = [];
+    for (let off = 0; off < TOOL_MARKER_OFF; off += SECTOR) {
+      const data = target.subarray(off, off + SECTOR);
+      if (data.some((byte, i) => byte !== current[off + i])) jobs.push([RESCUE_OFF + off, data]);
+    }
+    return { jobs, codeCRC, boot: crc32(boot), source: crc32(slot), cold: crc32(coldHook),
+      previous: crc32(current), expected: crc32(target) };
+  }
+
+  async writeMyLabRescueUpdate(plan, progress, cancel) {
+    this.ready();
+    if (!plan.jobs.length || cancel?.()) return 0;
+    if (this.info.edition !== 0xFE || !this.info.copyMyLabRescue || this.info.readOnly ||
+        await this.crc(0, SECTOR) !== plan.boot ||
+        await this.crc(0x50000, SECTOR) !== plan.cold ||
+        await this.crc(MY_LAB_TOOL_OFF, BLOCK64) !== plan.source ||
+        await this.crc(RESCUE_OFF, BLOCK64) !== plan.previous) throw fe('rescueFail');
+    return this.#writeSectorJobs(plan.jobs, progress, cancel, async () => {
+      if (await this.crc(RESCUE_OFF, BLOCK64) !== plan.expected) throw fe('rescueFail');
+    }, 0, async off => {
+      const reply = await this.link.request(COPY_MY_LAB_RESCUE_SECTOR, off, u32le(plan.codeCRC), 20000);
+      if (reply.status) throw fe('rescueFail');
     });
   }
   async planMyLabRescue(image) {
@@ -1013,8 +1214,7 @@ class Paradise {
     const rescue = image.subarray(RESCUE_OFF);
     const table = rescue.subarray(RESCUE_CODE, RESCUE_CODE + SECTOR);
     const connectedBoot = await this.read(0, SECTOR);
-    const nativeBoot = u32(boot, 8) === 0x13 && u32(boot, 0x10) === 0x60001000 &&
-      u32(boot, 0x14) === BLOCK64 && u32(boot, 0x24) === MY_LAB_BOOT_CRC;
+    const nativeBoot = myLabPrimaryHeader(boot);
     let headerMatches = boot.every((byte, i) => byte === connectedBoot[i]);
     if (!headerMatches && allFF(connectedBoot, 0, SECTOR)) {
       // The device can be running from rescue with its primary table erased.
@@ -1030,9 +1230,10 @@ class Paradise {
     }
     if (!validFlashTool(rescue, RESCUE_OFF) || u32(rescue, 0) >= 0x18020000 || u32(rescue, 4) < 2 ||
         u32(table, 8) !== 0x12 || u32(table, 0x1F8) !== 0x5A5A0033 ||
-        u32(table, 0x1FC) !== bootTableSum(table) ||
-        !myLabTag(String.fromCharCode(...rescue.subarray(8, 16)), 'SD01')) {
+        u32(table, 0x1FC) !== bootTableSum(table)) {
       warnings.push('myLabBootRiskRescue');
+    } else if (!myLabTag(String.fromCharCode(...rescue.subarray(8, 16)), 'SD01')) {
+      warnings.push('myLabBootRiskLegacyRescue');
     }
     if (menuInstalled && crc32(image, MY_LAB_BOOT_COPY, BLOCK64) !== MY_LAB_BOOT_CRC) {
       warnings.push('myLabBootRiskSd');
@@ -1097,10 +1298,20 @@ class Paradise {
   async dump(progress, cancel) {
     this.ready();
     const img = new Uint8Array(FLASH_SIZE);
+    let batchRead = this.info.batchRead && this.block === SECTOR;
     await this.reportProgress('read', 0, FLASH_SIZE, progress);
     for (let off = 0; off < FLASH_SIZE; off += BLOCK64) {
-      if (cancel && cancel()) throw fe('cancelled');
-      img.set(await this.read(off, BLOCK64), off);
+      if (cancel?.()) throw fe('cancelled');
+      let block;
+      if (batchRead) {
+        try { block = await this.link.readBatch(off); }
+        catch (e) { if (!(e instanceof TimeoutError)) throw e; }
+        batchRead = !!block;
+      }
+      // Wait for the stream to end before cancelling or sending legacy READs.
+      if (cancel?.()) throw fe('cancelled');
+      img.set(block ?? await this.read(off, BLOCK64), off);
+      if (cancel?.()) throw fe('cancelled');
       await this.reportProgress('read', off + BLOCK64, FLASH_SIZE, progress);
     }
     return img;
@@ -1208,8 +1419,21 @@ class Paradise {
         image.set(target, RESCUE_OFF);
         bootstrapRescue = !existingWritable;
       } else if (await this.crc(RESCUE_OFF, BLOCK64) !== crc32(img, RESCUE_OFF, BLOCK64)) {
-        if (!this.info.rescueBootstrap) throw new Error('The image must retain the My Lab rescue region installed on the device');
-        bootstrapRescue = true;
+        const installed = await this.read(RESCUE_OFF, BLOCK64);
+        const incoming = img.subarray(RESCUE_OFF);
+        const table = installed.subarray(RESCUE_CODE, TOOL_MARKER_OFF);
+        const incomingTable = incoming.subarray(RESCUE_CODE, TOOL_MARKER_OFF);
+        if (sameRescueIdentity(table, incomingTable) && validFlashTool(installed, RESCUE_OFF) &&
+            u32(table, 0x1FC) === bootTableSum(table) &&
+            installed.subarray(TOOL_MARKER_OFF).every((byte, i) => byte === incoming[TOOL_MARKER_OFF + i]) &&
+            myLabTag(String.fromCharCode(...installed.subarray(8, 16)), 'SD01') &&
+            flashToolRevision(installed.subarray(0, RESCUE_CODE)) >= flashToolRevision(incoming.subarray(0, RESCUE_CODE))) {
+          image = new Uint8Array(img);
+          image.set(installed, RESCUE_OFF);
+        } else {
+          if (!this.info.rescueBootstrap) throw new Error('The image must retain the My Lab rescue region installed on the device');
+          bootstrapRescue = true;
+        }
       }
       if (myLabMenuInstalled) {
         const installed = await this.read(MY_LAB_TOOL_OFF, BLOCK64);
@@ -1219,7 +1443,7 @@ class Paradise {
             throw new Error('The My Lab Flash Tool update would overwrite occupied flash');
           if (!validMyLabToolSlot(incoming) ||
               flashToolRevision(installed.subarray(0, RESCUE_CODE)) >= flashToolRevision(incoming.subarray(0, RESCUE_CODE))) {
-            image = new Uint8Array(img);
+            if (image === img) image = new Uint8Array(img);
             image.set(installed, MY_LAB_TOOL_OFF);
             keepInstalledMyLabTool = true;
           }
@@ -1298,19 +1522,37 @@ class Paradise {
       if (installBridge) {
         const incoming = image.subarray(RESCUE_OFF, RESCUE_TAB);
         const incomingRevision = flashToolRevision(incoming);
+        const supportsBackup = hasPortBackupMenu(image.subarray(0x37000, 0x37000 + u32(image, 0x14)));
         let tool = opts.portFlashTool;
         let revision = tool ? flashToolRevision(tool) : 0;
+        let preserveRescue = false;
         if (portUpdate) {
           const installed = await this.read(RESCUE_OFF, BLOCK64);
           const code = installed.subarray(0, RESCUE_CODE);
           const installedRevision = validFlashTool(installed, RESCUE_OFF) ? flashToolRevision(code) : 0;
-          if (installedRevision > incomingRevision && installedRevision >= revision) {
+          if (supportsBackup && validFlashTool(installed, RESCUE_OFF)) {
+            // Install the fallback-capable Menu first while leaving the working
+            // rescue intact. Flash Tool Update can then stage its replacement.
+            if (image === img) image = new Uint8Array(img);
+            image.set(installed.subarray(0, TOOL_MARKER_OFF), RESCUE_OFF);
+            preserveRescue = true;
+            keepInstalledPortTool = true;
+          } else if (installedRevision > incomingRevision && installedRevision >= revision) {
             tool = code;
             revision = installedRevision;
             keepInstalledPortTool = true;
           }
+          if (supportsBackup) {
+            const backup = await this.read(MY_LAB_TOOL_OFF, BLOCK64);
+            const nextBackup = image.subarray(MY_LAB_TOOL_OFF, MY_LAB_TOOL_OFF + BLOCK64);
+            if (validPortToolBackup(backup) &&
+                (allFF(nextBackup, 0, BLOCK64) || validPortToolBackup(nextBackup))) {
+              if (image === img) image = new Uint8Array(img);
+              image.set(backup, MY_LAB_TOOL_OFF);
+            }
+          }
         }
-        if (revision > incomingRevision) {
+        if (!preserveRescue && revision > incomingRevision) {
           // Keep the ROM's table fields, battery picture and backup pairing.
           if (image === img) image = new Uint8Array(img);
           image.fill(0xFF, RESCUE_OFF, RESCUE_TAB);
@@ -1340,23 +1582,16 @@ class Paradise {
       changed = await this.changed(image, progress, cancel, 0, FLASH_SIZE, 'compare', opts.fastWrite);
     const keepSaveSector = s => keepMyLabSaves && (myLabSaveSector(s) ||
       (keepPortSlotMarker && s === 0xC64000) || (keepLcdColor && s === ML.LCD_COLOR_OFFSET));
-    if (keepMyLabSaves) {
-      const saves = [...changed].filter(keepSaveSector);
-      if (saves.length) progress?.('copySaves', 0, saves.length);
-      for (const s of saves) {
-        if (cancel && cancel()) throw fe('cancelled');
-        if (image === img) image = new Uint8Array(img);
-        image.set(await this.read(s, SECTOR), s);
-        changed.delete(s);
-        kept++;
-        progress?.('copySaves', kept, saves.length);
-      }
-    }
+    let saveCopies = keepMyLabSaves ? [...changed].filter(keepSaveSector) : [];
+    for (const sector of saveCopies) changed.delete(sector);
+    kept = saveCopies.length;
+    const rebuildRescue = rescue && !myLab && !installBridge && !restoreParadise;
     let protectedSectors = [];
     if (opts.keep) {
       progress?.('keepSaves', 0, 0);
-      const k = await opts.keep(this, image, changed, moves, progress, cancel);
+      const k = await opts.keep(this, image, changed, moves, progress, cancel, { deferCopies: true, rebuildRescue });
       image = k.image; notes = k.notes; kept = k.kept;
+      saveCopies = k.saveCopies || [];
       protectedSectors = k.protectedSectors;
       for (const s of protectedSectors) changed.delete(s);
     }
@@ -1367,8 +1602,11 @@ class Paradise {
       if (!secs) throw fe('noRescueRoom');
       for (const x of secs) if (await this.crc(x, SECTOR) !== crc32(image, x, SECTOR)) changed.add(x); else changed.delete(x);
     }
-    if (rescue && !myLab && !installBridge && !restoreParadise) {   // "keep saves" can extend to the end of the flash
-      const rb = rescueBlock(opts.rescueApp, image.subarray(0, SECTOR), batFor(image));
+    if (rebuildRescue) {   // "keep saves" can extend to the end of the flash
+      const header = image.subarray(0, SECTOR), pic = batFor(image);
+      const installedToken = opts.recoveryToken && recoveryToken(await this.read(RESCUE_TOKEN_OFF, RESCUE_TOKEN_SIZE));
+      const rb = rescueBlock(opts.rescueApp, header, pic, installedToken);
+      if (!rb) throw fe('noRescueRoom');
       if (image === img) image = new Uint8Array(image);
       image.set(rb, RESCUE_OFF);
       const total = BLOCK64 / SECTOR;
@@ -1378,6 +1616,16 @@ class Paradise {
         if (await this.crc(s, SECTOR) !== crc32(image, s, SECTOR)) changed.add(s);
         else changed.delete(s);
         progress?.('checkRescue', (s - RESCUE_OFF) / SECTOR + 1, total);
+      }
+      if (opts.recoveryToken && (!opts.onlyChanged || changed.size)) {
+        const tagged = rescueBlock(opts.rescueApp, header, pic, opts.recoveryToken);
+        if (!tagged) throw fe('noRescueRoom');
+        image.set(tagged, RESCUE_OFF);
+        // Publish the job tag with the rescue code, before invalidating the primary header.
+        for (const off of [RESCUE_TAB - SECTOR, RESCUE_TAB]) {
+          if (await this.crc(off, SECTOR) === crc32(image, off, SECTOR)) changed.delete(off);
+          else changed.add(off);
+        }
       }
       progress?.('plan', 0, 0);
     }
@@ -1437,6 +1685,11 @@ class Paradise {
     } else if (total && opts.confirmWrite) {
       progress?.('confirmWrite', 0, 0);
       if (!await opts.confirmWrite(total, writePlan) || cancel?.()) return cancelled;
+    }
+    if (total && saveCopies.length) {
+      if (image === img) image = new Uint8Array(img);
+      await copySaveBlocks(this, image, saveCopies, progress, cancel);
+      if (cancel?.()) return cancelled;
     }
     progress?.('prepare', 0, 0);
     if (rescueWrites) {
@@ -1596,7 +1849,7 @@ function t18SameGrown(d, dc, n, nc) {
 }
 const NEON_HI = true;
 function keepPlan(F, E, menu, opts = {}) {
-  return async (dev, img, changed, moves, progress, cancel) => {
+  return async (dev, img, changed, moves, progress, cancel, { deferCopies, rebuildRescue } = {}) => {
     const ed = F.edition(img);
     if (!ed) throw fe('unknownEd');
     // 1.6.6: Land/Water/Sky and Tropical/Glacier are the same firmware; the edition ID page only follows the
@@ -1912,14 +2165,12 @@ function keepPlan(F, E, menu, opts = {}) {
     for (const [a, b] of t18keep) for (let s = a; s < b; s += SECTOR) prot.add(s);
     if (mine) for (const [a, b] of guestR) for (let s = a & ~0xFFF; s < b; s += SECTOR) if (mine.has(s)) prot.delete(s);
     for (const [a, b] of opts.fresh || []) for (let s = a & ~0xFFF; s < b; s += SECTOR) prot.delete(s);   // 1.6.8: imported saves
-    let kept = 0;
-    const saves = [...prot].filter(s => changed.has(s));
-    if (saves.length) progress?.('copySaves', 0, saves.length);
-    for (const s of saves) {
-      if (cancel?.()) throw fe('cancelled');
-      image.set(await dev.read(s, SECTOR), s);
-      progress?.('copySaves', ++kept, saves.length);
-    }
+    // Save conversions can change the number of sectors to write. Unchanged
+    // save layouts only need their bytes when assembling the confirmed image.
+    const defer = deferCopies && !moves && !opts.after && !importNeonItems && !(targetResidents && !sourceResidents);
+    const saves = [...prot].filter(s => changed.has(s) && !(defer && rebuildRescue && s >= RESCUE_OFF));
+    const saveCopies = defer ? saves.filter(s => s !== 0) : [];
+    await copySaveBlocks(dev, image, defer ? saves.filter(s => s === 0) : saves, progress, cancel);
     if (targetResidents && !sourceResidents || opts.after) progress?.('keepSaves', 0, 0);
     if (importNeonItems) {
       for (const s of [0xEFE000, 0xEFF000]) {
@@ -1946,7 +2197,7 @@ function keepPlan(F, E, menu, opts = {}) {
     }
     if (opts.after) { const before = image.slice(); await opts.after(image); for (let s = 0; s < image.length; s += SECTOR) { if (changed.has(s)) continue; for (let i = s; i < s + SECTOR; i++) if (image[i] !== before[i]) { changed.add(s); break; } } }
     const protectedSectors = [...prot].filter((s) => changed.has(s));
-    return { image, notes, kept, protectedSectors };
+    return { image, notes, kept: saves.length, protectedSectors, saveCopies };
   };
 }
 
@@ -1962,7 +2213,7 @@ function rxCount(io, v) {
 async function serialOpen(port, { raw = false } = {}) {
   const usb = raw ? port.getInfo?.() : null;
   const paraLink = usb?.usbVendorId === 0x303a && usb.usbProductId === 0x0002;
-  await port.open({ baudRate: BAUD, bufferSize: 1 << 16 });
+  await port.open({ baudRate: BAUD, bufferSize: raw ? 1 << 16 : 1 << 17 });
   if (paraLink) {
     // ParaLink gates its UART-to-USB direction on the CDC DTR bit.
     try { await port.setSignals({ dataTerminalReady: true }); }
@@ -2013,6 +2264,6 @@ async function serialOpen(port, { raw = false } = {}) {
   return io;
 }
 
-root.ParaLabFlash = { linkKey: LINK_KEY, rescueBlock, withRescue, batPic, batText, batFor, t18Relocate, RESCUE_OFF, PARA_RESCUE, connect, keepPlan, Link, Paradise, serialOpen, embedded, buildPdlo, crc32, sectorOrder, EDITIONS, MY_LAB_ON_PARADISE, FLASH_SIZE, BAUD, TimeoutError };
+root.ParaLabFlash = { linkKey: LINK_KEY, rescueBlock, withRescue, batPic, batText, batFor, t18Relocate, RESCUE_OFF, RESCUE_TOKEN_OFF, RESCUE_TOKEN_SIZE, recoveryToken, myLabMenuToolMarker, validMyLabToolSlot, flashToolRevision, PARA_RESCUE, connect, keepPlan, Link, Paradise, serialOpen, embedded, buildPdlo, crc32, sectorOrder, EDITIONS, MY_LAB_ON_PARADISE, FLASH_SIZE, BAUD, TimeoutError };
 if (typeof module !== 'undefined') module.exports = root.ParaLabFlash;
 })(typeof window !== 'undefined' ? window : globalThis);
