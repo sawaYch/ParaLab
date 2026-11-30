@@ -94,6 +94,9 @@ function inspect(rom) {
 function upgrade(rom) {
   const installed = inspect(rom);
   if (!installed) return rom;
+  // Importing the Special Food roster can introduce tagged sprites. Refresh
+  // the Playdate sender after the import as well as on existing patched ROMs.
+  if (Lz4.updateNeeded(rom)) rom = Lz4.refresh(rom, Lz4.embedded(rom));
   const family = familyOf(rom), profile = PROFILES[family], program = installed.page + HEADER_SIZE;
   const pool = XIP + profile.drawPool, expandPool = read16(rom, pool) !== EXPANDED_DRAW_POOL;
   check(!expandPool || (read16(rom, pool) === ORIGINAL_DRAW_POOL &&

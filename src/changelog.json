@@ -1,6 +1,26 @@
 {
   "releases": [
     {
+      "version": "0.2.192",
+      "changes": [
+        {
+          "kind": "bug",
+          "text": {
+            "en": "Special Food updates the Playdate sender when an older Jade Forest ROM still sends compressed Tama graphics that My Lab cannot display. Verified in an emulator. Hardware testing for this fix is pending.",
+            "zh-Hant": "舊版 Jade Forest ROM 若仍會傳送 My Lab 無法顯示的壓縮塔麻圖層，套用特殊食物時會一併更新 Playdate 的傳送程式。 已在模擬器驗證，這項修正仍待實機測試。",
+            "zh-Hans": "旧版 Jade Forest ROM 若仍会发送 My Lab 无法显示的压缩拓麻图层，应用特殊食物时会一并更新 Playdate 的发送程序。 已在模拟器验证，此修正仍待实机测试。",
+            "ja": "古い Jade Forest ROM が My Lab で表示できない圧縮画像を送信する場合、スペシャルフードの適用時にツーしんの送信処理を更新します。 エミュレーターで確認済みです。実機での確認は今後行います。",
+            "ko": "이전 Jade Forest ROM이 My Lab에서 표시할 수 없는 압축 타마 이미지를 보내는 경우, 스페셜 푸드를 적용할 때 플레이데이트 전송 기능도 업데이트합니다. 에뮬레이터에서 확인했으며, 이 수정 사항의 실기기 테스트는 아직 진행되지 않았습니다.",
+            "fr": "L’activation de la nourriture spéciale met à jour l’envoi des rencontres sur les anciennes ROM Jade Forest qui transmettent des images de Tama compressées que My Lab ne peut pas afficher. Correctif vérifié dans un émulateur. Le test sur console reste à faire.",
+            "de": "Beim Anwenden von Spezialspeisen wird die Übertragung für Spieltreffen aktualisiert, wenn eine ältere Jade-Forest-ROM komprimierte Tama-Grafiken sendet, die My Lab nicht anzeigen kann. Die Korrektur wurde im Emulator geprüft. Der Test auf dem Gerät steht noch aus.",
+            "es": "Al aplicar la comida especial se actualiza el envío de las citas si una ROM antigua de Jade Forest envía gráficos comprimidos de Tama que My Lab no puede mostrar. Corrección verificada en un emulador. La prueba en el dispositivo sigue pendiente.",
+            "it": "Applicando il cibo speciale si aggiorna l’invio degli incontri se una vecchia ROM di Jade Forest trasmette immagini compresse dei Tama che My Lab non può visualizzare. Correzione verificata in un emulatore. Il test sul dispositivo è ancora da eseguire.",
+            "pt": "Ao aplicar a comida especial, a transmissão dos encontros é atualizada se uma ROM antiga de Jade Forest enviar gráficos compactados de Tamas que o My Lab não consegue exibir. Correção verificada em um emulador. O teste no aparelho ainda está pendente."
+          }
+        }
+      ]
+    },
+    {
       "version": "0.2.191",
       "changes": [
         {
