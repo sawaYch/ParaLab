@@ -92,6 +92,7 @@ const MSG = {
   checkFail: 'check failed at {a}. Keep the device switched on and write again',
   rescueBusy: 'the rescue area (0xFF0000) is in use',
   rescueFail: 'the rescue start was not written correctly',
+  myLabBootConfirmation: 'The My Lab boot or recovery checks require explicit confirmation. Nothing was written.',
   noRescue: 'no rescue start: 0xFF0000 is in use',
   noRescueRoom: 'no room for the write protection (rescue start, top 64 KB of the flash). Nothing was written. Remove a program from the start device and write again',
   rescueMode: 'the last write was cut off. The device waits in the flash screen: write again',
@@ -307,6 +308,7 @@ async function loadApp(link, img, progress) {
 const PARA_RESCUE = true, RESCUE_FIRST = true, SECTOR_RETRY = true;   // SECTOR_RETRY: test16, see putSector   // test15: RESCUE_FIRST on (test13 on the device: the ROM took the second table)
 const RESCUE_OFF = 0xFF0000, RESCUE_TAB = 0xFFE000, RESCUE_CODE = 0xE000;
 const MY_LAB_TOOL_OFF = 0xFC0000, TOOL_MARKER_OFF = 0xF000;
+const MY_LAB_BOOT_COPY = 0x18D000, MY_LAB_BOOT_CRC = 0x3A4F8F7D;
 /* test23 BAT_PIC: the Paradise's "battery empty" picture in the last sector of the rescue block (0xFFF000), for the
  * emulators to show before they switch off on empty batteries: "BAT1", byte count, 16 colours (RGB565), then one byte
  * per run (colour << 4 | length - 1), 128 x 128 row by row. The sprite's number differs by edition. */
@@ -1005,6 +1007,39 @@ class Paradise {
     return { body, writeTable: differs(RESCUE_TAB), target, table };
   }
 
+  async myLabBootWarnings(image, menuInstalled) {
+    const warnings = [];
+    const boot = image.subarray(0, SECTOR);
+    const rescue = image.subarray(RESCUE_OFF);
+    const table = rescue.subarray(RESCUE_CODE, RESCUE_CODE + SECTOR);
+    const connectedBoot = await this.read(0, SECTOR);
+    const nativeBoot = u32(boot, 8) === 0x13 && u32(boot, 0x10) === 0x60001000 &&
+      u32(boot, 0x14) === BLOCK64 && u32(boot, 0x24) === MY_LAB_BOOT_CRC;
+    let headerMatches = boot.every((byte, i) => byte === connectedBoot[i]);
+    if (!headerMatches && allFF(connectedBoot, 0, SECTOR)) {
+      // The device can be running from rescue with its primary table erased.
+      // Compare the target's boot identity with the table still on the device.
+      const expected = rescueBlock(rescue.subarray(0, RESCUE_CODE), boot)
+        .subarray(RESCUE_CODE, RESCUE_CODE + SECTOR);
+      w32(expected, 0x1FC, bootTableSum(expected));
+      headerMatches = await this.crc(RESCUE_TAB, SECTOR) === crc32(expected);
+    }
+    if (!nativeBoot || !headerMatches ||
+        await this.crc(SECTOR, BLOCK64) !== crc32(image, SECTOR, BLOCK64)) {
+      warnings.push('myLabBootRiskPrimary');
+    }
+    if (!validFlashTool(rescue, RESCUE_OFF) || u32(rescue, 0) >= 0x18020000 || u32(rescue, 4) < 2 ||
+        u32(table, 8) !== 0x12 || u32(table, 0x1F8) !== 0x5A5A0033 ||
+        u32(table, 0x1FC) !== bootTableSum(table) ||
+        !myLabTag(String.fromCharCode(...rescue.subarray(8, 16)), 'SD01')) {
+      warnings.push('myLabBootRiskRescue');
+    }
+    if (menuInstalled && crc32(image, MY_LAB_BOOT_COPY, BLOCK64) !== MY_LAB_BOOT_CRC) {
+      warnings.push('myLabBootRiskSd');
+    }
+    return warnings;
+  }
+
   /** Write and verify the rescue body before publishing its load table. */
   async bootstrapMyLabRescue(image, progress, cancel, plan) {
     const { body, writeTable, target, table } = plan || await this.planMyLabRescue(image);
@@ -1144,12 +1179,12 @@ class Paradise {
     const keepMyLabSaves = (myLab || portUpdate) && opts.keepMyLabSaves;
     const canBlockWrite = opts.fastWrite && this.info.fastWrite && this.info.blockWrite &&
       !myLab && !installBridge && !restoreParadise;
-    let keepPortSlotMarker = false, keepLcdColor = false;
+    let keepPortSlotMarker = false, keepLcdColor = false, myLabMenuInstalled = false;
     let keepInstalledPortTool = false, keepInstalledMyLabTool = false;
     if (myLab) {
-      const menuInstalled = ML?.isFlashImage(img, { crc32 }) && !bridgeImage;
-      const stockWrite = !menuInstalled && opts.stockMyLabRescueApp && ML?.isMyLab(img) && u32(img, 8) === 0x13;
-      if (!menuInstalled && !stockWrite) {
+      myLabMenuInstalled = ML?.isFlashImage(img, { crc32 }) && !bridgeImage;
+      const stockWrite = !myLabMenuInstalled && opts.stockMyLabRescueApp && ML?.isMyLab(img) && u32(img, 8) === 0x13;
+      if (!myLabMenuInstalled && !stockWrite) {
         throw new Error('Choose a My Lab image with Menu and Flash Tool installed for My Lab hardware');
       }
       if (stockWrite) {
@@ -1176,7 +1211,7 @@ class Paradise {
         if (!this.info.rescueBootstrap) throw new Error('The image must retain the My Lab rescue region installed on the device');
         bootstrapRescue = true;
       }
-      if (menuInstalled) {
+      if (myLabMenuInstalled) {
         const installed = await this.read(MY_LAB_TOOL_OFF, BLOCK64);
         if (validMyLabToolSlot(installed)) {
           const incoming = img.subarray(MY_LAB_TOOL_OFF, MY_LAB_TOOL_OFF + BLOCK64);
@@ -1393,7 +1428,13 @@ class Paradise {
     const writePlan = { small: total - blocks.size * SECTORS_PER_BLOCK, large: blocks.size };
     const cancelled = { written: 0, kept, notes, image, rescue, cancelled: true };
     if (cancel?.()) return cancelled;
-    if (total && opts.confirmWrite) {
+    const bootWarnings = total && myLab ? await this.myLabBootWarnings(image, myLabMenuInstalled) : [];
+    if (cancel?.()) return cancelled;
+    if (bootWarnings.length) {
+      if (!opts.confirmMyLabBootRisk) throw fe('myLabBootConfirmation');
+      progress?.('confirmWrite', 0, 0);
+      if (await opts.confirmMyLabBootRisk(bootWarnings, total) !== true || cancel?.()) return cancelled;
+    } else if (total && opts.confirmWrite) {
       progress?.('confirmWrite', 0, 0);
       if (!await opts.confirmWrite(total, writePlan) || cancel?.()) return cancelled;
     }

@@ -1,6 +1,27 @@
 {
   "releases": [
     {
+      "version": "0.2.189",
+      "changes": [
+        {
+          "kind": "bug",
+          "text": {
+            "en": "Full My Lab UART writes check the primary boot area and Recovery support before writing. Detected risks require manual confirmation after a ten-second countdown.",
+            "zh-Hant": "巨型樂園塔麻歌子透過 UART 寫入整份 ROM 前，會檢查主開機區及救援功能。偵測到風險時，須等十秒後手動確認。",
+            "zh-Hans": "巨型乐园塔麻歌子通过 UART 写入整份 ROM 前，会检查主引导区及恢复功能。检测到风险时，须等十秒后手动确认。"
+          }
+        },
+        {
+          "kind": "bug",
+          "text": {
+            "en": "The six-field toy picker reads the correct field state for all six destinations. Neon Kids and Youngs keep their planet-specific food history icons. Shirotamas keeps the six-field scenery and no longer overwrites the scene return address.",
+            "zh-Hant": "戶外玩具選單會讀取六個目的原野各自的狀態。霓虹星球幼年及青少年角色的食物紀錄會顯示所屬星球的圖示。 修正 Shirotamas 場景切換時覆寫返回地址而當機的問題，保留六原野素材。",
+            "zh-Hans": "户外玩具菜单会读取六个目的原野各自的状态。霓虹星球幼年及青少年角色的食物记录会显示所属星球的图标。 修正 Shirotamas 场景切换时覆盖返回地址而崩溃的问题，保留六原野素材。"
+          }
+        }
+      ]
+    },
+    {
       "version": "0.2.186",
       "changes": [
         {

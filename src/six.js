@@ -233,6 +233,7 @@ const LAND_FP = [[0x11000 + 0x38AA6, '46f61811c1f20801'], [0x11000 + 0x4D316, '0
 const SCENE_LAND = 0x200;
 const LAND_SCENE = [0x853, 1437, 1443, 1440, 1446], LAND_WAGON = [1464, 1467], LAND_EGG = 180;
 const SHIRO_TABLE = 0x1009474A, SHIRO_CODE = 0x700, SHIRO_ROWS = 0x728, SHIRO_END = 0x740;
+const SHIRO_RESUME = 0x1BC;
 const SHIRO_SITES = [[0x6BB46, 1], [0x6BD8A, 1], [0x6BFEC, 1], [0x91074, 0]];
 const EGG_CUTSCENE = {
   on: () => true, bit: 0x2000, at: 0x6D8,
@@ -784,6 +785,9 @@ const CLEAN_SITES = [
   [0x2196A, '07f0b5ff', 0xFB0],
 ];
 const TOY_ENTRIES = 0xAD4, TOY_ENTRIES_END = 0xAF0, TOY_CODE = 0xB40;
+const TOY_FIELD_BIT = 0x168, TOY_FIELD_BIT_END = 0x1B0;
+const TOY_FIELD_BIT_SITES = [[0x55126, 'd4f717f9'], [0x552AE, 'd4f753f8'], [0x552D6, 'd4f73ff8']];
+const toyFieldBitHook = at => branch(XIP(at), SIX_XIP + TOY_FIELD_BIT, true);
 const TOY_SITES = [
   [0x389CE, 'eef703ff', 0], // placement scene's field list
   [0x55048, '90f93000', 1], [0x55538, '90f93000', 1],
@@ -792,14 +796,25 @@ const TOY_SITES = [
   [0x5565A, '29f0d3f8', 4], // check for toys displaced by the new placement
   [0x5568C, '3ff062fb', 5], [0x556AE, '3ff071fa', 6],
 ];
+const TOY_ARROW_SITES = [[0x8263C, '91f93010', 2], [0x8287C, '90f93000', 1]];
+function sixToyArrowUpdateNeeded(rom) {
+  if (!TOY_ARROW_SITES.every(([at, original]) => hex(rom, at, 4) === original)) return false;
+  const hooks = sixToyHooks(rom.subarray(SIX_OFF, SIX_OFF + P_DNA));
+  return !!hooks && hooks.every(([at, bytes]) => hex(rom, at, 4) === hex(bytes, 0, 4));
+}
 function sixToyUpdateNeeded(rom) {
+  if (!TOY_FIELD_BIT_SITES.every(([at, orig]) => hex(rom, at, 4) === orig) ||
+      !rom.subarray(SIX_OFF + TOY_FIELD_BIT, SIX_OFF + TOY_FIELD_BIT_END).every(byte => byte === 0))
+    return false;
+  const previous = sixToyHooks(rom.subarray(SIX_OFF, SIX_OFF + P_DNA));
+  if (previous && previous.every(([at, bytes]) => hex(rom, at, 4) === hex(bytes, 0, 4))) return true;
   return TOY_SITES.every(([at, orig]) => hex(rom, at, 4) === orig) &&
     rom.subarray(SIX_OFF + TOY_ENTRIES, SIX_OFF + TOY_ENTRIES_END).every(byte => byte === 0) &&
     rom.subarray(SIX_OFF + TOY_CODE, SIX_OFF + P_DNA).every(byte => byte === 0);
 }
-function sixToyHooks(blob) {
+function sixToyHooks(blob, sites = TOY_SITES) {
   if (!blob || blob.length < P_DNA) return null;
-  const hooks = TOY_SITES.map(([at, , entry]) => {
+  const hooks = sites.map(([at, , entry]) => {
     const fn = u32(blob, TOY_ENTRIES + 4 * entry);
     return (fn & 1) && fn >= SIX_XIP + TOY_CODE && fn < SIX_XIP + P_DNA
       ? [at, branch(XIP(at), fn & ~1, true)] : null;
@@ -817,15 +832,20 @@ function sixCleanUpdateNeeded(rom) {
 function sixFieldsUpdateNeeded(rom) {
   const info = sixInfo(rom);
   return info?.fieldMenu && info.version === SIX_VERSION && info.dna &&
-    (sixAdultUpdateNeeded(rom) || (info.kind === 'gen3' && (sixCleanUpdateNeeded(rom) || sixToyUpdateNeeded(rom))));
+    (sixAdultUpdateNeeded(rom) || (info.kind === 'gen3' &&
+      (sixCleanUpdateNeeded(rom) || sixToyUpdateNeeded(rom) || sixToyArrowUpdateNeeded(rom))));
 }
 function sixFieldsUpdate(rom, blob) {
   if (!sixFieldsUpdateNeeded(rom)) return rom;
   const adult = sixAdultUpdateNeeded(rom);
   const gen3 = sixInfo(rom).kind === 'gen3';
   const clean = gen3 && blob && blob.length > 0xFB0 && sixCleanUpdateNeeded(rom);
-  const toy = gen3 && sixToyUpdateNeeded(rom) && sixToyHooks(blob);
-  if (!adult && !clean && !toy) return rom;
+  const toy = gen3 && sixToyUpdateNeeded(rom) &&
+    blob?.subarray(TOY_FIELD_BIT, TOY_FIELD_BIT_END).some(Boolean) && sixToyHooks(blob);
+  const arrows = gen3 && (toy || sixToyArrowUpdateNeeded(rom)) &&
+    TOY_ARROW_SITES.every(([at, original]) => hex(rom, at, 4) === original) &&
+    sixToyHooks(toy ? blob : rom.subarray(SIX_OFF, SIX_OFF + P_DNA), TOY_ARROW_SITES);
+  if (!adult && !clean && !toy && !arrows) return rom;
   const out = new Uint8Array(rom);
   if (adult) out.set(bookBytes(ADULT_FIELDS_NEW), ADULT_FIELDS_AT);
   if (clean) {
@@ -835,10 +855,13 @@ function sixFieldsUpdate(rom, blob) {
     w32(out, SIX_OFF + 32, u32(out, SIX_OFF + 32) | CLEAN_FLAG | (sixInfo(rom).scene ? SCENE_LAND : 0));
   }
   if (toy) {
+    out.set(blob.subarray(TOY_FIELD_BIT, TOY_FIELD_BIT_END), SIX_OFF + TOY_FIELD_BIT);
     out.set(blob.subarray(TOY_ENTRIES, TOY_ENTRIES_END), SIX_OFF + TOY_ENTRIES);
     out.set(blob.subarray(TOY_CODE, P_DNA), SIX_OFF + TOY_CODE);
     for (const [at, patch] of toy) out.set(patch, at);
+    for (const [at] of TOY_FIELD_BIT_SITES) out.set(toyFieldBitHook(at), at);
   }
+  if (arrows) for (const [at, patch] of arrows) out.set(patch, at);
   return out;
 }
 const movPairBytes = (r, t) => concat([movEnc(r, t & 0xFFFF), movEnc(r, t >>> 16, true)]);
@@ -895,7 +918,8 @@ function sixStrip(rom) {
   }
   if (info.kind === 'gen3' && hex(out, WEATHER_SITE, 4) === hex(weatherHook(), 0, 4)) put(WEATHER_SITE, WEATHER_ORIG);
   if (info.kind === 'gen3') for (const [at, r] of SHIRO_SITES) {
-    if (hex(out, at, 4) === hex(shiroHook(at, r), 0, 4)) out.set(movPairBytes(r, SHIRO_TABLE), at);
+    if ([shiroHook(at, r), shiroHook(at, r, true)].some(hook => hex(out, at, 4) === hex(hook, 0, 4)))
+      out.set(movPairBytes(r, SHIRO_TABLE), at);
   }
   if (info.allLabGames && hex(out, DUST_LOSS_SITE, 4) === hex(dustLossHook(), 0, 4))
     out.set(movPairBytes(1, DUST_LOSS_ORIG), DUST_LOSS_SITE);
@@ -941,6 +965,8 @@ function fmInstall(out, page, K) {
 function install(out, kind, blob, alt, counts, planet, fieldMenu, games) {
   const K = KINDS[kind], f = (o) => 0x11000 + o, sites = (planet ? K.sites.concat(K.planet.sites) : K.sites).concat(...EXTRAS.filter((X) => alt[X.name]).map((X) => X.sites[kind]));
   const page = new Uint8Array(0x1000).fill(0xFF); page.set(blob.subarray(0, Math.min(blob.length, P_DNA)));
+  page.fill(0, TOY_FIELD_BIT, TOY_FIELD_BIT_END);
+  page.fill(0, SHIRO_RESUME, SHIRO_RESUME + 4);
   page.fill(0, TOY_ENTRIES, TOY_ENTRIES_END);
   page.fill(0, P_CLEAN_LIST, P_DNA);
   w32(page, 8, K.flag); w32(page, 12, FLAG_OFF);
@@ -1019,10 +1045,12 @@ function oldArcadeBackgrounds(rom, info) {
 }
 const nativeWeather = rom => hex(rom, WEATHER_SITE, 4) === WEATHER_ORIG;
 const nativeShiro = rom => SHIRO_SITES.every(([at, r]) => hex(rom, at, 8) === hex(movPairBytes(r, SHIRO_TABLE), 0, 8));
+const legacyShiro = rom => SHIRO_SITES.every(([at, r]) =>
+  hex(rom, at, 4) === hex(shiroHook(at, r, true), 0, 4) && hex(rom, at + 4, 4) === '00bf00bf');
 function sixSceneUpdateNeeded(rom) {
   const info = sixInfo(rom);
   return info?.kind === 'gen3' && info.version === SIX_VERSION &&
-    (nativeWeather(rom) || (info.scene && nativeShiro(rom)) || extraCan(rom, 'gen3', EGG_CUTSCENE));
+    (nativeWeather(rom) || legacyShiro(rom) || (info.scene && nativeShiro(rom)) || extraCan(rom, 'gen3', EGG_CUTSCENE));
 }
 function sixWeatherUpdate(rom, blob) {
   if (!nativeWeather(rom)) return rom;
@@ -1035,7 +1063,8 @@ function sixWeatherUpdate(rom, blob) {
   out.set(weatherHook(), WEATHER_SITE);
   return out;
 }
-const shiroHook = (at, r) => branch(XIP(at), SIX_XIP + SHIRO_CODE + 0x10 * r, true);
+// The r0 site is inside a leaf routine that returns through LR.
+const shiroHook = (at, r, legacy = false) => branch(XIP(at), SIX_XIP + SHIRO_CODE + 0x10 * r, legacy || r === 1);
 function sceneTable(rom) {
   const [site, , original] = KINDS.gen3.sites.find(x => x[3] === 'scene');
   const ret = (XIP(0x11000 + site) + 4) | 1;
@@ -1047,6 +1076,17 @@ function sceneTable(rom) {
   throw new Error('six-field scene table is damaged');
 }
 function sixShiroUpdate(rom, blob) {
+  const resume = blob.subarray(SHIRO_RESUME, SHIRO_RESUME + 4);
+  const expected = branch(SIX_XIP + SHIRO_RESUME, XIP(SHIRO_SITES.at(-1)[0] + 8), false);
+  if (!expected.every((byte, i) => byte === resume[i])) return rom;
+  if (legacyShiro(rom)) {
+    const out = new Uint8Array(rom);
+    const [at, r] = SHIRO_SITES.at(-1);
+    out.set(blob.subarray(SHIRO_CODE, SHIRO_ROWS), SIX_OFF + SHIRO_CODE);
+    out.set(resume, SIX_OFF + SHIRO_RESUME);
+    out.set(shiroHook(at, r), at);
+    return out;
+  }
   if (!sixInfo(rom).scene || !nativeShiro(rom)) return rom;
   const code = blob.subarray(SHIRO_CODE, SHIRO_ROWS), area = rom.subarray(SIX_OFF + SHIRO_CODE, SIX_OFF + SHIRO_END);
   if (!code.some(Boolean) || !area.every((byte, i) => byte === code[i] || byte === 0 || byte === 0xFF)) return rom;
@@ -1069,6 +1109,7 @@ function sixShiroUpdate(rom, blob) {
   if (data.length > 0xFFFF) throw new Error('composite table full');
   tabs[4] = toBytes(ix); tabs[5] = toBytes(data);
   const out = C.buildRom(ctx, new Map(), dpJoin(tabs)).rom;
+  out.set(resume, SIX_OFF + SHIRO_RESUME);
   out.set(code, SIX_OFF + SHIRO_CODE);
   out.set(toBytes(alt), SIX_OFF + SHIRO_ROWS);
   for (const [at, r] of SHIRO_SITES) {
@@ -1255,9 +1296,17 @@ function dnaStrip(out, K, info) {
   }
   const toy = sixToyHooks(page);
   if (toy && toy.every(([at, bytes]) => hex(out, at, 4) === hex(bytes, 0, 4))) {
+    const arrows = sixToyHooks(page, TOY_ARROW_SITES);
+    if (arrows?.every(([at, bytes]) => hex(out, at, 4) === hex(bytes, 0, 4))) {
+      for (const [at, original] of TOY_ARROW_SITES) out.set(bookBytes(original), at);
+    }
     for (const [at, orig] of TOY_SITES) out.set(bookBytes(orig), at);
     page.fill(0, TOY_ENTRIES, TOY_ENTRIES_END);
     page.fill(0, TOY_CODE, P_DNA);
+    if (TOY_FIELD_BIT_SITES.every(([at]) => hex(out, at, 4) === hex(toyFieldBitHook(at), 0, 4))) {
+      for (const [at, original] of TOY_FIELD_BIT_SITES) out.set(bookBytes(original), at);
+      page.fill(0, TOY_FIELD_BIT, TOY_FIELD_BIT_END);
+    }
   }
   w32(page, 32, (u32(page, 32) & ~(8 | CLEAN_FLAG)) | (info.scene ? SCENE_LAND : 0)); page.fill(0xFF, P_DNA, DNA_END);
 }

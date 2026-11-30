@@ -118,25 +118,27 @@ neon_history_cell_icon:
   push {r2,r3}
   ldr r1,=0x18000CFC          @ active character ID
   ldrh r1,[r1]
-  ldr r2,=neon_growth_header
-  ldr r3,[r2,#12]
-  add r2,r3
-  ldrh r3,[r2]
-  cmp r1,r3
-  beq 1f
-  ldrh r3,[r2,#2]
-  cmp r1,r3
+  adr r2,neon_history_species
+  movs r3,#0
+1:ldrh r12,[r2,r3,lsl #1]
+  cmp r12,r1
   beq 2f
-  ldrh r3,[r2,#4]
-  cmp r1,r3
-  bne 3f
-  adds r0,#3
-2:adds r0,#3
-1:adds r0,#18
+  adds r3,#1
+  cmp r3,#15
+  blo 1b
+  b 3f
+2:movs r1,#5
+  udiv r3,r3,r1
+  add r3,r3,r3,lsl #1
+  adds r0,#18
+  add r0,r3
 3:pop {r2,r3}
   b neon_cell_icon
 .ltorg
 .org 0x50
 neon_cell_pictures:
   .space 54
+.org 0x88
+neon_history_species:
+  .space 30
 #endif

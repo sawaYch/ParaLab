@@ -44,7 +44,8 @@ const PROFILE_STATE = ITEM_STATE - 16, PROFILE_MAGIC = 0x31505A4E; // NZP1
 // Icon and background pairs used by the original Neon Tama Files detail page.
 const PROFILE_SPRITES = [153, 191, 154, 192, 155, 193];
 const CELL_CODE = GROWTH_PAGE + 0xD00, CELL_HISTORY = CELL_CODE + 0x10;
-const CELL_TABLE = CELL_CODE + 0x50, CELL_TABLE_END = CELL_TABLE + 54;
+const CELL_TABLE = CELL_CODE + 0x50;
+const CELL_SPECIES = CELL_CODE + 0x88, CELL_SPECIES_END = CELL_SPECIES + 30;
 const CELL_LOOKUP = 0x1BE78, CELL_BASE_TABLE = 0xA3DE2, CELL_SOURCE_TABLE = 0xA5812;
 const CELL_HISTORY_CALLS = [0x4D79A, 0x95B30];
 const GROWTH_VERSION = 4;
@@ -444,6 +445,29 @@ function needsFoodCells(rom) {
     same(rom.subarray(CELL_LOOKUP, CELL_LOOKUP + 4), [0x81, 0xB0, 0x8D, 0xF8]);
 }
 
+function foodCellHistoryUpgradeNeeded(rom) {
+  return growthKind(rom) === 'gen3' &&
+    CELL_HISTORY_CALLS.every(at => same(rom.subarray(at, at + 4), growthBranch(at, CELL_HISTORY))) &&
+    rom.subarray(CELL_SPECIES, CELL_SPECIES_END).every(byte => byte === 0xFF);
+}
+
+function upgradeFoodCellHistory(rom) {
+  if (!foodCellHistoryUpgradeNeeded(rom)) return rom;
+  const header = growthHeader(rom.subarray(GROWTH_PAGE, PROFILE_STATE));
+  const config = GROWTH_PAGE + header.config;
+  const ids = Array.from({ length: 15 }, (_, i) => u16(rom, config + i * 2));
+  if (ids.includes(0) || ids.includes(0xFFFF) || new Set(ids).size !== ids.length)
+    throw new Error('Unexpected Neon food cell character list');
+  const out = new Uint8Array(rom);
+  out.set(growthBinary('gen3').subarray(CELL_CODE - GROWTH_PAGE, CELL_TABLE - GROWTH_PAGE), CELL_CODE);
+  for (let world = 0; world < 3; world++) {
+    const to = CELL_SPECIES + world * 10;
+    w16(out, to, ids[world]);
+    out.set(rom.subarray(config + 6 + world * 8, config + 14 + world * 8), to + 2);
+  }
+  return out;
+}
+
 function updateFoodCells(rom, neon) {
   if (!needsFoodCells(rom)) return rom;
   const hook = growthBranch(CELL_LOOKUP, CELL_CODE);
@@ -451,7 +475,7 @@ function updateFoodCells(rom, neon) {
   const code = growthBinary('gen3').subarray(CELL_CODE - GROWTH_PAGE, CELL_TABLE - GROWTH_PAGE);
   if (C.editionIdOf(neon) !== 8 || !code.some(Boolean) ||
       CELL_HISTORY_CALLS.some(at => !same(rom.subarray(at, at + 4), growthBranch(at, CELL_LOOKUP))) ||
-      !rom.subarray(CELL_CODE, CELL_TABLE_END).every(byte => byte === 0xFF))
+      !rom.subarray(CELL_CODE, CELL_SPECIES_END).every(byte => byte === 0xFF))
     throw new Error('Unexpected Neon food cell icon layout');
 
   const dst = C.openRom(romView(rom)), src = C.openRom(romView(neon));
@@ -468,8 +492,17 @@ function updateFoodCells(rom, neon) {
   ids.forEach((id, i) => w16(out, CELL_TABLE + 36 + 2 * i, id));
   out.set(hook, CELL_LOOKUP);
   for (const at of CELL_HISTORY_CALLS) out.set(growthBranch(at, CELL_HISTORY), at);
-  C.verifyRom(out, []);
-  return out;
+  for (const [index, id] of native.entries()) {
+    const original = C.spriteDecode(src.entries[id], 0, true);
+    const imported = C.spriteDecode(images.entries[ids[index]], 0, true);
+    if (original.cells.length !== imported.cells.length ||
+        original.cells.some((cell, i) => !same(cell, imported.cells[i])) ||
+        original.palettes?.length !== imported.palettes?.length ||
+        original.palettes?.some((palette, i) => !same(palette, imported.palettes[i])))
+      throw new Error('Neon food cell pixels changed during import');
+  }
+  C.verifyRom(out, ids);
+  return upgradeFoodCellHistory(out);
 }
 
 function itemsInstalled(rom) {
@@ -688,7 +721,9 @@ function growthBinary(kind) {
 }
 
 function growthUpdateNeeded(rom) {
-  return installed(rom) && u32(rom, GROWTH_PAGE + 4) < GROWTH_VERSION;
+  if (!installed(rom)) return false;
+  const version = u32(rom, GROWTH_PAGE + 4);
+  return version < GROWTH_VERSION || (version === GROWTH_VERSION && foodCellHistoryUpgradeNeeded(rom));
 }
 
 function installGrowthHooks(rom, kind, records) {
@@ -709,6 +744,7 @@ function installGrowthHooks(rom, kind, records) {
 
 function upgradeGrowth(rom) {
   if (!growthUpdateNeeded(rom)) return rom;
+  if (u32(rom, GROWTH_PAGE + 4) === GROWTH_VERSION) return upgradeFoodCellHistory(rom);
   const code = growthBinary(growthKind(rom)), fresh = growthHeader(code);
   const old = growthHeader(rom.subarray(GROWTH_PAGE, PROFILE_STATE));
   if (fresh?.version !== GROWTH_VERSION || !old || code.length > PROFILE_STATE - GROWTH_PAGE) {
@@ -719,7 +755,7 @@ function upgradeGrowth(rom) {
   out.set(code.subarray(0, fresh.config + GROWTH_CONFIG_SIZE), GROWTH_PAGE);
   out.set(config, GROWTH_PAGE + fresh.config);
   installGrowthHooks(out, growthKind(rom), C.charTable(C.arcFiles(rom, C.ASSET_BASE)[0]));
-  return out;
+  return upgradeFoodCellHistory(out);
 }
 
 function installGrowth(rom, rows, code) {

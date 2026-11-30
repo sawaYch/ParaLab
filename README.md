@@ -159,6 +159,8 @@ Copy the resulting `MLTUPD.BIN` to the root of the microSD card and use the stoc
 2. Install the My Lab Menu using the matching device key, then export a fresh full image.
 3. Open the exported image in Workspace and choose **Review and Write…** in Device Console. ParaLab verifies the image’s writable rescue region on-device before changing the main boot table. Images with the older read-only rescue are rejected.
 
+Before a full UART write, ParaLab compares the ROM’s primary boot area with the connected My Lab and checks the rescue program, its boot table, and the SD driver copy for Menu images. If a check detects a boot or recovery risk, ParaLab shows the cause and requires manual confirmation after a ten-second countdown.
+
 For supported My Lab v1.0.00 dumps that already have the temporary **UART** entry, installing the full Menu replaces that entry with **ParaLab** in the Computer menu and preserves the saves in the dump. These dumps can also be used as the source for the experimental Paradise port.
 
 > [!WARNING]

@@ -144,8 +144,39 @@ six_pmap:
   ldr r12,[r12]
   bx r12
 .ltorg
+.org 0x168
+@ Native toy navigation tests one of the three bits at settings+0x85.
+@ A six-field cursor uses the other bank's copy for positions 3 through 5.
+.thumb_func
+toy_field_bit:
+  cmp r0,#3
+  blo 2f
+  cmp r0,#6
+  bhs 2f
+  ldr r1,=0x18014184
+  ldr r1,[r1]
+  ldrb r1,[r1,#0x33]
+  cmp r1,#6
+  bne 2f
+  subs r0,#3
+  ldr r1,=0x18001AF3        @ Gen3 settings+0xF0B, DNA stash marker
+  ldrb r2,[r1]
+  cmp r2,#0x5A
+  bne 1f
+  ldrb r1,[r1,#0x61]        @ Gen3 stash begins at 0xF0C, followed by 96 data bytes
+  lsr r0,r1,r0
+  and r0,r0,#1
+  bx lr
+1:movs r0,#0
+  bx lr
+2:ldr r1,=0x10018359
+  bx r1
+.ltorg
 .org 0x1b0
 w_pmap:  .word 0, 0, 0xFFFFFFFF   @ original function, field byte, row per slot (bytes)
+.org 0x1bc
+shiro_resume:
+  .inst.w 0xf781bf5e          @ b.w 0x1008007C, resume the leaf routine without modifying LR
 .org 0x1c0
 w_bg:    .word 0, 0, 0            @ original table, alternative table, mode
 w_child: .word 0, 0, 0            @ original list, alternative list, stack offset of the index
@@ -212,7 +243,7 @@ six_shiro_r0:
   cbz r1,1f
   adr r0,t_shiro
 1:pop {r1}
-  bx lr
+  b shiro_resume
 .org 0x710
 .thumb_func
 six_shiro_r1:
@@ -605,10 +636,8 @@ toy_fields:
   and r2,r2,#15
   cmp r2,#4
   blo 1f
-  movw r2,#0x0100
-  strh r2,[r0]
-  movw r2,#0x0602
-  strh r2,[r0,#2]
+  ldr r2,=0x06020100
+  str r2,[r0]
   ldrb r2,[r1,#0x1EF]
   strb r2,[r0,#4]
   bx lr
@@ -617,12 +646,17 @@ toy_fields:
 
 .thumb_func
 toy_slot_r0:
-  ldr r12,=0x18014184
-  ldr r12,[r12]
-  adds r12,#3
-  cmp r0,r12
-  it hs
-  subhs r0,r0,#3
+  push {r1,r2}
+  mrs r2,apsr
+  ldr r1,=0x18014184
+  ldr r1,[r1]
+  adds r1,#3
+  subs r1,r0,r1
+  cmp r1,#2
+  it ls
+  subls r0,r0,#3
+  msr apsr_nzcvq,r2
+  pop {r1,r2}
   ldrsb r0,[r0,#0x30]
   bx lr
 
@@ -662,6 +696,8 @@ toy_in_bank:
   ldr r5,[r4,#0x38]
   cmp r5,#3
   blo 2f
+  cmp r5,#6
+  bhs 2f
   ldr r4,=0x18001AE8
   ldrb r5,[r4]
   bl dna_init

@@ -342,6 +342,14 @@ const T = {
     devDumped: 'ROM read and saved as {n}. It is now open in ROM Lab.',
     devSureFull: 'Without "Keep saves" the save on the device is replaced by the one in the ROM. Write anyway?',
     devMyLabReplace: 'Replace the save and Garden on the device with the data from the ROM?',
+    myLabBootRiskTitle: 'My Lab Boot and Recovery Warning',
+    myLabBootRiskIntro: 'This write may leave My Lab unable to start or enter Recovery. Check that you have a working ROM backup before continuing.',
+    myLabBootRiskPrimary: 'The ROM’s primary boot code could not be matched to the connected My Lab. An incompatible boot image can also prevent stock Recovery from opening.',
+    myLabBootRiskRescue: 'The ParaLab rescue program or its boot table failed validation. The backup Flash Tool may be unavailable.',
+    myLabBootRiskSd: 'The ROM’s SD driver copy failed validation. ParaLab recovery may be unable to read a microSD card.',
+    myLabBootRiskCountdown: 'You can confirm in {seconds} s.',
+    myLabBootRiskAccept: 'Write Despite the Risk',
+    fl_myLabBootConfirmation: 'The My Lab boot or recovery checks require explicit confirmation. Nothing was written.',
     carryUnknown: 'The device does not hold the loaded ROM. A program moves and its save on the device cannot be taken along. Read the ROM from the device first. Write anyway?', carryMiss: 'A program moves and its save on the device cannot be taken along. Back it up in the tab Save first. Write anyway?', devEmuLost: 'Main program on the device: {o}. In the new ROM: {n}. So the save of {o} as the main program starts anew. To keep it, back it up first under "Save". Write anyway?', devEmuNone: 'no emulator', devEmuNew: '{o} with a newly chosen firmware',
     devDone: 'Write verified. {w} sectors written{k}.', devKept: ', {k} save sectors kept',
     devSame: 'Nothing to write, the device already has this ROM.', devErr: 'Error: {e}', devCancelled: 'Cancelled.',
@@ -5467,6 +5475,7 @@ function deviceDialog(message, title = t("Confirm Device Operation"), action = t
   if (dialog.open) return Promise.resolve(false);
   const review = writeMode === 'review';
   const timedWrite = writeMode === 'timedWrite';
+  const bootRisk = writeMode === 'bootRisk';
   $('writeAutoConfirmOption').hidden = !timedWrite;
   const countdown = $('writeAutoCountdown');
   countdown.hidden = true;
@@ -5503,7 +5512,7 @@ function deviceDialog(message, title = t("Confirm Device Operation"), action = t
   const targetDevice = dv.d;
   const writeOperation = dv.writeOperation;
   const autoWriteCheck = $('writeAutoConfirm');
-  let timer;
+  let timer, riskUntil;
   const stopCountdown = () => {
     clearTimeout(timer);
     countdown.hidden = true;
@@ -5528,13 +5537,33 @@ function deviceDialog(message, title = t("Confirm Device Operation"), action = t
     };
     tick();
   };
+  const updateRiskCountdown = () => {
+    if (!dialog.open) return;
+    if (dv.d !== targetDevice || dv.cancel || dv.writeOperation !== writeOperation) {
+      dialog.close('cancel');
+      return;
+    }
+    const remaining = riskUntil - performance.now();
+    if (remaining <= 0) {
+      countdown.hidden = true;
+      accept.disabled = false;
+      return;
+    }
+    countdown.textContent = t('myLabBootRiskCountdown', {
+      seconds: new Intl.NumberFormat(locale()).format(Math.ceil(remaining / 1000)),
+    });
+    timer = setTimeout(updateRiskCountdown, remaining % 1000 || 1000);
+  };
+  if (bootRisk) accept.disabled = true;
   dialog.returnValue = '';
   return new Promise(resolve => {
     dialog.addEventListener('close', () => {
       const choice = dialog.returnValue;
-      const confirmed = checks.every(check => check.checked);
+      const riskConfirmed = !bootRisk ||
+        (performance.now() >= riskUntil && !accept.disabled && !dv.cancel && dv.writeOperation === writeOperation);
+      const confirmed = riskConfirmed && checks.every(check => check.checked);
+      if (timedWrite || bootRisk) stopCountdown();
       if (timedWrite) {
-        stopCountdown();
         autoWriteCheck.onchange = null;
       }
       accept.disabled = false;
@@ -5543,6 +5572,11 @@ function deviceDialog(message, title = t("Confirm Device Operation"), action = t
     }, { once: true });
     dialog.showModal();
     $(focusAccept ? 'deviceDialogAccept' : 'deviceDialogCancel').focus();
+    if (bootRisk) {
+      riskUntil = performance.now() + 10000;
+      countdown.hidden = false;
+      updateRiskCountdown();
+    }
     if (timedWrite) {
       autoWriteCheck.onchange = async () => {
         stopCountdown();
@@ -5556,6 +5590,13 @@ function deviceDialog(message, title = t("Confirm Device Operation"), action = t
 
 function confirmFlashOperation(message, title = t("Confirm Device Write"), action = t("Write to Device")) {
   return deviceDialog(message, title, action, false, 'write');
+}
+
+function confirmMyLabBootRisk(warnings, count) {
+  const blocks = new Intl.NumberFormat(locale()).format(count);
+  const message = [t('myLabBootRiskIntro'), ...warnings.map(warning => '• ' + t(warning)),
+    t('Write {count} flash blocks of 4 KiB each?', { count: blocks })].join('\n\n');
+  return deviceDialog(message, t('myLabBootRiskTitle'), t('myLabBootRiskAccept'), false, 'bootRisk');
 }
 
 function confirmFlashWriteCount(count, plan, autoConfirm = true) {
@@ -9471,7 +9512,7 @@ $('btnWrite').onclick = async () => {
       };
       const result = await device.write(image, {
         onlyChanged, fastWrite, keepMyLabSaves, confirmParadiseBackupReplacement,
-        chooseParadiseBackup, saveParadiseBackup, confirmWrite: confirmFlashWriteCount,
+        chooseParadiseBackup, saveParadiseBackup, confirmWrite: confirmFlashWriteCount, confirmMyLabBootRisk,
         stockMyLabRescueApp: plan.stockMyLabWrite ? MLM.flashToolBinary(false) : null,
         portFlashTool: plan.paradiseImage ? MLM.flashToolBinary(true) : null,
       }, devProg, () => dv.cancel);
@@ -9671,7 +9712,7 @@ async function rescueCheck(signal) {
 $('btnResume').onclick = () => devWriteTask(async () => {
   if (!dv.stash) return;
   const r = await dv.d.write(dv.stash, { onlyChanged: true, keep: null, rescueApp: FL.embedded(),
-    confirmWrite: (count, plan) => confirmFlashWriteCount(count, plan, false) }, devProg, () => dv.cancel);
+    confirmWrite: (count, plan) => confirmFlashWriteCount(count, plan, false), confirmMyLabBootRisk }, devProg, () => dv.cancel);
   if (r.cancelled) { devRender(t('devCancelled')); return; }
   await stashDel(); dv.rescue = false; dv.stash = null; $('rescueResume').hidden = true;
   dv.restartReason = 'rom';
