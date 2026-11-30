@@ -34,6 +34,7 @@ const F_RING = 0x80, F_NO_SHORTCUT = 0x2000; // persisted opt-out; the A+C menu 
 const F_BOOK6 = 256; // native Tama File has the three additional regions
 const F_BOOK_SKY = 0x10000; // Jade Forest's separate Sky Tama File
 const F_NEON_TRAVEL = 0x20000, F_SINGLE_SLOT_TOYS = 0x40000;
+const F_EGG_HUNT = 0x80000;
 const F_APPS = 512;  // ordinary launcher menu without legacy Paradise save tools
 const F_NEON_TAMA = 0x800;
 const F_NEON_EDIT = 1024;
@@ -227,6 +228,49 @@ function singleSlotToysPatch(rom, stub, profile, restore = false, probe = false)
 function singleSlotToysSupport(rom, menu) {
   return singleSlotToysPatch(rom, menu?.stubOff ?? 0, edition(rom)?.profile.name,
     !!(menu?.flags & F_SINGLE_SLOT_TOYS), true);
+}
+// The hunt reads the time bucket once, then reads the found flags three
+// times while counting and building candidates. Its later writes stay native.
+const HUNT_OPTIONS = 0x270, HUNT_SAVE = 0xFD0, HUNT_MARK = 0xA9;
+const HUNT_LABELS = 'HUNT AT NIGHT ON\0HUNT AT NIGHT OFF\0REPEAT HUNT ON\0REPEAT HUNT OFF\0';
+const HUNT_PROFILES = {
+  gen1: [0x3AE8C, 0x0EFA8, [0x3B034, 0x3B20E, 0x3B234], [0x9960, 0x9B61, 0x9A61]],
+  jade: [0x3CE3C, 0x0F0B4, [0x3CFE8, 0x3D1BE, 0x3D1E6], [0x9960, 0x9B61, 0x9A61]],
+  gen3: [0x4223A, 0x10C18, [0x42410, 0x42642, 0x4266A], [0x9976, 0x9B77, 0x9A77]],
+  neon: [0x42A4C, 0x11B24, [0x42B76, 0x42CFA, 0x42D22], [0x9978, 0x9B79, 0x9A79]],
+};
+function eggHuntPatch(rom, stub, profile, restore = false) {
+  const spec = HUNT_PROFILES[profile];
+  if (!spec) return false;
+  const [time, clock, reads, loads] = spec;
+  const readRegs = [0, 2, 1], shifts = [0x40C8, 0x40DA, 0x40D1];
+  const sites = [time, ...reads].map(off => XIP_DEC + off);
+  const at = stub + HUNT_OPTIONS;
+  const originals = [linkedBranch(xip(sites[0]), 0x10000000 + clock),
+    ...loads.map((word, i) => word | (shifts[i] << 16))];
+  const branches = sites.map((site, i) => linkedBranch(xip(site), xip(at + 16 * i)));
+  if (sites.some((site, i) => u32(rom, site) !== (restore ? branches[i] : originals[i]) ||
+      u16(rom, site + 4) !== [0xF88D, 0x07C0, 0xF002, 0xF001][i])) return false;
+
+  const helper = new Uint8Array(0x48 + HUNT_LABELS.length);
+  const emit = (off, code) => code.forEach((word, i) => w16(helper, off + 2 * i, word));
+  // At night the hunt sees a valid time bucket. When off, tail-call the native classifier.
+  emit(0, [0x490F, 0x7809, 0x2900 | HUNT_MARK, 0xD101, 0x2000, 0x4770, 0x490D, 0x4708]);
+  loads.forEach((load, i) => {
+    const off = 16 * (i + 1);
+    const scratch = (load >> 8) & 7; // This register gets reloaded from the stack below.
+    // Repeat mode treats previously found entries as available for this round.
+    emit(off, [0x4800 | (scratch << 8) | ((0x40 - off - 4) >> 2),
+      0x7840 | (scratch << 3) | scratch, 0x2800 | (scratch << 8) | HUNT_MARK,
+      0xBF08, 0x2000 | (readRegs[i] << 8), load, shifts[i], 0x4770]);
+  });
+  w32(helper, 0x40, CARE_PROFILES[profile].settings + HUNT_SAVE);
+  w32(helper, 0x44, (0x10000000 + clock) | 1);
+  for (let i = 0; i < HUNT_LABELS.length; i++) helper[0x48 + i] = HUNT_LABELS.charCodeAt(i);
+  if (restore ? !helper.every((byte, i) => rom[at + i] === byte) : !isFF(rom, at, helper.length)) return false;
+  if (!restore) rom.set(helper, at);
+  sites.forEach((site, i) => w32(rom, site, restore ? originals[i] : branches[i]));
+  return true;
 }
 const CARE_B64 = '__FELD_CARE_B64__';
 function careOptions(rom, menu) {
@@ -1300,6 +1344,8 @@ function feldStrip(rom, emb, E) {
     throw new Error('Single-slot outdoor toys patch does not match this ROM');
   if ((f.flags & F_NEON_TRAVEL) && !neonTravelPatch(out, f.stubOff, true))
     throw new Error('Neon Planets travel hook does not match this ROM');
+  if ((f.flags & F_EGG_HUNT) && !eggHuntPatch(out, f.stubOff, edition(out)?.profile.name, true))
+    throw new Error('Egg hunt patch does not match this ROM');
   const tab = E.sceneTable(out);
   launchRestore(out, f.stubOff);   // start device: scene handlers back, trampolines gone (before the menu area is erased)
   const prev = f.stubOff === STUB_OFF ? E.installedOrigs(out, tab) : [0, 1, 2, 3].map((k) => u32(out, f.stubOff + 0x94 + 4 * k));
@@ -1670,6 +1716,11 @@ function feldApply(rom, opts, saved, emb, E, placeCatalogAfterAssets = false) {
   }
   if (neonEdit && !launch && !opts.clean && neonTravelPatch(out, stubOff)) {
     w32(out, prog + ci + 36, u32(out, prog + ci + 36) | F_NEON_TRAVEL);
+    w32(out, prog + ci + 492, P.tama);
+  }
+  if (!launch && !opts.clean && (!P.ring || neonEdit) && (u32(payload, ci + 36) & F_EGG_HUNT) &&
+      eggHuntPatch(out, stubOff, P.name)) {
+    w32(out, prog + ci + 36, u32(out, prog + ci + 36) | F_EGG_HUNT);
     w32(out, prog + ci + 492, P.tama);
   }
   // The compiler can place this string at any byte offset after the version tag.

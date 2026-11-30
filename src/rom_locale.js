@@ -5,7 +5,7 @@
 
 const core = root.ParaLabCore || (typeof require === 'function' && require('./core.js'));
 const items = root.ParaLabItems || (typeof require === 'function' && require('./lab_items.js'));
-const nodeZh = typeof require === 'function' ? require('./zh_converter.js') : null;
+const nodeZh = typeof require === 'function' ? require('./translation/zh_converter.js') : null;
 const neon = root.ParaLabNeonTransplant ||
   (typeof require === 'function' && require('../device/rom-patches/experimental-neon/transplant.js'));
 

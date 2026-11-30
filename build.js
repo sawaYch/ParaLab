@@ -41,7 +41,7 @@ html = html.replace(/__DEVICE_ART_([a-z-]+)__/g, (_, model) => {
 });
 const translationLicenses = ['LICENSE-zh-patcher-MIT.txt', 'LICENSE-OpenCC-Apache-2.0.txt', 'OFL-Cubic11.txt', 'OFL-FusionPixel.txt'];
 html = html.replace('__ZH_LICENSES__', () => translationLicenses.map(file => {
-  const notice = fs.readFileSync(path.join(__dirname, 'third_party/zh_js', file), 'utf8');
+  const notice = fs.readFileSync(path.join(__dirname, 'src/translation', file), 'utf8');
   return '<pre>' + notice.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;') + '</pre>';
 }).join(''));
 const core = fs.readFileSync(__dirname + '/src/core.js', 'utf8');
@@ -166,10 +166,10 @@ function combineSources(files) {
   return files.map(file => fs.readFileSync(path.join(__dirname, file), 'utf8')).join('\n');
 }
 featureScript('textConversion', '__ZH_CONVERTER__', combineSources([
-  'third_party/zh_js/opencc_data.js', 'src/zh_converter.js',
+  'src/translation/opencc_data.js', 'src/translation/zh_converter.js',
 ]));
 featureScript('translationFonts', '__ZH_FONTS__', combineSources([
-  'third_party/zh_js/glyphs_cubic11.js', 'third_party/zh_js/glyphs_fusion12.js',
+  'src/translation/glyphs_cubic11.js', 'src/translation/glyphs_fusion12.js',
 ]));
 featureScript('myLabMenu', '__MYLAB_MENU__', myLabMenu);
 const { arcFiles, arcBuild } = require('./src/core.js');

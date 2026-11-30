@@ -4,8 +4,8 @@
  * the browser. Port of the MIT-licensed tamagotchi-paradise-zh-patcher core (text, glyphs,
  * archives, checksums and the My Lab Settings > Language patch).
  *
- * Data: third_party/zh_js/opencc_data.js (OpenCC, Apache-2.0) and the glyph packs in
- * third_party/zh_js/glyphs_*.js (SIL OFL 1.1). Load them before this file in the browser;
+ * Data: src/translation/opencc_data.js (OpenCC, Apache-2.0) and the glyph packs in
+ * src/translation/glyphs_*.js (SIL OFL 1.1). Load them before this file in the browser;
  * Node loads them on demand.
  *
  *   ParaLabZh.inspect(rom)                       -> what was found, needsConversion
@@ -22,11 +22,11 @@ function zhData() {
   let D = root.ParaLabZhData;
   if ((!D || !D.opencc || !D.glyphs || !D.glyphs.cubic11 || !D.glyphs.fusion12) && typeof require === 'function') {
     for (const f of ['opencc_data', 'glyphs_cubic11', 'glyphs_fusion12']) {
-      try { require('../third_party/zh_js/' + f + '.js'); } catch (e) { /* reported below */ }
+      try { require('./' + f + '.js'); } catch (e) { /* reported below */ }
     }
     D = root.ParaLabZhData;
   }
-  if (!D || !D.opencc) throw new Error('Chinese conversion data is not loaded (third_party/zh_js/opencc_data.js)');
+  if (!D || !D.opencc) throw new Error('Chinese conversion data is not loaded (src/translation/opencc_data.js)');
   return D;
 }
 function fromBase64(s) {
@@ -526,7 +526,7 @@ function rawPack(name) {
   if (!packCache.has(name)) {
     const D = zhData();
     const b64 = D.glyphs && D.glyphs[name];
-    if (!b64) throw new Error('glyph data ' + name + ' is not loaded (third_party/zh_js/glyphs_*.js)');
+    if (!b64) throw new Error('glyph data ' + name + ' is not loaded (src/translation/glyphs_*.js)');
     packCache.set(name, parseGlyphPack(fromBase64(b64)));
   }
   return packCache.get(name);

@@ -193,6 +193,7 @@ The filename uses the device clock, for example `ML0-YYYYMMDD-HHMMSS-00.sav`. Th
 | --- | --- |
 | [`src/`](src/) | Browser interface and ROM modules |
 | [`src/mylab/`](src/mylab/) | My Lab Menu installer and screen adaptations |
+| [`src/translation/`](src/translation/) | Chinese ROM conversion, dictionaries, and glyphs |
 | [`device/menu/`](device/menu/) | On-device ParaLab Menu |
 | [`device/flash-tool/`](device/flash-tool/) | Flash Tool and UART entry |
 | [`device/rom-patches/`](device/rom-patches/) | Paradise field and My Lab helper code |
@@ -207,7 +208,7 @@ After editing firmware sources, rebuild the on-device binaries before running `n
 | --- | --- |
 | ROM workspace, on-device menu, and Flash Tool | [Paramix Studio by mameise](https://github.com/mameise/Paramix-Studio) and its contributors |
 | Traditional Chinese ROM conversion | [tamagotchi-paradise-zh-patcher by sawaYch](https://github.com/sawaYch/tamagotchi-paradise-zh-patcher) and [x43x61x69’s My Lab fork](https://github.com/x43x61x69/tamagotchi-paradise-zh-patcher) |
-| Translation dictionaries and glyphs | OpenCC dictionaries, Cubic 11, and Fusion Pixel. See the [included license notices](third_party/zh_js/). |
+| Translation dictionaries and glyphs | OpenCC dictionaries, Cubic 11, and Fusion Pixel. See the [included license notices](src/translation/). |
 
 ParaLab is maintained by **x43x61x69** and licensed under [GPL-3.0-or-later](LICENSE). The settings code also carries an [MIT notice](licenses/paradise-zh-patcher-MIT.txt).
 

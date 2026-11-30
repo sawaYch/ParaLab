@@ -77,6 +77,10 @@ static const char menu_font_tag[]="PLFONT3";
 #define AWAKE_SAVE 0xFC0u
 #define F_NEON_TRAVEL 0x20000u
 #define F_SINGLE_SLOT_TOYS 0x40000u
+#define F_EGG_HUNT 0x80000u
+#define HUNT_SAVE 0xFD0u
+#define HUNT_ON 0xA9u
+#define F_GAMEPLAY (F_NEON_TRAVEL|F_SINGLE_SLOT_TOYS|F_EGG_HUNT)
 #define TOY_MODE_SAVE 0xFCCu
 #define TOY_MODE_ON 0xD3u
 #define NEON_TRAVEL_SAVE 0xFC4u
@@ -155,7 +159,7 @@ __attribute__((section(".plcfg"), used))
 #define CFG_VER 12
 #define CFG_TAIL , 0, 0, 0, 0x3256534Eu, {{0,0},{0,0}}
 volatile CFG_QUAL Cfg g_cfg = { FELD_MAGIC, CFG_VER, 0x830000u, 0x58000u, 3, 0xD4A000u, 0x1000000u, 0xD49000u, 0xB0000u,
-  F_FIELDS|F_BAG, 0x70169E2Cu, 1, 4, 3, {1,2,3,0}, {"LAND","WATER","SKY",""},
+  F_FIELDS|F_BAG|F_EGG_HUNT, 0x70169E2Cu, 1, 4, 3, {1,2,3,0}, {"LAND","WATER","SKY",""},
   {0x5647u, 0x2BDFu, 0x7E9Fu, 0xFD45u},
   {{8,0x11,0},{16,0xc0,0},{17,0xa8,0},{168,1,0},{576,0x3f,0},{577,0x1f,0},{1856,1,0}},
   {{{4,0x0c,0},{170,2,0},{439,0,0}}, {{4,4,0},{170,1,0},{439,1,0}}, {{4,4,0},{170,1,0},{439,2,0}}},
@@ -2424,29 +2428,29 @@ static const struct tama_switch tama_switches[]={
   {0xF40u,AWAKE_SAVE,AWAKE_ON,10,20},
   {0xF9Cu,NEON_TRAVEL_SAVE,NEON_TRAVEL_ON,17,0},
   {0xE80u,TOY_MODE_SAVE,TOY_MODE_ON,15,31},
+  {0x2B8u,HUNT_SAVE,HUNT_ON,17,0},
+  {0x2DBu,HUNT_SAVE+1u,HUNT_ON,15,0},
 };
-static __attribute__((noinline)) void tama_menu(void){
+static const char gameplay_label[]="GAMEPLAY";
+static __attribute__((noinline)) void tama_menu(int gameplay){
   if(set_check_msg()) return;
-  if(!t_layout()){ message("TAMA SAVE FORMAT","NOT SUPPORTED",""); return; }
-  u32 edit_rows=tama_ok()?(care_layout()?5u:4u):0u;
+  if(!gameplay && !t_layout()){ message("TAMA SAVE FORMAT","NOT SUPPORTED",""); return; }
+  u32 edit_rows=!gameplay && tama_ok()?(care_layout()?5u:4u):0u;
 #ifndef FELD_CLEAN
   if(edit_rows && nfields() && resident_layout()) edit_rows=6u;
 #endif
-  const struct tama_switch *switches[3];
+  const struct tama_switch *switches[4];
   u32 count=0;
-  if(g_cfg.flags & F_KEEP_AWAKE) switches[count++]=tama_switches;
-  if(g_cfg.flags & F_NEON_TRAVEL) switches[count++]=tama_switches+1;
-  if(g_cfg.flags & F_SINGLE_SLOT_TOYS) switches[count++]=tama_switches+2;
+  u32 enabled=gameplay?(g_cfg.flags>>16&6u):(g_cfg.flags>>15&1u);
+  if(gameplay && (g_cfg.flags & F_EGG_HUNT)) enabled|=24u;
+  for(u32 i=0;i<5u;i++) if(enabled & (1u<<i)) switches[count++]=tama_switches+i;
   u32 n=edit_rows+count;
   u32 sel=0;
   int height=n>=7u?14:17;
   for(;;){
-    rect(0,0,FELD_SCREEN_W,FELD_SCREEN_H,BG); menu_title(1,"TAMA");
-    /* Leave two full seven-pixel lines per row, even with all switches installed. */
-    u32 first=sel>=7u?sel-6u:0u;
-    u32 end=n<7u?n:7u+first;
-    for(u32 i=first;i<end;i++){
-      int y=13+(int)(i-first)*height;
+    rect(0,0,FELD_SCREEN_W,FELD_SCREEN_H,BG); menu_title(1,gameplay?gameplay_label:"TAMA");
+    for(u32 i=0;i<n;i++){
+      int y=13+(int)i*height;
       if(i==sel) rect(0,y,128,y+height,RGB(60,60,110));
       if(i>=edit_rows){
         const struct tama_switch *sw=switches[i-edit_rows];
@@ -2832,11 +2836,12 @@ static void main_menu(void){
   lab_main_menu();
 #else
   int fields = (g_cfg.flags & F_FIELDS) && g_cur>=0 && g_cfg.nfields>=2u;
-  u32 kinds[8], n=0;
+  u32 kinds[9], n=0;
   if(fields || (g_cfg.flags & F_NEON_SAVES)) kinds[n++]=0;
   if(g_cfg.flags & F_BAG) kinds[n++]=1;
   if(g_cfg.flags & (F_BAG|F_NEON_EDIT)) kinds[n++]=2;
-  if(tama_ok() || (g_cfg.flags & (F_KEEP_AWAKE|F_NEON_TRAVEL|F_SINGLE_SLOT_TOYS))) kinds[n++]=4;
+  if(tama_ok() || (g_cfg.flags & F_KEEP_AWAKE)) kinds[n++]=4;
+  if(g_cfg.flags & F_GAMEPLAY) kinds[n++]=8;
   if(tama_ok() || progress_neon_start() || (g_cfg.flags & F_NEON_EDIT)) kinds[n++]=7;
   if(g_napp) kinds[n++]=3;
   u32 sel = g_napp ? n-1u : 0u;       /* keep the installed program selected */
@@ -2865,6 +2870,7 @@ static void main_menu(void){
         case 4: { int k=cat_find(t_id()); if(ok && k>=0 && fl(g_cfg.cat_off+8u+28u*(u32)k+2u)[0]==2u) chr_name((u32)k,st); else if(ok) utoa_(t_id(),st); else { st[0]='-'; st[1]=0; }
                   main_entry(y,i==sel,"TAMA",st,RGB(120,220,120),GREY); } break;
         case 7: main_entry(y,i==sel,"PROGRESS","LEVEL / FILES / TASK",PROGRESS_COLOR,GREY); break;
+        case 8: main_entry(y,i==sel,gameplay_label,"",GREEN,GREY); break;
         case 5: main_entry(y,i==sel,"FLASH TOOL","PC FLASH",ORANGE,GREY); break;
         case 6: main_entry(y,i==sel,"ABOUT",PARALAB_VERSION,ABOUT_COLOR,GREY); break;
         default: main_entry(y,i==sel,g_napp>1u ? "PROGRAMS" : g_appnm[0],g_napp>1u ? "CHOOSE" : "START",ORANGE,GREY); break;
@@ -2883,7 +2889,7 @@ static void main_menu(void){
       }
       if(k==K_BACK) leave();
       if(k==K_OK){
-        switch(kinds[sel]){ case 0: if(g_cfg.flags & F_NEON_SAVES) neon_saves_menu(); else if(saves_mode()) saves_menu(0,0); else field_menu(0,0); break; case 1: items_menu(); break; case 2: points_menu(); break; case 4: tama_menu(); break; case 7: game_progress_menu(); break; case 5: flash_tool_menu(); break; case 6: about_menu(); break;
+        switch(kinds[sel]){ case 0: if(g_cfg.flags & F_NEON_SAVES) neon_saves_menu(); else if(saves_mode()) saves_menu(0,0); else field_menu(0,0); break; case 1: items_menu(); break; case 2: points_menu(); break; case 4: case 8: tama_menu(kinds[sel]==8); break; case 7: game_progress_menu(); break; case 5: flash_tool_menu(); break; case 6: about_menu(); break;
           default: if(g_napp>1u) apps_menu(0); else start_app_i(0);
         }
         break;
@@ -2993,7 +2999,7 @@ static void run(void){
     while(!g_napp) message("NO PROGRAMS","IN THIS ROM","");
     apps_menu(1);
   }
-  if((g_cfg.flags & (F_BAG|F_TAMA|F_KEEP_AWAKE|F_SINGLE_SLOT_TOYS)) || progress_neon_start()) main_menu();
+  if((g_cfg.flags & (F_BAG|F_TAMA|F_KEEP_AWAKE|F_GAMEPLAY)) || progress_neon_start()) main_menu();
   if(fields){ if(saves_mode()) saves_menu(1,1); else field_menu(1,1); }
   if(g_napp>1u) apps_menu(1);
   if(g_napp) start_app_i(0);
