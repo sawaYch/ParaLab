@@ -15,10 +15,13 @@ fit_draw:
  mov r4,r0
  ldr r1,=0x18001708
  ldrh r1,[r1]
+ cmp r1,#0x5c              // researcher level
+ beq language
  cmp r1,#0x46
  blo unchanged
  cmp r1,#0x50
  bhi unchanged
+language:
  ldr r0,=0x180006ea
  ldrh r0,[r0]
  ubfx r0,r0,#9,#4
@@ -31,6 +34,18 @@ fit_draw:
  add.w r3,r2,r0,lsl #4
  ldr r3,[r3,#20]
  add r2,r3
+ cmp r1,#0x5c
+ bne dialogue
+ // The level screen also shows a different message for later promotions.
+ // Apply card spacing only to the matching string.
+ movw r3,#672
+ ldrh.w r3,[r2,r3,lsl #1]
+ add.w r3,r2,r3,lsl #1
+ ldr r6,[r4]
+ cmp r3,r6
+ beq researcher_card
+ b unchanged
+dialogue:
  adr.w r5,tracking_rows
 again:
  ldrb r3,[r5]
@@ -44,6 +59,7 @@ again:
  cmp r3,r6
  bne advance
  add.w r3,r5,#4
+tracking:
  ldrsb r3,[r3,r0]
  cbz r3,unchanged
  ldrh r6,[r4,#32]
@@ -55,6 +71,9 @@ again:
 advance:
  adds r5,#14
  b again
+researcher_card:
+ adr.w r3,card_tracking
+ b tracking
 unchanged:
  mov r0,r4
  pop {r4,r5,r6,lr}
@@ -64,6 +83,9 @@ native_draw:
  b.w resume_draw
 .ltorg
 .balign 2
+card_tracking:
+ .byte -2,-2,0,-1,0,-1,-2,0,0
+ .balign 2
 // Row format: scene, padding, native table index, signed tracking for JP,
 // EN, FR, DE, PT, ES, IT, ZH and KO, then alignment. Zero keeps the
 // existing spacing. Layouts cap the longest centered pages at eight lines.

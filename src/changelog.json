@@ -1,6 +1,26 @@
 {
   "releases": [
     {
+      "version": "0.2.191",
+      "changes": [
+        {
+          "kind": "bug",
+          "text": {
+            "en": "Fit the researcher’s card award message to the Paradise screen when Screen Correction is enabled in My Lab on Paradise.",
+            "zh-Hant": "My Lab on Paradise 開啟「畫面修正」後，領取研究員卡片的提示會完整顯示在 Paradise 螢幕上。",
+            "zh-Hans": "My Lab on Paradise 开启「画面修正」后，领取研究员卡片的提示会完整显示在 Paradise 屏幕上。",
+            "ja": "My Lab on Paradise で画面補正を有効にすると、研究員カードを受け取ったときのメッセージが画面内に収まるようになりました。",
+            "ko": "My Lab on Paradise에서 화면 보정을 켜면 연구원 카드를 받았을 때 안내 문구가 화면 안에 모두 표시됩니다.",
+            "fr": "Dans My Lab on Paradise, le message de remise de la carte de chercheur s’affiche en entier lorsque la correction d’écran est activée.",
+            "de": "In My Lab on Paradise wird die Meldung zur erhaltenen Forscherkarte bei aktivierter Bildschirmkorrektur vollständig angezeigt.",
+            "es": "En My Lab on Paradise, el mensaje de entrega del carné de investigador se muestra completo al activar la corrección de pantalla.",
+            "it": "In My Lab on Paradise, il messaggio di consegna della tessera da ricercatore viene visualizzato per intero quando è attiva la correzione dello schermo.",
+            "pt": "Em My Lab on Paradise, a mensagem de recebimento do cartão de pesquisador aparece por inteiro quando a correção de tela está ativada."
+          }
+        }
+      ]
+    },
+    {
       "version": "0.2.190",
       "changes": [
         {

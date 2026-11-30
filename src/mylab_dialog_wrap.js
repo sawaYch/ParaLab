@@ -89,14 +89,18 @@ function applyChinese(rom, enabled) {
 const DRAW_SECTOR = 0x1E3000, DRAW_HOOK = 0x15089C;
 const drawMarker = hex('444c47414c4c3031'); // DLGALL01
 const drawStock = hex('80b598b0'), drawHook = hex('92f0c0bb');
+const DRAW_CODE = DRAW_SECTOR + 32;
+const LEGACY_DRAW_SIZE = 251, LEGACY_DRAW_CRC = 0x015F1C34;
+// Assembled from feld/src/mylab_paradise/dialog_draw.S.
 const drawCode = hex(
-  '70b504461a49098846292ad3502928d818480088c0f343200138082821d8164a536b1a4402eb' +
-  '00135b691a440ff24c052b78b3b18b4212d16b8832f8133002eb43032668b3420ad105f10403' +
-  '1b5643b1268c2384204600f007f8268470bd0e35e6e72046bde8704080b598b06df708bc0817' +
-  '0018ea0600180010216046003e02000000000000fe000000470047020000ff00ff00fe000000' +
-  '4800670200fefefefefffe00ff004e007502fe0000ffff00000000004f007d02fefffefefffe' +
-  'fe00fe004f007f02ff00000000000000fe004f008002fe00ffffffffff00fe004f008102ff00' +
-  '000000000000ff0050008102ff00000000000000ff0000');
+  '70b50446234909885c2903d0462939d3502937d820480088c0f343200138082830d81e4a536b' +
+  '1a4402eb00135b691a445c2909d140f2a02332f8133002eb43032668b3421bd01de00ff25e05' +
+  '2b78cbb18b4212d16b8832f8133002eb43032668b3420ad105f104031b565bb1268c23842046' +
+  '00f00af8268470bd0e35e6e70ff22003f1e72046bde8704080b598b06df7f7bb000008170018' +
+  'ea06001800102160fefe00ff00fffe00000046003e02000000000000fe000000470047020000' +
+  'ff00ff00fe0000004800670200fefefefefffe00ff004e007502fe0000ffff00000000004f00' +
+  '7d02fefffefefffefe00fe004f007f02ff00000000000000fe004f008002fe00ffffffffff00' +
+  'fe004f008102ff00000000000000ff0050008102ff00000000000000ff0000');
 // Indexed within the native word stream. Positive positions turn a space
 // into a break, negative positions join two lines with a native space.
 const latinBreaks = [
@@ -109,13 +113,18 @@ const latinBreaks = [
   [5, 629, 1242278201, 6, 35, -38, 41, -50, 53],
   [6, 629, 3426449800, 15, 48, -55, 61],
 ];
-function has(rom) { return hasChinese(rom) && same(rom, DRAW_SECTOR, drawMarker); }
+function has(rom) {
+  return hasChinese(rom) && same(rom, DRAW_SECTOR, drawMarker) && same(rom, DRAW_CODE, drawCode);
+}
 function enabled(rom) { return hasChinese(rom) || same(rom, DRAW_SECTOR, drawMarker); }
 function apply(rom, on) {
   const installed = same(rom, DRAW_SECTOR, drawMarker);
-  if (installed === on) return applyChinese(rom, on);
+  if (!installed && !on) return applyChinese(rom, false);
+  const current = installed && same(rom, DRAW_CODE, drawCode);
+  const legacy = installed && !current &&
+    C.crc32(rom.subarray(DRAW_CODE, DRAW_CODE + LEGACY_DRAW_SIZE)) === LEGACY_DRAW_CRC;
   if (rom.length !== 0x1000000 || !same(rom, DRAW_HOOK, installed ? drawHook : drawStock) ||
-      (installed ? !same(rom, DRAW_SECTOR + 32, drawCode) :
+      (installed ? !(current || legacy) :
         rom.subarray(DRAW_SECTOR, DRAW_SECTOR + 4096).some(b => b !== 255)))
     throw new Error('Unexpected My Lab localized dialogue renderer');
   const dv = new DataView(rom.buffer, rom.byteOffset, rom.byteLength);
@@ -123,6 +132,13 @@ function apply(rom, on) {
   let mask = installed ? dv.getUint16(DRAW_SECTOR + 8, true) : 0;
   if (installed && dv.getUint16(DRAW_SECTOR + 10, true) !== (mask ^ 0xffff))
     throw new Error('Invalid My Lab localized dialogue list');
+  if (installed && on) {
+    if (legacy && rom.subarray(DRAW_CODE + LEGACY_DRAW_SIZE, DRAW_CODE + drawCode.length).some(b => b !== 255))
+      throw new Error('No space for My Lab researcher card text correction');
+    applyChinese(rom, true);
+    if (legacy) rom.set(drawCode, DRAW_CODE);
+    return rom;
+  }
   let strings, checksumDelta = 0;
   latinBreaks.forEach(([language, id, checksum, ...positions], index) => {
     if (installed && !(mask & (1 << index))) return;
@@ -152,10 +168,10 @@ function apply(rom, on) {
     rom.set(drawMarker, DRAW_SECTOR);
     dv.setUint16(DRAW_SECTOR + 8, mask, true);
     dv.setUint16(DRAW_SECTOR + 10, mask ^ 0xffff, true);
-    rom.set(drawCode, DRAW_SECTOR + 32);
+    rom.set(drawCode, DRAW_CODE);
   } else {
     rom.fill(255, DRAW_SECTOR, DRAW_SECTOR + 12);
-    rom.fill(255, DRAW_SECTOR + 32, DRAW_SECTOR + 32 + drawCode.length);
+    rom.fill(255, DRAW_CODE, DRAW_CODE + (legacy ? LEGACY_DRAW_SIZE : drawCode.length));
   }
   return rom;
 }
