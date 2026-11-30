@@ -180,7 +180,7 @@
   "keepAwakePatch": "Tenere sveglio il Tamagotchi",
   "keepAwakePatchHelp": "Aggiunge l’interruttore AWAKE al menu del Tamagotchi sul dispositivo. Nei nuovi salvataggi è disattivato. Attivarlo influisce sulla crescita.",
   "singleSlotToysPatch": "Giocattoli da esterno su un solo spazio",
-  "singleSlotToysPatchHelp": "Aggiunge al menu TAMA del dispositivo l’opzione 1-SLOT TOYS, disattivata per impostazione predefinita. Attivarla può cambiare il modo in cui i Tamagotchi giocano con i giocattoli. Per esempio, su una ruota panoramica collocata in un solo spazio può salire un solo Tamagotchi. Riposiziona i giocattoli già presenti per applicare la nuova impostazione.",
+  "singleSlotToysPatchHelp": "Aggiunge al menu GAMEPLAY del dispositivo l’opzione 1-SLOT TOYS, disattivata per impostazione predefinita. Attivarla può cambiare il modo in cui i Tamagotchi giocano con i giocattoli. Per esempio, su una ruota panoramica collocata in un solo spazio può salire un solo Tamagotchi. Riposiziona i giocattoli già presenti per applicare la nuova impostazione.",
   "myLabMenuTitle": "Menu",
   "myLabStock": "{editionMyLab} originale",
   "myLabComputer": "Computer → ParaLab",

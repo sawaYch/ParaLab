@@ -1,21 +1,21 @@
 {
   "releases": [
     {
-      "version": "0.2.195",
+      "version": "0.2.198",
       "changes": [
         {
           "kind": "feature",
           "text": {
-            "en": "The on-device TAMA menu has separate switches to allow Egg Hunt at night and repeat it after the daily limit.",
-            "zh-Hant": "裝置的 TAMA 選單新增兩個獨立開關，可在夜間尋蛋，以及達到每日上限後繼續尋蛋。",
-            "zh-Hans": "设备的 TAMA 菜单新增两个独立开关，可在夜间寻蛋，以及达到每日上限后继续寻蛋。",
-            "ja": "本体の TAMA メニューに、夜間のたまご探しと、1 日の上限に達した後のたまご探しを個別に許可するスイッチを追加しました。",
-            "ko": "기기의 TAMA 메뉴에 야간 알 찾기와 하루 제한에 도달한 뒤의 알 찾기를 각각 허용하는 스위치를 추가했습니다.",
-            "fr": "Le menu TAMA de la console propose deux réglages distincts pour autoriser la chasse aux œufs la nuit et la poursuivre après la limite quotidienne.",
-            "de": "Das TAMA-Menü des Geräts bietet zwei Schalter für die Eiersuche bei Nacht und für weitere Suchen nach Erreichen des Tageslimits.",
-            "es": "El menú TAMA del dispositivo incluye dos opciones independientes para buscar huevos de noche y seguir buscando tras alcanzar el límite diario.",
-            "it": "Il menu TAMA del dispositivo include due opzioni indipendenti per la caccia alle uova di notte e per continuare dopo il limite giornaliero.",
-            "pt": "O menu TAMA do dispositivo tem duas opções independentes para buscar ovos à noite e continuar após atingir o limite diário."
+            "en": "The on-device GAMEPLAY menu groups planet travel and outdoor toy rules with separate switches for nighttime Egg Hunt and repeat hunts after the daily limit.",
+            "zh-Hant": "裝置新增 GAMEPLAY 選單，集中星球旅行、戶外玩具規則，以及夜間尋蛋和解除每日尋蛋上限的獨立開關。",
+            "zh-Hans": "设备新增 GAMEPLAY 菜单，集中星球旅行、户外玩具规则，以及夜间寻蛋和解除每日寻蛋上限的独立开关。",
+            "ja": "本体に GAMEPLAY メニューを追加しました。惑星間の移動と屋外のおもちゃの設定に加え、夜間のたまご探しと 1 日の上限を解除する設定を個別に切り替えられます。",
+            "ko": "기기에 GAMEPLAY 메뉴를 추가했습니다. 행성 이동과 야외 장난감 규칙을 설정하고, 야간 알 찾기와 하루 제한 해제를 각각 켤 수 있습니다.",
+            "fr": "Le menu GAMEPLAY de la console regroupe les règles de voyage entre planètes et des jouets d’extérieur, ainsi que deux réglages distincts pour la chasse aux œufs de nuit et après la limite quotidienne.",
+            "de": "Das GAMEPLAY-Menü des Geräts bündelt die Regeln für Planetenreisen und Außenspielzeug sowie separate Schalter für die Eiersuche bei Nacht und nach Erreichen des Tageslimits.",
+            "es": "El menú GAMEPLAY del dispositivo reúne las reglas de los viajes entre planetas y los juguetes de exterior, además de opciones independientes para buscar huevos de noche y tras alcanzar el límite diario.",
+            "it": "Il menu GAMEPLAY del dispositivo riunisce le regole per i viaggi tra pianeti e i giocattoli da esterno, con due opzioni separate per la caccia alle uova di notte e dopo il limite giornaliero.",
+            "pt": "O menu GAMEPLAY do dispositivo reúne as regras de viagens entre planetas e brinquedos ao ar livre, além de opções independentes para buscar ovos à noite e após o limite diário."
           }
         }
       ]

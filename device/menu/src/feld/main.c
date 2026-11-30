@@ -1775,7 +1775,7 @@ static void list_draw(const char *title, u32 n, u32 sel, u32 top, int (*row)(u32
 }
 
 /* Circular navigation, including accelerated wheel steps. */
-static u32 wrap_step(u32 v, int step, u32 lo, u32 hi){
+static __attribute__((noinline)) u32 wrap_step(u32 v, int step, u32 lo, u32 hi){
   int n=(int)(hi-lo+1u), x=(int)(v-lo)+step%n;
   return lo+(u32)((x%n+n)%n);
 }
@@ -2811,7 +2811,7 @@ static void about_menu(void){
 /* ---------------------------------------------------------------- Main menu */
 #include "neon_saves.h"
 
-static void game_progress_menu(void){
+static __attribute__((noinline)) void game_progress_menu(void){
 #ifndef FELD_CLEAN
   if(g_cfg.flags & F_NEON_EDIT){ neon_progress_menu(); return; }
 #endif
@@ -2836,13 +2836,14 @@ static void main_menu(void){
   lab_main_menu();
 #else
   int fields = (g_cfg.flags & F_FIELDS) && g_cur>=0 && g_cfg.nfields>=2u;
+  int can_edit_tama = tama_ok();
   u32 kinds[9], n=0;
   if(fields || (g_cfg.flags & F_NEON_SAVES)) kinds[n++]=0;
   if(g_cfg.flags & F_BAG) kinds[n++]=1;
   if(g_cfg.flags & (F_BAG|F_NEON_EDIT)) kinds[n++]=2;
-  if(tama_ok() || (g_cfg.flags & F_KEEP_AWAKE)) kinds[n++]=4;
+  if(can_edit_tama || (g_cfg.flags & F_KEEP_AWAKE)) kinds[n++]=4;
   if(g_cfg.flags & F_GAMEPLAY) kinds[n++]=8;
-  if(tama_ok() || progress_neon_start() || (g_cfg.flags & F_NEON_EDIT)) kinds[n++]=7;
+  if(can_edit_tama || progress_neon_start() || (g_cfg.flags & F_NEON_EDIT)) kinds[n++]=7;
   if(g_napp) kinds[n++]=3;
   u32 sel = g_napp ? n-1u : 0u;       /* keep the installed program selected */
   if(!(g_cfg.flags & F_LAUNCH)) kinds[n++]=5;
@@ -2870,7 +2871,7 @@ static void main_menu(void){
         case 4: { int k=cat_find(t_id()); if(ok && k>=0 && fl(g_cfg.cat_off+8u+28u*(u32)k+2u)[0]==2u) chr_name((u32)k,st); else if(ok) utoa_(t_id(),st); else { st[0]='-'; st[1]=0; }
                   main_entry(y,i==sel,"TAMA",st,RGB(120,220,120),GREY); } break;
         case 7: main_entry(y,i==sel,"PROGRESS","LEVEL / FILES / TASK",PROGRESS_COLOR,GREY); break;
-        case 8: main_entry(y,i==sel,gameplay_label,"",GREEN,GREY); break;
+        case 8: main_entry(y,i==sel,gameplay_label,"",RGB(120,220,120),GREY); break;
         case 5: main_entry(y,i==sel,"FLASH TOOL","PC FLASH",ORANGE,GREY); break;
         case 6: main_entry(y,i==sel,"ABOUT",PARALAB_VERSION,ABOUT_COLOR,GREY); break;
         default: main_entry(y,i==sel,g_napp>1u ? "PROGRAMS" : g_appnm[0],g_napp>1u ? "CHOOSE" : "START",ORANGE,GREY); break;

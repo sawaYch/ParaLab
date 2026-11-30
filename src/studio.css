@@ -1124,6 +1124,7 @@ body:has(#saveEditor:not([hidden]) #editSaveDocument:not([hidden])) .toast {
 }
 
 #guideSearch { display:block; width:100%; box-sizing:border-box; margin:0 0 1rem; padding:.7rem 1rem; }
+#helpBox > .guide-reference:not([hidden]) ~ #guideSearch { margin-block-start:16px; }
 #guideTasks { margin-bottom:16px; }
 .task-guide { border-top:1px solid var(--line); padding:.65rem 0; }
 .task-guide summary { cursor:pointer; font-weight:700; padding:.35rem 0; }

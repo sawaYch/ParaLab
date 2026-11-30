@@ -98,7 +98,7 @@ const T = {
     keepAwakePatch: 'Keep the Tamagotchi awake',
     keepAwakePatchHelp: 'Adds an AWAKE switch to the on-device Tamagotchi menu. It starts off for new saves. Turning it on affects growth.',
     singleSlotToysPatch: 'Single-slot outdoor toys',
-    singleSlotToysPatchHelp: 'Adds a 1-SLOT TOYS switch to the TAMA menu on the device, off by default. Enabling it can change how Tamagotchi characters use toys. For example, a Ferris Wheel placed in one slot can seat only one Tamagotchi. Reposition existing toys to apply the new setting.',
+    singleSlotToysPatchHelp: 'Adds a 1-SLOT TOYS switch to the GAMEPLAY menu on the device, off by default. Enabling it can change how Tamagotchi characters use toys. For example, a Ferris Wheel placed in one slot can seat only one Tamagotchi. Reposition existing toys to apply the new setting.',
     fl_slotMigration: 'Keep Saves could not verify the contents of slot {f}. Nothing was written.',
     mmHint2: 'Wait for the connection to finish.',
     fl_slotLayout: 'Keep Saves cannot map slot {f} to a unique slot in the new ROM. Nothing was written.',
