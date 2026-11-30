@@ -102,7 +102,7 @@ function payloadBytes(version) {
     const base64 = version === 2 ? '__RESIDENT_BANK_JADE_HELPER__' : '__RESIDENT_BANK_HELPER__';
     const file = 'helper' + (version === 2 ? '-jade' : '') + '.bin';
     const payload = base64.startsWith('__') && typeof require !== 'undefined'
-      ? new Uint8Array(require('node:fs').readFileSync(require('node:path').join(__dirname, '../six/resident-banks', file)))
+      ? new Uint8Array(require('node:fs').readFileSync(require('node:path').join(__dirname, '../device/rom-patches/resident-banks', file)))
       : Uint8Array.from(atob(base64), c => c.charCodeAt(0));
     payloads.set(version, payload);
   }

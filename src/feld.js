@@ -262,7 +262,7 @@ function careInstall(rom, stub, profile, options, bookOverlap) {
   if (!careSiteMatches(rom, tick) || (options & CARE_FUEL_PATCH && !careSiteMatches(rom, fuel)))
     throw new Error('Optional care patches do not match this firmware');
   const bytes = CARE_B64.startsWith('__')
-    ? (typeof require === 'undefined' ? null : require('node:fs').readFileSync(__dirname + '/../feld/paradise-care.bin'))
+    ? (typeof require === 'undefined' ? null : require('node:fs').readFileSync(__dirname + '/../device/menu/paradise-care.bin'))
     : b64(CARE_B64);
   const at = stub + CARE_OFFSET;
   if (!bytes || u32(bytes, CARE_RECORD) !== CARE_MAGIC || u32(bytes, 0x58) !== CARE_STORAGE_MAGIC ||
@@ -766,7 +766,7 @@ function slotPlace(out, f, i, s, used) {
 
 // ---------------------------------------------------------------- one stored save as pages (1.6.8)
 /* The menu packs every page with LZSS: flag byte for 8 entries (bit = reference), reference = 2 bytes
- * ((distance-1)<<4 | (length-3)), length field 15: one more byte added to 18 (up to 273). Same as feld/main.c. */
+ * ((distance-1)<<4 | (length-3)), length field 15: one more byte added to 18 (up to 273). Same as device/menu/main.c. */
 function lzUnpack(inp, n) {
   const out = new Uint8Array(0x1000); let i = 0, o = 0;
   while (o < 0x1000) {
@@ -1151,7 +1151,7 @@ function charCatalog(d, P, withPreview = false) {
   let ctx; try { ctx = C.openRom(d); } catch (e) { return []; }
   const tt = textTabelle(d), out = [], previews = withPreview ? characterPreviewData(d, C, ctx) : new Map();
   const nt = root.ParaLabNeonTransplant || (typeof require !== 'undefined'
-    ? require('../six/experimental-neon/transplant.js') : null);
+    ? require('../device/rom-patches/experimental-neon/transplant.js') : null);
   const imported = nt?.installed(d);
   const gen3Book = P.name === 'gen3' && imported;
   for (const c of C.charTable(ctx.files[0])) {
@@ -1400,9 +1400,9 @@ function feldApply(rom, opts, saved, emb, E, placeCatalogAfterAssets = false) {
   if (S) S.inspect(out); // validate existing Language helpers even when the shortcut is disabled
   const shortcutPage = H && opts.paralabShortcut !== false && !opts.launch && !opts.clean ? H.planPage(out) : null;
   if (shortcutPage !== null) out.set(S.prepareLabel(out).rom);
-  const legacyLz = root.ParaLabLegacyLz4 || (typeof require !== 'undefined' ? require('../six/experimental-lz4/patch.js') : null);
+  const legacyLz = root.ParaLabLegacyLz4 || (typeof require !== 'undefined' ? require('../device/rom-patches/experimental-lz4/patch.js') : null);
   const lz4Page = legacyLz?.isInstalled(out) ? legacyLz.helperPage : CODE_END;
-  const neonGrowth = root.ParaLabNeonTransplant || (typeof require !== 'undefined' ? require('../six/experimental-neon/transplant.js') : null);
+  const neonGrowth = root.ParaLabNeonTransplant || (typeof require !== 'undefined' ? require('../device/rom-patches/experimental-neon/transplant.js') : null);
   const neonGrowthPage = neonGrowth && (neonGrowth.installed(out) || neonGrowth.itemsInstalled(out)) ? neonGrowth.growthPage : CODE_END;
   const lab = root.ParaLabLabRelease || (typeof require !== 'undefined' ? require('./lab_release') : null);
   const specialFood = root.ParaLabSpecialFood?.inspect(out);
@@ -1676,7 +1676,7 @@ function feldApply(rom, opts, saved, emb, E, placeCatalogAfterAssets = false) {
   const fontVersion = new TextDecoder().decode(f).match(/(?:PLFONT|PMXFONT)([123])\x00/)?.[1];
   if (fontVersion) {
     const font = MENU_FONT_B64.startsWith('__') && typeof require !== 'undefined'
-      ? Uint8Array.from(require('node:fs').readFileSync(__dirname + '/../feld/src/feld/font.h', 'utf8').match(/0x[0-9a-f]{2}/gi), hex => Number(hex))
+      ? Uint8Array.from(require('node:fs').readFileSync(__dirname + '/../device/menu/src/feld/font.h', 'utf8').match(/0x[0-9a-f]{2}/gi), hex => Number(hex))
       : b64(MENU_FONT_B64);
     const at = stubOff + (fontVersion === '3' ? 0x9C8 : fontVersion === '2' ? 0x9D0 : 0x900);
     if (font.length !== 386 || !isFF(out, at, font.length))
@@ -1684,7 +1684,7 @@ function feldApply(rom, opts, saved, emb, E, placeCatalogAfterAssets = false) {
     out.set(font, at);
     if (fontVersion !== '1') {
       const title = MENU_TITLE_B64.startsWith('__') && typeof require !== 'undefined'
-        ? Uint8Array.from(require('node:fs').readFileSync(__dirname + '/../feld/src/feld/title_rows.h', 'utf8')
+        ? Uint8Array.from(require('node:fs').readFileSync(__dirname + '/../device/menu/src/feld/title_rows.h', 'utf8')
             .match(/0x[0-9a-f]{2}/gi), Number)
         : b64(MENU_TITLE_B64);
       if (title.length !== 182) throw new Error('Invalid Menu title font');

@@ -4,13 +4,13 @@ const fs = require('fs');
 const path = require('node:path');
 const { createHash } = require('node:crypto');
 const v = fs.readFileSync(__dirname + '/VERSION', 'utf8').trim();
-const menuVersion = fs.readFileSync(path.join(__dirname, 'feld/VERSION'), 'utf8').trim();
+const menuVersion = fs.readFileSync(path.join(__dirname, 'device/menu/VERSION'), 'utf8').trim();
 const menuBuildTag = Buffer.alloc(32);
 menuBuildTag.write('PLBLD:' + v);
-const flashVersionSource = fs.readFileSync(path.join(__dirname, 'flash/src/version.h'), 'utf8');
+const flashVersionSource = fs.readFileSync(path.join(__dirname, 'device/flash-tool/src/version.h'), 'utf8');
 const flashRevision = Number(flashVersionSource.match(/^#define FLASH_TOOL_REVISION (0x[0-9a-fA-F]+)u$/m)?.[1]);
 if (!Number.isInteger(flashRevision) || flashRevision <= 0 || flashRevision > 0xFFFFFF)
-  throw new Error('Invalid Flash Tool version in flash/src/version.h');
+  throw new Error('Invalid Flash Tool version in device/flash-tool/src/version.h');
 const flashVersionTag = Buffer.alloc(12);
 flashVersionTag.write('PLMLVER1');
 flashVersionTag.writeUInt32LE(flashRevision, 8);
@@ -21,14 +21,14 @@ function menuBinary(file) {
     throw new Error(file + ' does not match VERSION; rebuild the menu binary');
   const payload = binary.subarray(0, -32);
   if (!payload.includes(Buffer.from('PLVER:' + menuVersion + '\0')))
-    throw new Error(file + ' does not match feld/VERSION; rebuild the menu binary');
+    throw new Error(file + ' does not match device/menu/VERSION; rebuild the menu binary');
   return payload;
 }
 
 function flashBinary(file) {
   const binary = fs.readFileSync(path.join(__dirname, file));
   if (!binary.includes(flashVersionTag))
-    throw new Error(file + ' does not match flash/src/version.h; rebuild the Flash Tool');
+    throw new Error(file + ' does not match device/flash-tool/src/version.h; rebuild the Flash Tool');
   return binary;
 }
 const brandIcon = fs.readFileSync(path.join(__dirname, 'src/paralab-icon.svg'), 'utf8').trim();
@@ -49,32 +49,32 @@ const labItems = fs.readFileSync(__dirname + '/src/lab_items.js', 'utf8');
 const settings = fs.readFileSync(__dirname + '/src/settings.js', 'utf8');
 const homeMenu = fs.readFileSync(__dirname + '/src/home_menu.js', 'utf8');
 const myLab = fs.readFileSync(__dirname + '/src/mylab.js', 'utf8');
-const myLabScreenScripts = ['mylab_grid_fit.js', 'mylab_item_fit.js', 'mylab_games_fit.js',
-  'mylab_bubble_fit.js', 'mylab_puzzle_fit.js', 'mylab_egg_fit.js', 'mylab_text_fit.js', 'mylab_card_fit.js',
-  'mylab_panel_fit.js', 'mylab_generator_fit.js', 'mylab_page_hints.js',
-  'mylab_simulation_fit.js', 'mylab_food_fit.js', 'mylab_lab_pan.js',
-  'mylab_letter_wrap.js', 'mylab_craft_wrap.js', 'mylab_record_badge.js', 'mylab_dialog_wrap.js',
-  'mylab_tutorial_fit.js', 'mylab_screen_support.js'];
-let myLabMenu = [...myLabScreenScripts, 'mylab_menu.js']
-  .map(name => fs.readFileSync(path.join(__dirname, 'src', name), 'utf8')).join('\n');
+const myLabScreenScripts = ['grid_fit.js', 'item_fit.js', 'games_fit.js',
+  'bubble_fit.js', 'puzzle_fit.js', 'egg_fit.js', 'text_fit.js', 'card_fit.js',
+  'panel_fit.js', 'generator_fit.js', 'page_hints.js',
+  'simulation_fit.js', 'food_fit.js', 'lab_pan.js',
+  'letter_wrap.js', 'craft_wrap.js', 'record_badge.js', 'dialog_wrap.js',
+  'tutorial_fit.js', 'screen_support.js'];
+let myLabMenu = [...myLabScreenScripts, 'menu.js']
+  .map(name => fs.readFileSync(path.join(__dirname, 'src/mylab', name), 'utf8')).join('\n');
 myLabMenu = myLabMenu.replace('__MYLAB_KEY_SEARCH_WASM_B64__', fs.readFileSync(path.join(__dirname, 'src/key_search.wasm')).toString('base64'));
 for (const [name, file] of Object.entries({
-  MENU: 'feld/feld-mylab.bin', HOOK: 'feld/feld-mylab-hook.bin',
-  STUB: 'feld/stub_feld_tpl.bin', FLASH: 'flash/flashapp-mylab.bin',
-  UART_ENTRY: 'feld/my-lab-uart-entry.bin', UART_WRITE_APP: 'flash/flashapp-mylab-bootstrap.bin',
-  SETTINGS_LAYOUT: 'feld/my-lab-settings-layout.bin',
-  PARADISE_MENU: 'feld/feld-mylab-paradise.bin', PARADISE_HOOK: 'feld/feld-mylab-paradise-hook.bin',
-  PARADISE_FLASH: 'flash/flashapp-mylab-paradise.bin', PARADISE_GAME: 'feld/my-lab-paradise-game.bin',
+  MENU: 'device/menu/feld-mylab.bin', HOOK: 'device/menu/feld-mylab-hook.bin',
+  STUB: 'device/menu/stub_feld_tpl.bin', FLASH: 'device/flash-tool/flashapp-mylab.bin',
+  UART_ENTRY: 'device/menu/my-lab-uart-entry.bin', UART_WRITE_APP: 'device/flash-tool/flashapp-mylab-bootstrap.bin',
+  SETTINGS_LAYOUT: 'device/menu/my-lab-settings-layout.bin',
+  PARADISE_MENU: 'device/menu/feld-mylab-paradise.bin', PARADISE_HOOK: 'device/menu/feld-mylab-paradise-hook.bin',
+  PARADISE_FLASH: 'device/flash-tool/flashapp-mylab-paradise.bin', PARADISE_GAME: 'device/menu/my-lab-paradise-game.bin',
 })) {
   const binary = (name === 'MENU' || name.endsWith('_MENU')) ? menuBinary(file) :
-    file.startsWith('flash/') ? flashBinary(file) : fs.readFileSync(path.join(__dirname, file));
+    file.startsWith('device/flash-tool/') ? flashBinary(file) : fs.readFileSync(path.join(__dirname, file));
   myLabMenu = myLabMenu.replaceAll('__MYLAB_' + name + '_B64__', binary.toString('base64'));
 }
 const labRelease = fs.readFileSync(__dirname + '/src/lab_release.js', 'utf8')
-  .replace("'__LAB_RELEASE_HELPER__'", () => fs.readFileSync(__dirname + '/six/my-lab/helper.json', 'utf8').trim());
+  .replace("'__LAB_RELEASE_HELPER__'", () => fs.readFileSync(__dirname + '/device/rom-patches/my-lab/helper.json', 'utf8').trim());
 const specialFood = fs.readFileSync(__dirname + '/src/special_food.js', 'utf8')
-  .replace("'__SPECIAL_FOOD_HELPER__'", () => fs.readFileSync(__dirname + '/six/special-food/helper.json', 'utf8').trim())
-  .replace("'__SPECIAL_FOOD_RELEASE__'", () => fs.readFileSync(__dirname + '/six/my-lab/helper.json', 'utf8').trim());
+  .replace("'__SPECIAL_FOOD_HELPER__'", () => fs.readFileSync(__dirname + '/device/rom-patches/special-food/helper.json', 'utf8').trim())
+  .replace("'__SPECIAL_FOOD_RELEASE__'", () => fs.readFileSync(__dirname + '/device/rom-patches/my-lab/helper.json', 'utf8').trim());
 const args = process.argv.slice(2);
 const web = args.includes('--web');
 const analyticsCard = `<section class="analytics-card" id="analyticsCard" aria-labelledby="analyticsTitle" hidden>
@@ -173,7 +173,7 @@ featureScript('translationFonts', '__ZH_FONTS__', combineSources([
 ]));
 featureScript('myLabMenu', '__MYLAB_MENU__', myLabMenu);
 const { arcFiles, arcBuild } = require('./src/core.js');
-const foodDirectory = path.join(__dirname, 'six/special-food');
+const foodDirectory = path.join(__dirname, 'device/rom-patches/special-food');
 const foodTemplate = fs.readFileSync(path.join(foodDirectory, 'food-item.ARC'));
 const [foodData, foodArt] = arcFiles(foodTemplate, 0);
 const foodArchives = { 8: foodTemplate.toString('base64') };
@@ -237,31 +237,31 @@ const emu = fs.readFileSync(__dirname + '/src/emu.js', 'utf8');
 // Field switch: program and stub template
 let feld = fs.readFileSync(__dirname + '/src/feld.js', 'utf8');
 {
-  const d = (f) => fs.readFileSync(__dirname + '/feld/' + f).toString('base64');
-  for (const f of ['feld.bin', 'stub_feld_tpl.bin']) if (!fs.existsSync(__dirname + '/feld/' + f)) throw new Error('feld/' + f + ' is missing');
-  feld = feld.replace('__FELD_B64__', menuBinary('feld/feld.bin').toString('base64'))
+  const d = (f) => fs.readFileSync(__dirname + '/device/menu/' + f).toString('base64');
+  for (const f of ['feld.bin', 'stub_feld_tpl.bin']) if (!fs.existsSync(__dirname + '/device/menu/' + f)) throw new Error('device/menu/' + f + ' is missing');
+  feld = feld.replace('__FELD_B64__', menuBinary('device/menu/feld.bin').toString('base64'))
     .replace('__FELD_STUB_B64__', d('stub_feld_tpl.bin'))
-    .replace('__FELD_FONT_B64__', Buffer.from(fs.readFileSync(__dirname + '/feld/src/feld/font.h', 'utf8')
+    .replace('__FELD_FONT_B64__', Buffer.from(fs.readFileSync(__dirname + '/device/menu/src/feld/font.h', 'utf8')
       .match(/0x[0-9a-f]{2}/gi).map(Number)).toString('base64'))
-    .replace('__FELD_TITLE_B64__', Buffer.from(fs.readFileSync(__dirname + '/feld/src/feld/title_rows.h', 'utf8')
+    .replace('__FELD_TITLE_B64__', Buffer.from(fs.readFileSync(__dirname + '/device/menu/src/feld/title_rows.h', 'utf8')
       .match(/0x[0-9a-f]{2}/gi).map(Number)).toString('base64'))
     .replace('__FELD_CARE_B64__', d('paradise-care.bin'));
-  feld = feld.replace('__FELDC_B64__', menuBinary('feld/feldc.bin').toString('base64'));
+  feld = feld.replace('__FELDC_B64__', menuBinary('device/menu/feldc.bin').toString('base64'));
 }
-// Six fields: helper page (source in six/src)
+// Six fields: helper page (source in device/rom-patches/src)
 let six = fs.readFileSync(__dirname + '/src/six.js', 'utf8');
 {
-  const binary = (name) => fs.readFileSync(__dirname + '/six/' + name + '.bin').toString('base64');
+  const binary = (name) => fs.readFileSync(__dirname + '/device/rom-patches/' + name + '.bin').toString('base64');
   six = six.replace('__SIX_B64__', binary('six')).replace('__BOOK_B64__', binary('book'))
     .replace('__BOOK_GEN1_B64__', binary('book-gen1')).replace('__BOOK_JADE_B64__', binary('book-jade'));
 }
 if (six.includes('</script')) throw new Error('script end tag inside source');
-const lz4 = fs.readFileSync(__dirname + '/six/experimental-lz4/patch.js', 'utf8')
-  .replace("'__LEGACY_LZ4_B64__'", JSON.stringify(fs.readFileSync(__dirname + '/six/experimental-lz4/helper.bin').toString('base64')))
-  .replace("'__LEGACY_LZ4_GEN1_B64__'", JSON.stringify(fs.readFileSync(__dirname + '/six/experimental-lz4/helper-gen1.bin').toString('base64')))
-  .replace("'__LEGACY_LZ4_JADE_B64__'", JSON.stringify(fs.readFileSync(__dirname + '/six/experimental-lz4/helper-jade.bin').toString('base64')));
-const growth = (suffix = '') => fs.readFileSync(__dirname + '/six/experimental-neon/growth' + suffix + '.bin').toString('base64');
-const neon = fs.readFileSync(__dirname + '/six/experimental-neon/transplant.js', 'utf8')
+const lz4 = fs.readFileSync(__dirname + '/device/rom-patches/experimental-lz4/patch.js', 'utf8')
+  .replace("'__LEGACY_LZ4_B64__'", JSON.stringify(fs.readFileSync(__dirname + '/device/rom-patches/experimental-lz4/helper.bin').toString('base64')))
+  .replace("'__LEGACY_LZ4_GEN1_B64__'", JSON.stringify(fs.readFileSync(__dirname + '/device/rom-patches/experimental-lz4/helper-gen1.bin').toString('base64')))
+  .replace("'__LEGACY_LZ4_JADE_B64__'", JSON.stringify(fs.readFileSync(__dirname + '/device/rom-patches/experimental-lz4/helper-jade.bin').toString('base64')));
+const growth = (suffix = '') => fs.readFileSync(__dirname + '/device/rom-patches/experimental-neon/growth' + suffix + '.bin').toString('base64');
+const neon = fs.readFileSync(__dirname + '/device/rom-patches/experimental-neon/transplant.js', 'utf8')
   .replace("'__NEON_GROWTH_B64__'", JSON.stringify(growth()))
   .replace("'__NEON_GROWTH_GEN1_B64__'", JSON.stringify(growth('-gen1')))
   .replace("'__NEON_GROWTH_JADE_B64__'", JSON.stringify(growth('-jade')));
@@ -269,9 +269,9 @@ for (const [name, source] of [['legacy LZ4', lz4], ['Neon transplant', neon]]) {
   if (source.includes('</script')) throw new Error('script end tag inside ' + name);
   new Function(source);
 }
-// Flash app for the device tab (our own code, source in flash/src)
+// Flash app for the device tab (our own code, source in device/flash-tool/src)
 const flash = fs.readFileSync(__dirname + '/src/flash.js', 'utf8')
-  .replace('__FLASH_APP_B64__', flashBinary('flash/flashapp.bin').toString('base64'));
+  .replace('__FLASH_APP_B64__', flashBinary('device/flash-tool/flashapp.bin').toString('base64'));
 // every script must parse (a stray quote in a text broke the whole page once)
 {
   const vm = require('vm');
@@ -281,8 +281,8 @@ const flash = fs.readFileSync(__dirname + '/src/flash.js', 'utf8')
 }
 const saves = fs.readFileSync(__dirname + '/src/saves.js', 'utf8');
 const residentBanks = fs.readFileSync(__dirname + '/src/paradise_resident_banks.js', 'utf8')
-  .replace('__RESIDENT_BANK_HELPER__', fs.readFileSync(__dirname + '/six/resident-banks/helper.bin').toString('base64'))
-  .replace('__RESIDENT_BANK_JADE_HELPER__', fs.readFileSync(__dirname + '/six/resident-banks/helper-jade.bin').toString('base64'));
+  .replace('__RESIDENT_BANK_HELPER__', fs.readFileSync(__dirname + '/device/rom-patches/resident-banks/helper.bin').toString('base64'))
+  .replace('__RESIDENT_BANK_JADE_HELPER__', fs.readFileSync(__dirname + '/device/rom-patches/resident-banks/helper-jade.bin').toString('base64'));
 new (require('vm').Script)(residentBanks, { filename: 'paradise_resident_banks.js' });
 const residents = fs.readFileSync(__dirname + '/src/paradise_residents.js', 'utf8');
 for (const [name, source] of [['paradise_resident_banks.js', residentBanks], ['paradise_residents.js', residents]]) {
@@ -296,7 +296,7 @@ const visit = fs.readFileSync(__dirname + '/src/visit.js', 'utf8');
 if (visit.includes('</script')) throw new Error('script end tag inside source');
 new (require('vm').Script)(visit, { filename: 'visit.js' });
 new (require('vm').Script)(myLab, { filename: 'mylab.js' });
-new (require('vm').Script)(myLabMenu, { filename: 'mylab_menu.js' });
+new (require('vm').Script)(myLabMenu, { filename: 'src/mylab/menu.js' });
 if (myLab.includes('</script') || myLabMenu.includes('</script')) throw new Error('script end tag inside source');
 if (saves.includes('</script')) throw new Error('script end tag inside source');
 if (flash.includes('</script')) throw new Error('script end tag inside source');

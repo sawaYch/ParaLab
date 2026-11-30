@@ -59,17 +59,17 @@ test('My Lab on Paradise port marker is recognized in both spellings', () => {
 test('release device binaries no longer write the old markers', () => {
   // Readers may keep the old values as comparisons; writers must not emit old tags.
   const read = name => fs.readFileSync(path.join(root, name));
-  for (const name of ['feld/feld.bin', 'feld/feldc.bin', 'feld/feld-mylab.bin', 'feld/feld-mylab-paradise.bin']) {
+  for (const name of ['device/menu/feld.bin', 'device/menu/feldc.bin', 'device/menu/feld-mylab.bin', 'device/menu/feld-mylab-paradise.bin']) {
     const menu = read(name);
     assert(menu.includes(text('PLVER:')) && !menu.includes(text('PMXVER:')), name + ' version tag');
     assert(!menu.includes(text('PMXFONT')) && !menu.includes(text('PMXBLD:')), name + ' font and build tags');
     for (const word of ['PMXL', 'PMXM', 'PMXR', 'PMXS', 'PMXF']) assert(!menu.includes(text(word)), name + ' ' + word);
   }
-  const stub = read('feld/stub_feld_tpl.bin');
+  const stub = read('device/menu/stub_feld_tpl.bin');
   for (const word of ['PMXL', 'PMXM', 'PMXR']) assert(!stub.includes(text(word)), 'stub ' + word);
-  assert(read('feld/feld-mylab-hook.bin').includes(text('PLMLCOLD')));
-  for (const name of ['flash/flashapp.bin', 'flash/flashapp-mylab.bin', 'flash/flashapp-mylab-bootstrap.bin',
-    'flash/flashapp-mylab-read-only.bin', 'flash/flashapp-mylab-paradise.bin']) {
+  assert(read('device/menu/feld-mylab-hook.bin').includes(text('PLMLCOLD')));
+  for (const name of ['device/flash-tool/flashapp.bin', 'device/flash-tool/flashapp-mylab.bin', 'device/flash-tool/flashapp-mylab-bootstrap.bin',
+    'device/flash-tool/flashapp-mylab-read-only.bin', 'device/flash-tool/flashapp-mylab-paradise.bin']) {
     const tool = read(name);
     assert(tool.includes(text('PLMLVER1')) && !tool.includes(text('PXMLVER1')), name);
     for (const capability of ['PXMLSD01', 'PXMLBS01', 'PXMLRO01']) assert(!tool.includes(text(capability)), name + ' ' + capability);

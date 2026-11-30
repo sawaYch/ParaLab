@@ -92,7 +92,7 @@ installed[RB.codePage(installed) + 36] ^= 0x01;
 assert.equal(RB.installed(installed), false);
 
 async function keepSavesCapacity() {
-  const stub = fs.readFileSync(path.join(__dirname, '../feld/stub_feld_tpl.bin'));
+  const stub = fs.readFileSync(path.join(__dirname, '../device/menu/stub_feld_tpl.bin'));
   const slots = 0xC00000, menu = 0xB1000, cfg = menu + 0x140;
   function setLayout(image, size) {
     const pointer = stub.indexOf(Buffer.from([1, 0xEF, 0x89, 0x67]));

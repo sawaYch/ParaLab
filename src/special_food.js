@@ -7,10 +7,10 @@ const C = root.ParaLabCore || require('./core');
 const F = root.ParaLabFeld || require('./feld');
 const Home = root.ParaLabHomeMenu || require('./home_menu');
 const Lab = root.ParaLabLabRelease || require('./lab_release');
-const Lz4 = root.ParaLabLegacyLz4 || require('../six/experimental-lz4/patch');
-if (!root.ParaLabNeonTransplant && typeof module !== 'undefined') require('../six/experimental-neon/transplant');
-const helper = typeof module === 'undefined' ? '__SPECIAL_FOOD_HELPER__' : require('../six/special-food/helper.json');
-const release = typeof module === 'undefined' ? '__SPECIAL_FOOD_RELEASE__' : require('../six/my-lab/helper.json');
+const Lz4 = root.ParaLabLegacyLz4 || require('../device/rom-patches/experimental-lz4/patch');
+if (!root.ParaLabNeonTransplant && typeof module !== 'undefined') require('../device/rom-patches/experimental-neon/transplant');
+const helper = typeof module === 'undefined' ? '__SPECIAL_FOOD_HELPER__' : require('../device/rom-patches/special-food/helper.json');
+const release = typeof module === 'undefined' ? '__SPECIAL_FOOD_RELEASE__' : require('../device/rom-patches/my-lab/helper.json');
 
 const PAGE = 0x1000, XIP = 0x11000;
 const BANK_START = 0xeb0000, BANK_END = 0xef0000;

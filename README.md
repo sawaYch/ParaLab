@@ -31,7 +31,7 @@ The language menu remembers your choice. On first use, ParaLab uses a supported 
 node build.js --web
 ```
 
-Serve the entire `dist/web/` directory, including the versioned catalog. To choose a different destination, run `node build.js --web _site/index.html`. The build places the catalog alongside the HTML. Serve the site over HTTPS or localhost for Web Serial.
+Serve the entire `dist/web/` directory, including the content-addressed catalog. To choose a different destination, run `node build.js --web _site/index.html`. The build places the catalog alongside the HTML. Serve the site over HTTPS or localhost for Web Serial.
 
 </details>
 
@@ -192,11 +192,13 @@ The filename uses the device clock, for example `ML0-YYYYMMDD-HHMMSS-00.sav`. Th
 | Path | Contents |
 | --- | --- |
 | [`src/`](src/) | Browser interface and ROM modules |
-| [`feld/`](feld/) | On-device ParaLab Menu |
-| [`flash/`](flash/) | Flash Tool and UART entry |
-| [`six/`](six/) | Paradise field and My Lab helper code |
+| [`src/mylab/`](src/mylab/) | My Lab Menu installer and screen adaptations |
+| [`device/menu/`](device/menu/) | On-device ParaLab Menu |
+| [`device/flash-tool/`](device/flash-tool/) | Flash Tool and UART entry |
+| [`device/rom-patches/`](device/rom-patches/) | Paradise field and My Lab helper code |
+| [`device/shared/`](device/shared/) | Shared firmware headers |
 
-After editing firmware sources, rebuild the on-device binaries before running `node build.js`. The build scripts are in [`feld/src/feld/`](feld/src/feld/) and [`flash/src/`](flash/src/) and require Clang, LLD, and LLVM objcopy.
+After editing firmware sources, rebuild the on-device binaries before running `node build.js`. The build scripts are in [`device/menu/src/feld/`](device/menu/src/feld/) and [`device/flash-tool/src/`](device/flash-tool/src/) and require Clang, LLD, and LLVM objcopy.
 
 
 ## Credits and Licenses

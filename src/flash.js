@@ -11,7 +11,7 @@
  *    device copies the image to PRAM and starts it. Nothing is written to flash;
  *    switching the device off and on returns to the normal firmware.
  *
- * 2. PAU1, spoken by our own flash app (flash/src/fw.c) once it runs: COBS framed
+ * 2. PAU1, spoken by our own flash app (device/flash-tool/src/fw.c) once it runs: COBS framed
  *    packets with a CRC-32. HELLO, READ, CRC and the write commands below.
  *
  * Writing goes sector by sector (4 KB): data, then commit, the device erases,
@@ -1252,7 +1252,7 @@ class Paradise {
           image = Uint8Array.from(img);
           if (choice === 'backup') {
             const backup = await this.dump(progress, cancel);
-            const menu = root.ParaLabMyLabMenu || (typeof require !== 'undefined' ? require('./mylab_menu.js') : null);
+            const menu = root.ParaLabMyLabMenu || (typeof require !== 'undefined' ? require('./mylab/menu.js') : null);
             await menu.pairParadiseBackup(image, backup);
             if (cancel?.() || !await opts.saveParadiseBackup(backup) || cancel?.())
               return { written: 0, kept: 0, notes, image, rescue: false, cancelled: true };

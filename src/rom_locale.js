@@ -7,7 +7,7 @@ const core = root.ParaLabCore || (typeof require === 'function' && require('./co
 const items = root.ParaLabItems || (typeof require === 'function' && require('./lab_items.js'));
 const nodeZh = typeof require === 'function' ? require('./zh_converter.js') : null;
 const neon = root.ParaLabNeonTransplant ||
-  (typeof require === 'function' && require('../six/experimental-neon/transplant.js'));
+  (typeof require === 'function' && require('../device/rom-patches/experimental-neon/transplant.js'));
 
 // Reference menu text from stock Paradise (Land), Neon Planets and My Lab.
 const gameTerms = /*__GAME_TERMS__*/ {};

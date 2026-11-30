@@ -9,7 +9,7 @@
  *   - patches four places of the firmware so that a flag byte in the settings block
  *     (offset 0xF04) switches the three slots to Land, Water, Sky: backgrounds,
  *     child, teen and adult characters,
- *   - writes the helper code and its tables to flash 0x10F000 (source in six/src).
+ *   - writes the helper code and its tables to flash 0x10F000 (source in device/rom-patches/src).
  * The menu (feld.js) then offers six fields; a field of the second three is
  * slot 0..2 plus the flag. Nothing of a Land ROM is shipped: everything comes from
  * the ROM the user opens.
@@ -31,7 +31,7 @@ const SIX_VERSION = 7;
  * firmware took the Land, Water, Sky characters for its own fields). Part of the DNA part. */
 const SIX_FOOD = true;
 const SIX_DNA = true, P_DNA = 0xC00, P_DNA_FN = 0xC40, DNA_CHILD = 7, DNA_FSET = 9, DNA_END = 0x1000;
-// page layout (six/src/six.s)
+// page layout (device/rom-patches/src/six.s)
 const P_FM = 0x800, P_FM_FN = 0x830, P_PMAP = 0x1B0, P_BG = 0x1C0, P_CHILD = 0x1CC, P_FN = 0x1E0, T_BG = 0x200, T_CHILD = 0x340, T_CHILD_O = 0x348, T_SITES = 0x380, T_MORE = 0x500;
 const FN_TAB = [0, 1, 5], FN_BG = 2, FN_CHILD = 3, FN_PMAP = 4;
 // Region B (0xF00000, unused by the firmware): cells of the rain pictures (Tropical/Glacier). Header
@@ -1706,7 +1706,7 @@ function bookPlanetNames(english) {
 function bookCharacters(rom) {
   const info = sixInfo(rom);
   const nt = root.ParaLabNeonTransplant || (typeof require !== 'undefined'
-    ? require('../six/experimental-neon/transplant.js') : null);
+    ? require('../device/rom-patches/experimental-neon/transplant.js') : null);
   if (kindOf(rom) !== 'gen3') return null;
   if (info) {
     if (info.kind !== 'gen3' || info.version !== SIX_VERSION || info.flagOff !== FLAG_OFF ||
@@ -1768,7 +1768,7 @@ function neonBookCharacters(rom, chars) {
 
 function legacyBookCharacters(rom, profile) {
   const nt = root.ParaLabNeonTransplant || (typeof require !== 'undefined'
-    ? require('../six/experimental-neon/transplant.js') : null);
+    ? require('../device/rom-patches/experimental-neon/transplant.js') : null);
   const imported = nt?.installed(rom), sky = profile === LEGACY_BOOKS.jade && sixInfo(rom)?.kind === 'jade';
   if (!imported && !sky) return null;
   const chars = C.charTable(C.arcFiles(rom, C.ASSET_BASE)[0]);
@@ -1792,7 +1792,7 @@ function sixBookApply(rom, stubOff) {
   const code = legacy ? legacy.code : BOOK_B64;
   const file = legacy ? 'book-' + kind : 'book';
   const page = code.startsWith('__')
-    ? (typeof require === 'undefined' ? null : require('node:fs').readFileSync(__dirname + '/../six/' + file + '.bin'))
+    ? (typeof require === 'undefined' ? null : require('node:fs').readFileSync(__dirname + '/../device/rom-patches/' + file + '.bin'))
     : b64(code);
   if (!page) return false;
   const idsAt = u32(page, 60), countAt = u32(page, 68), namesAt = u32(page, 72);

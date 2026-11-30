@@ -3,9 +3,9 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const L = require('../six/experimental-lz4/patch.js');
+const L = require('../device/rom-patches/experimental-lz4/patch.js');
 
-const helper = fs.readFileSync(path.join(__dirname, '../six/experimental-lz4/helper.bin'));
+const helper = fs.readFileSync(path.join(__dirname, '../device/rom-patches/experimental-lz4/helper.bin'));
 const xip = offset => 0x100F7000 + offset;
 function branchTarget(bytes, at, address) {
   const h1 = bytes.readUInt16LE(at), h2 = bytes.readUInt16LE(at + 2);
@@ -25,7 +25,7 @@ assert.equal(branchTarget(helper, 0x120, xip(0x120)), 0x1008DDD4);
 assert.equal(helper.readUInt32LE(0x124), 0xB086B580);
 assert.equal(branchTarget(helper, 0x128, xip(0x128)), 0x1008DE88);
 for (const name of ['helper-gen1.bin', 'helper-jade.bin']) {
-  const legacy = fs.readFileSync(path.join(__dirname, '../six/experimental-lz4', name));
+  const legacy = fs.readFileSync(path.join(__dirname, '../device/rom-patches/experimental-lz4', name));
   assert(!legacy.includes(Buffer.from('PLMG')), name + ' has no minigame callbacks to hook');
 }
 

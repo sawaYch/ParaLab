@@ -3,7 +3,7 @@
   const root = typeof window === 'undefined' ? globalThis : window;
   const C = root.ParaLabCore || require('./core.js');
   const Home = root.ParaLabHomeMenu || require('./home_menu.js');
-  const helper = typeof module === 'undefined' ? '__LAB_RELEASE_HELPER__' : require('../six/my-lab/helper.json');
+  const helper = typeof module === 'undefined' ? '__LAB_RELEASE_HELPER__' : require('../device/rom-patches/my-lab/helper.json');
   const pageSize = 0x1000;
   const signature = [0x50, 0x4c, 0x42, 0x4c, 0x41, 0x42, 0x02, 0x00]; // PLBLAB, version 2
   // ParaLab 0.2.178 and earlier wrote PMXLAB.

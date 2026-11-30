@@ -1381,7 +1381,7 @@ function characterSprites(ctx) {
     return chars.map(c => ({ ...c, group: ctx.groups[c.animation - 26] }));
   }
   const transplant = root.ParaLabNeonTransplant ||
-    (typeof require !== 'undefined' && u32(ctx.rom, 0x107000) === 0x5747524E ? require('../six/experimental-neon/transplant.js') : null);
+    (typeof require !== 'undefined' && u32(ctx.rom, 0x107000) === 0x5747524E ? require('../device/rom-patches/experimental-neon/transplant.js') : null);
   if (transplant?.installed(ctx.rom) || root.ParaLabSpecialFood?.installed(ctx.rom)) {
     // Imported animations can reuse individual sprites from unrelated groups.
     // The pre-existing figures still occupy the original contiguous groups.
