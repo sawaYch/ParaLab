@@ -4904,7 +4904,8 @@ async function composeBaseRom(deferResidentBanks = false) {
   const si0 = S6.sixInfo(state.ctx.rom);
   const sixUp = (!!si0 && (si0.version < S6.VERSION || !sixSame(si0)) && !S6.sixNeedsSource(state.ctx.rom)) ||
     sixDnaUp(si0) || S6.sixFieldsUpdateNeeded(state.ctx.rom) || S6.sixLabGamesUpdateNeeded(state.ctx.rom) ||
-    S6.sixShopUpdateNeeded(state.ctx.rom) || S6.sixSceneUpdateNeeded(state.ctx.rom);
+    S6.sixShopUpdateNeeded(state.ctx.rom) || S6.sixSceneUpdateNeeded(state.ctx.rom) ||
+    S6.sixMatchingResultNeeded(state.ctx.rom, state.six);
   const emuUp = emuUpPending();
   const codecUp = LZ?.updateNeeded(state.ctx.rom);
   const growthUp = NT?.growthUpdateNeeded(state.ctx.rom);
@@ -5019,7 +5020,7 @@ async function composeBaseRom(deferResidentBanks = false) {
   try {
     const sixHelper = S6.embedded();
     rom = S6.sixSceneUpdate(S6.sixShopUpdate(S6.sixLabGamesUpdate(rom, sixHelper)), sixHelper);
-    rom = S6.sixMatchingResultUpdate(rom, state.six);
+    rom = S6.sixMatchingResultUpdate(S6.sixEggIntroUpdate(rom, state.six), state.six);
   }
   catch (e) { toast(t('sixFail', { e: em(e) }), true); return null; }
   if (S6.sixInfo(rom)) rom = S6.sixFix(rom);   // the archive may have moved: rain pictures point to 0xF00000

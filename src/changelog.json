@@ -1,6 +1,19 @@
 {
   "releases": [
     {
+      "version": "0.2.190",
+      "changes": [
+        {
+          "kind": "bug",
+          "text": {
+            "en": "Six-field ROMs select Land, Water, and Sky artwork in the egg-hunt opening and use the right characters in Matching Meals results.",
+            "zh-Hant": "六原野 ROM 的尋蛋開場會顯示陸地、水域與天空的原野素材，Matching Meals 結算會顯示正確的角色。",
+            "zh-Hans": "六原野 ROM 的寻蛋开场会显示陆地、水域与天空的原野素材，Matching Meals 结算会显示正确的角色。"
+          }
+        }
+      ]
+    },
+    {
       "version": "0.2.189",
       "changes": [
         {

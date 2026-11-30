@@ -1,14 +1,14 @@
 /* Generated from feld/VERSION by gen_version.py. */
 #ifndef PARALAB_VERSION_H
 #define PARALAB_VERSION_H
-#define PARALAB_VERSION "0.2.189"
+#define PARALAB_VERSION "0.2.190"
 #ifndef HOST
 #ifdef __ELF__
 #define PARALAB_VERSION_SECTION __attribute__((section(".plversion")))
 #else
 #define PARALAB_VERSION_SECTION
 #endif
-static const char paralab_version_tag[] __attribute__((used)) PARALAB_VERSION_SECTION = "PLVER:0.2.189";
+static const char paralab_version_tag[] __attribute__((used)) PARALAB_VERSION_SECTION = "PLVER:0.2.190";
 #undef PARALAB_VERSION_SECTION
 #endif
 #endif

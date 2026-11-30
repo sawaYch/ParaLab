@@ -155,9 +155,13 @@ function extraAdd(rom, X) {
   let n = 0; while (u32(out, P + T_SITES + 12 * n) !== 0) { n++; if (12 * (n + S.length + 1) > T_MORE - T_SITES) return rom; }
   tab.forEach((x, i) => w16(out, P + X.at + 2 * i, x));
   const fn = (k) => u32(out, P + P_FN + 4 * k) & ~1;
-  S.forEach(([o, r, t], i) => {
-    const e = P + T_SITES + 12 * (n + i); w32(out, e, (XIP(f(o)) + 4) | 1); w32(out, e + 4, t); w32(out, e + 8, SIX_XIP + X.at);
-    const b = new Uint8Array(8); b.set(branch(XIP(f(o)), fn(FN_TAB[r]), true)); w16(b, 4, 0xBF00); w16(b, 6, 0xBF00); out.set(b, f(o));
+  S.forEach(([o, r, t, , leaf], i) => {
+    const at = f(o), call = XIP(at) + (leaf ? 2 : 0);
+    const e = P + T_SITES + 12 * (n + i);
+    w32(out, e, (call + 4) | 1); w32(out, e + 4, t); w32(out, e + 8, SIX_XIP + X.at);
+    const lookup = branch(call, fn(FN_TAB[r]), true);
+    // The table helper leaves r12 untouched. A leaf caller needs its LR at return.
+    out.set(leaf ? [0xF4, 0x46, ...lookup, 0xE6, 0x46] : [...lookup, 0x00, 0xBF, 0x00, 0xBF], at);
   });
   w32(out, P + T_SITES + 12 * (n + S.length), 0);
   w32(out, P + 32, u32(out, P + 32) | X.bit);
@@ -241,6 +245,11 @@ const EGG_CUTSCENE = {
   // The three original pictures are already present in Tropical/Glacier.
   tab: () => [135, 136, 137],
 };
+const EGG_INTRO = {
+  on: () => true, bit: 0x8000, at: 0x300,
+  sites: { gen3: [[0x1815C, 0, 0x10093920, 'eggIntro', true]], jade: [] },
+};
+const LAND_EGG_INTRO = 0x1007A358;
 // Jade Forest keeps the Sky pictures and scripts itself: Sky values in Jade's own numbers
 const JADE_SKY = { bg: [773, 774, 775, 775, 776, 777, 777, 778, 779, 779, 780, 781, 781, 780, 781, 781],
   speed: [1371, 1372, 1373], egg: [183], scene: [2273, 1670, 1676, 1673, 1679], wagon: [1576, 1579, 1580, 1581],
@@ -469,6 +478,10 @@ const DUST_LOSS_SCRIPTS = [2587, 2585, 2583, 2581];
 const dustLossHook = () => branch(XIP(DUST_LOSS_SITE), SIX_XIP + DUST_LOSS_CODE, true);
 const MATCHING_RESULT = [[0x1007107A, 2001], [0x100710B8, 1985], [0x100710F6, 1993], [0x10071136, 1997]];
 const MATCHING_RESULT_FLAG = 0x1000;
+const MATCHING_ACTOR_FLAG = 0x4000;
+// Command 28 selects an actor from the edition's runtime actor table.
+const MATCHING_ACTORS = new Map([[0x24, 0x40], [0x34, 0x50], [0x44, 0x60]]);
+const matchingActor = (op, value) => op === 28 ? MATCHING_ACTORS.get(value) ?? value : value;
 const G_POOP_SPAWN = 0x10051C5A, G_POOP_SPAWN_OFF = 0x62C5A, G_POOP_SPAWN_ORIG = '18f0adfe';
 const G_POOP_ENTRY = 0xAC8, G_POOP_TAIL = 0xAF0;
 const G_PICKUP_ENTRY = 0x350, G_PICKUP_END = 0x36C;
@@ -597,7 +610,7 @@ function immDec(b, o) {
   return null;
 }
 /** Finds Land resources in this ROM (same content) or copies them over. */
-function translator(L, tt, entries, exactScripts = false) {
+function translator(L, tt, entries, exactScripts = false, scriptOperand = (_, value) => value) {
   const lix = words(L.tabs[4]), lcw = words(L.tabs[5]), lsx = words(L.tabs[13]), lsw = words(L.tabs[14]);
   const tix = words(tt[4]), tcw = words(tt[5]), tsx = words(tt[13]), tsw = words(tt[14]);
   const n0 = { c: tix.length, s: tsx.length };
@@ -619,6 +632,7 @@ function translator(L, tt, entries, exactScripts = false) {
       if (o.mask & 0x80 && p.length) {
         if (o.op === 16) { const r = sub(p[0]); if (r === null) return null; p[0] = r; }
         else if (o.op === 1) { const r = spr(p[0]); if (r === null) return null; p[0] = r; }
+        else p[0] = scriptOperand(o.op, p[0]);
       }
       out.push(o.op | (o.mask << 8), ...p);
     }
@@ -659,10 +673,16 @@ function translator(L, tt, entries, exactScripts = false) {
     if ((w[0] >> 12) === 5 && shape(tScr(g[3])) !== shape(lScr(w[3]))) return null;
     return i + off;
   };
-  const gSpr = new Map(), gScr = new Map(), gComp = new Map();
+  const gSpr = new Map(), gScr = new Map(), gComp = new Map(), spriteFlags = [];
   const sprite = (i) => {
     if (gSpr.has(i)) return gSpr.get(i);
-    let j = findSprite(i); if (j === null) { j = entries.length; entries.push(L.entries[i]); tSpr.set(key(L.entries[i]), j); }
+    let j = findSprite(i);
+    if (j === null) {
+      j = entries.length;
+      entries.push(L.entries[i]);
+      tSpr.set(key(L.entries[i]), j);
+      if (exactScripts) spriteFlags.push([j, u16(L.tabs[12], 2 * i)]);
+    }
     gSpr.set(i, j); return j;
   };
   const script = (a) => {
@@ -673,7 +693,12 @@ function translator(L, tt, entries, exactScripts = false) {
     const out = [lScr(a)[0]];
     for (const o of parseScript(lScr(a))) {
       const p = o.p.slice();
-      if (o.mask & 0x80 && p.length) { if (o.op === 16) p[0] = script(p[0]); else if (o.op === 1) p[0] = sprite(p[0]); else if (o.op === 15 && OP15[p[0]]) p[0] = OP15[p[0]]; }
+      if (o.mask & 0x80 && p.length) {
+        if (o.op === 16) p[0] = script(p[0]);
+        else if (o.op === 1) p[0] = sprite(p[0]);
+        else if (o.op === 15 && OP15[p[0]] && L.entries !== entries) p[0] = OP15[p[0]];
+        else p[0] = scriptOperand(o.op, p[0]);
+      }
       out.push(o.op | (o.mask << 8), ...p);
     }
     if (out.length & 1) out.push(0xFCBD);
@@ -692,6 +717,12 @@ function translator(L, tt, entries, exactScripts = false) {
   };
   const res = (kind, v) => (kind === 'c' ? comp(v) : kind === 's' ? script(v) : sprite(v));
   const done = () => {
+    if (spriteFlags.length) {
+      const flags = new Uint8Array(2 * entries.length);
+      flags.set(tt[12]);
+      for (const [id, value] of spriteFlags) w16(flags, 2 * id, value);
+      tt[12] = flags;
+    }
     // scripts: rebuild the added ones in order (their sizes were not known when the numbers were given)
     if (pend.length) {
       pend.sort((a, b) => a[0] - b[0]);
@@ -903,7 +934,8 @@ function sixStrip(rom) {
   if (info.food && K.food) foodStrip(out, K);
   put(f(K.bg.at), K.bg.orig); put(f(K.child.at), K.child.orig);
   if (info.kind === 'gen3') for (const [o, h] of OLD_PATCH) put(o, h);
-  for (const [o, r, t] of K.sites.concat(K.planet.sites, ...EXTRAS.map((X) => X.sites[info.kind]))) out.set(movPairBytes(r, t), f(o));
+  for (const [o, r, t] of K.sites.concat(K.planet.sites, ...EXTRAS.map((X) => X.sites[info.kind]), EGG_INTRO.sites[info.kind]))
+    out.set(movPairBytes(r, t), f(o));
   for (const o of K.planet.calls) out.set(branch(XIP(f(o)), K.planet.fn, true), f(o));
   if (info.fieldMenu) fmStrip(out, K);
   if (info.games && info.gamesRest >= B_OFF && info.gamesRest < B_END) {
@@ -929,6 +961,8 @@ function sixStrip(rom) {
   const T = C.openRom(out), tabs = dpSplit(T.files[0]);
   const ix = words(tabs[4]), cw = words(tabs[5]);
   tabs[4] = toBytes(ix.slice(0, info.comps)); tabs[5] = toBytes(cw.slice(0, ix[info.comps]));
+  if (u32(rom, SIX_OFF + 32) & (EGG_INTRO.bit | MATCHING_ACTOR_FLAG))
+    tabs[12] = tabs[12].subarray(0, 2 * info.sprites);
   if (info.version >= 2) { const S = scripts(tabs); tabs[13] = toBytes(S.ix.slice(0, info.anims)); tabs[14] = toBytes(S.w.slice(0, 2 * S.ix[info.anims])); }
   return C.buildRom({ rom: out, entries: T.entries.slice(0, info.sprites), files: [null, null, T.files[2]], limit: T.limit, assetEnd: T.assetEnd }, new Map(), dpJoin(tabs)).rom;
 }
@@ -1126,32 +1160,53 @@ function sixSceneUpdate(rom, blob) {
   rom = extraAdd(rom, EGG_CUTSCENE);
   return sixShiroUpdate(sixWeatherUpdate(rom, blob), blob);
 }
-function sixMatchingResultNeeded(rom) {
+function sixEggIntroUpdateNeeded(rom) {
   const info = sixInfo(rom);
+  return info?.kind === 'gen3' && info.version === SIX_VERSION &&
+    !(u32(rom, SIX_OFF + 32) & EGG_INTRO.bit) && extraCan(rom, 'gen3', EGG_INTRO);
+}
+function sixEggIntroUpdate(rom, land) {
+  if (!land || !sixEggIntroUpdateNeeded(rom)) return rom;
+  if (!sixSource(land)) throw new Error('The egg hunt needs a Land, Water or Sky ROM');
+  const dst = C.openRom(rom), src = C.openRom(land), entries = dst.entries.slice();
+  const tables = dpSplit(dst.files[0]);
+  const imported = translator({ tabs: dpSplit(src.files[0]), entries: src.entries }, tables, entries, true);
+  const intro = rows(land, LAND_EGG_INTRO, 4, 6, {}).map(id => imported.res('s', id));
+  const patched = extraAdd(rom, { ...EGG_INTRO, tab: () => intro });
+  if (patched === rom) throw new Error('The egg hunt animation table does not fit in the six-field helper');
+  imported.done();
+  return sixFix(C.buildRom({ ...dst, rom: patched, entries }, new Map(), dpJoin(tables)).rom);
+}
+function sixMatchingResultNeeded(rom, land) {
+  const info = sixInfo(rom);
+  const flags = u32(rom, SIX_OFF + 32);
   return info?.kind === 'gen3' && info.version === SIX_VERSION && info.allLabGames &&
-    !(u32(rom, SIX_OFF + 32) & MATCHING_RESULT_FLAG);
+    !(flags & MATCHING_ACTOR_FLAG) && (!!land || !!(flags & MATCHING_RESULT_FLAG));
 }
 function sixMatchingResultUpdate(rom, land) {
-  if (!land || !sixMatchingResultNeeded(rom)) return rom;
-  if (!sixSource(land)) throw new Error('Matching Meals needs a Land, Water or Sky ROM');
+  if (!sixMatchingResultNeeded(rom, land)) return rom;
+  const flags = u32(rom, SIX_OFF + 32), useInstalledScripts = !!(flags & MATCHING_RESULT_FLAG);
+  if (!useInstalledScripts && !sixSource(land)) throw new Error('Matching Meals needs a Land, Water or Sky ROM');
   const list = u32(rom, SIX_OFF + P_GM) - 0x60000000, end = sixInfo(rom).gamesRest;
   if (list < B_OFF || list >= end || end >= B_END) throw new Error('invalid Lab game lookup');
   const sites = new Map();
   for (let at = list; at + 20 <= end && u32(rom, at); at += 20) sites.set(u32(rom, at), at);
   if (!MATCHING_RESULT.every(([xip]) => sites.has((xip + 4) | 1))) throw new Error('Matching Meals lookup is missing');
 
-  const dst = C.openRom(rom), src = C.openRom(land), entries = dst.entries.slice();
+  const dst = C.openRom(rom), src = useInstalledScripts ? dst : C.openRom(land), entries = dst.entries.slice();
   const tables = dpSplit(dst.files[0]);
-  const assets = translator({ tabs: dpSplit(src.files[0]), entries: src.entries }, tables, entries, true);
-  const scripts = MATCHING_RESULT.map(([, id]) => assets.res('s', id));
+  const assets = translator({ tabs: dpSplit(src.files[0]), entries: useInstalledScripts ? entries : src.entries },
+    tables, entries, true, matchingActor);
+  const resultScripts = MATCHING_RESULT.map(([xip, id]) =>
+    assets.res('s', useInstalledScripts ? u32(rom, sites.get((xip + 4) | 1) + 8) : id));
   assets.done();
   const out = C.buildRom({ ...dst, entries }, new Map(), dpJoin(tables)).rom;
   MATCHING_RESULT.forEach(([xip], i) => {
     const at = sites.get((xip + 4) | 1);
-    w32(out, at + 8, scripts[i]);
-    w32(out, at + 12, scripts[i]);
+    w32(out, at + 8, resultScripts[i]);
+    w32(out, at + 12, resultScripts[i]);
   });
-  w32(out, SIX_OFF + 32, u32(out, SIX_OFF + 32) | MATCHING_RESULT_FLAG);
+  w32(out, SIX_OFF + 32, flags | MATCHING_RESULT_FLAG | MATCHING_ACTOR_FLAG);
   return sixFix(out);
 }
 function dustLossUpdate(out, page, blob) {
@@ -1363,7 +1418,7 @@ function sixApply(rom, land, blob, opts = {}) {
     if (wantFood) upgraded = sixFood(upgraded, blob);
     upgraded = sixFieldsUpdate(sixHunt(upgraded), blob);
     upgraded = sixSceneUpdate(sixShopUpdate(sixLabGamesUpdate(upgraded, blob)), blob);
-    return sixMatchingResultUpdate(upgraded, land);
+    return sixMatchingResultUpdate(sixEggIntroUpdate(upgraded, land), land);
   }
   if (have) rom = sixStrip(rom);
   const kind = kindOf(rom);
@@ -1486,7 +1541,7 @@ function sixApply(rom, land, blob, opts = {}) {
   out.set(bh, B_OFF); out.set(concat(bData), B_OFF + bHead);
   if (games) out.set(games.bytes, gBase);
   const upgraded = sixSceneUpdate(sixShopUpdate(sixLabGamesUpdate(sixFieldsUpdate(out, blob), blob)), blob);
-  return sixFix(sixMatchingResultUpdate(upgraded, land));
+  return sixFix(sixMatchingResultUpdate(sixEggIntroUpdate(upgraded, land), land));
 }
 /** Fix the walking picture indices without rebuilding the other six-field imports. */
 function sixWalkingUpdate(rom, land) {
@@ -1783,6 +1838,6 @@ function sixBookStrip(rom, stubOff) {
   sites.forEach(([off, orig]) => rom.set(bookBytes(orig), off));
 }
 
-root.ParaLabSix = { sixStale, sixWalkingUpdate, VERSION: SIX_VERSION, DNA: SIX_DNA, HUNT: SIX_HUNT, sixHunt, sixLabGamesUpdate, sixLabGamesUpdateNeeded, sixSceneUpdate, sixSceneUpdateNeeded, sixMatchingResultNeeded, sixMatchingResultUpdate, sixFieldsUpdate, sixFieldsUpdateNeeded, sixShopUpdate, sixShopUpdateNeeded, sixDna, sixDnaCan, sixApply, sixStrip, sixFix, sixCan, sixSource, sixInfo, sixNeedsSource, sixBookApply, sixBookStrip, kindOf, embedded, FLAG_OFF, SIX_OFF, packGroup, reduceOne, mapCells };
+root.ParaLabSix = { sixStale, sixWalkingUpdate, VERSION: SIX_VERSION, DNA: SIX_DNA, HUNT: SIX_HUNT, sixHunt, sixLabGamesUpdate, sixLabGamesUpdateNeeded, sixSceneUpdate, sixSceneUpdateNeeded, sixEggIntroUpdate, sixMatchingResultNeeded, sixMatchingResultUpdate, sixFieldsUpdate, sixFieldsUpdateNeeded, sixShopUpdate, sixShopUpdateNeeded, sixDna, sixDnaCan, sixApply, sixStrip, sixFix, sixCan, sixSource, sixInfo, sixNeedsSource, sixBookApply, sixBookStrip, kindOf, embedded, FLAG_OFF, SIX_OFF, packGroup, reduceOne, mapCells };
 if (typeof module !== 'undefined') module.exports = root.ParaLabSix;
 })(typeof window !== 'undefined' ? window : globalThis);
