@@ -278,12 +278,18 @@ const T = {
     flashUpgradeRescueTitle: 'Update Rescue Flash Tool',
     flashUpgradeRescueConfirm: 'The normal Flash Tool and the alternate startup path passed verification. Update {count} blocks in the rescue area? Keep the device powered until verification finishes.',
     flashUpgradeRescueDone: 'The normal and rescue Flash Tools are up to date.',
-    flashUpgradeOffer: 'Flash Tool v{version} is available. Update this device now?',
-    flashRescueStatusInstalled: 'Rescue Flash Tool v{version}',
-    flashRescueStatusLegacy: 'Rescue Flash Tool verified · version tag unavailable',
-    flashRescueStatusMissing: 'Rescue Flash Tool not installed',
-    flashRescueStatusInvalid: 'Rescue Flash Tool failed verification',
-    flashRescueStatusUnknown: 'Unable to read the Rescue Flash Tool',
+    flashUpgradeOffer: 'Flash Tool v{version} is available. Prepare the update?',
+    flashUpgradeRescueOffer: 'The Rescue Flash Tool needs an update or repair. Check the device and prepare the update?',
+    connectionEstablished: 'Connected', connectionToolActive: 'In use', connectionToolRescue: 'Rescue',
+    connectionToolLoaded: 'Flash Tool loaded', connectionToolUnversioned: 'Version unavailable',
+    connectionToolOlder: 'Older version', connectionCapacity: '{mb} MB',
+    writeEditionReview: 'Confirm ROM and Device Editions',
+    writeEditionMismatch: 'The source ROM and target device are different editions. Writing can change the device’s edition or affect save compatibility.',
+    writeEditionUnknown: 'ParaLab could not confirm that the source ROM and target device are the same edition. Writing can affect save compatibility.',
+    flashRescueStatusLegacy: 'Verified · no version tag',
+    flashRescueStatusMissing: 'Not installed',
+    flashRescueStatusInvalid: 'Verification failed',
+    flashRescueStatusUnknown: 'Unable to verify',
     flashRescueNeedsCurrentTool: 'Open the current writable Flash Tool before updating the rescue version.',
     flashRescueNormalInvalid: 'The stored normal Flash Tool could not be verified. Update it and reopen it from the ParaLab Menu.',
     flashRescuePrimaryInvalid: 'The primary boot table could not be verified. The rescue update was paused.',
@@ -298,7 +304,9 @@ const T = {
     flashReadUpdateSlot: 'Reading the My Lab Flash Tool update slot',
     flashCompareTool: 'Comparing blocks with the new Flash Tool',
     flashReloadTool: 'Starting the updated Flash Tool',
-    phcheckFlashTool: 'Checking for Flash Tool updates…',
+    phcheckFlashTool: 'Reading and verifying the Rescue Flash Tool…',
+    flashPrepareUpdate: 'Preparing the Flash Tool update…',
+    flashPrepareRescueUpdate: 'Preparing the Rescue Flash Tool update…',
     phwaitTool: 'Waiting for the updated Flash Tool',
     flashUpgradeStillOld: 'The device is still running the old Flash Tool. Exit it on the device, reopen Flash Tool from the ParaLab Menu, and reconnect.',
     flashUpgradeParadise: 'Exit the running Flash Tool. On the Planet screen, press A and open {path}. Keep the USB adapter connected, then reconnect to load the new Flash Tool into memory.',
@@ -3002,10 +3010,10 @@ function renderPlan() {
     planWolf(),
     [t('planDoom'), st(doomOn, !!state.doom, kind === 1, state.doom ? (DOOM_EPS && doomFree() && state.doom.sel ? doomChip(state.doom) : 'E' + $('doomEp').value) + ($('doomMusic').checked ? ' + ' + t('doomMusic') : '') : ''), state.doom ? 'new' : doomOn ? 'keep' : kind === 1 ? 'del' : 'off'],
   ];
-  const menuOn = menuWanted(), parts = [state.appsOnly ? t('appsOnlyOn') : '', state.launch ? t('planLaunch') : '', state.feld ? t(neonRom() ? 'neonSaves' : 'feldOn') : '', state.bag ? t('bagOn') : '', state.tama ? t('tamaOn') : '', state.autopilot ? t('autopilotPatch') : '', state.infiniteFuel ? t('infiniteFuelPatch') : '', state.keepAwake ? t('keepAwakePatch') : '', state.singleSlotToys ? t('singleSlotToysPatch') : '', ...gameplayPatches.map(({ key }) => state[key] ? t(key + 'Patch') : ''), menuOn && state.paralabShortcut !== false && !state.launch && !state.clean && !state.ctx.clean ? t('paralabShortcut') : '', state.gplay ? t('gplayOn') : ''].filter(Boolean).join(', ');
+  const menuOn = menuWanted(), parts = [state.appsOnly ? t('appsOnlyOn') : '', state.launch ? t('planLaunch') : '', state.feld ? t(neonRom() ? 'neonSaves' : 'feldOn') : '', state.bag ? t('bagOn') : '', state.tama ? t('tamaOn') : '', state.autopilot ? t('autopilotPatch') : '', state.infiniteFuel ? t('infiniteFuelPatch') : '', state.keepAwake ? t('keepAwakePatch') : '', state.singleSlotToys ? t('singleSlotToysPatch') : '', ...gameplayPatches.map(({ key }) => state[key] ? t(key + 'Patch') : ''), menuOn && state.paralabShortcut !== false && !state.launch && !state.clean && !state.ctx.clean ? t('paralabShortcut') : '', state.gplay ? t('gplayOn') : ''].filter(Boolean);
   const menuSame = state.appsOnly === state.appsOnlyInit && state.feld === state.feldInit && state.bag === state.bagInit && state.tama === state.tamaInit && optionalPatchesUnchanged() && state.paralabShortcut === state.paralabShortcutInit && !!state.gplay === !!state.gplayInit && state.saves === state.savesInit && state.launch === state.launchInit;
   if (state.clean) chips[0] = [t('planFig'), t('cleanOn'), state.cleanInit ? 'keep' : 'new'];
-  chips.push([t('planMenu'), menuOn ? parts + (state.feldStale && menuSame ? ' (' + t('stUpd') + ')' : '') : (menuOld ? t('stDel') : t('stNone')), menuOn ? ((menuSame && !state.feldStale) ? 'keep' : 'new') : menuOld ? 'del' : 'off']);
+  chips.push([t('planMenu'), menuOn ? parts : (menuOld ? t('stDel') : t('stNone')), menuOn ? ((menuSame && !state.feldStale) ? 'keep' : 'new') : menuOld ? 'del' : 'off']);
   const sixIn = !!S6.sixInfo(rom);
   { const n = new Set([...(state.eyeShift || new Map()).keys(), ...(state.mouthShift || new Map()).keys(), ...(state.poseAdj || new Map()).keys()]).size; if (n) chips.push([t('planEyes'), t('planNamesN', { n }), 'new']); }
   if (state.texts && state.texts.size) chips.push([t('planNames'), t('planNamesN', { n: state.texts.size }), 'new']);
@@ -3047,7 +3055,22 @@ function renderPlan() {
   const row = document.createElement('div'); row.className = 'chips';
   chips.filter(([l, , c]) => c !== 'off' || l === t('planFig') || l === t('planMenu')).forEach(([l, v, c]) => {
     const d = document.createElement('span'); d.className = 'chip ' + c; d.innerHTML = '<b></b> <span></span>'; d.firstChild.textContent = l;
-    if (Array.isArray(v)) for (const [txt, bold] of v) { const e = document.createElement(bold ? 'strong' : 'span'); e.textContent = txt; d.lastChild.appendChild(e); }   // 1.6.8: the main emulator in bold
+    if (v === parts) {
+      const options = document.createElement('span');
+      options.className = 'plan-menu-parts';
+      for (const name of parts) {
+        const option = document.createElement('span');
+        option.textContent = name;
+        options.append(option);
+      }
+      if (state.feldStale && menuSame) {
+        const status = document.createElement('small');
+        status.className = 'plan-menu-status';
+        status.textContent = t('stUpd');
+        d.lastChild.append(status);
+      }
+      d.lastChild.append(options);
+    } else if (Array.isArray(v)) for (const [txt, bold] of v) { const e = document.createElement(bold ? 'strong' : 'span'); e.textContent = txt; d.lastChild.appendChild(e); }   // 1.6.8: the main emulator in bold
     else d.lastChild.textContent = v;
     row.appendChild(d);
   });
@@ -5508,10 +5531,8 @@ function deviceWritePlan() {
     if (bridge) content.push(t('myLabPortLoadedBackup'), t("Workspace edits excluded during direct restore"));
     else content.push(t("Loaded {v1} ROM with current workspace edits", { v1: workspaceEdition(state.ctx) }));
   } else content.push(t("Open a ROM in Workspace."));
+  const changes = state.ctx && !raw ? [...document.querySelectorAll('#plan .chip.new, #plan .chip.del')] : [];
   if (state.ctx && !raw) {
-    for (const chip of document.querySelectorAll('#plan .chip.new, #plan .chip.del')) {
-      content.push(Array.from(chip.children, part => part.textContent.trim()).join(' — '));
-    }
     if (state.petDirty || state.residentDirty || state.paraCleared || state.saveIn) content.push(t("Save data"));
     if (state.specialFood) content.push(t("Special food"));
     if (state.labRelease) content.push(t("My Lab release"));
@@ -5523,7 +5544,7 @@ function deviceWritePlan() {
   const saves = !device || !canWrite ? '—' : keep ? t(myLab || portUpdate ? 'Keep the device save and Garden.' :
     'Preserve compatible device saves and apply supported workspace save edits.') : t('Replace with save data from the write image.');
   const edition = sourceEdition(!!stagedPort);
-  return { device, source, name, edition, target, content, saves, canWrite, raw, myLab, labImage, paradiseImage,
+  return { device, source, name, edition, target, content, changes, saves, canWrite, raw, myLab, labImage, paradiseImage,
     portUpdate, keep, onlyChanged, fastWrite, fixedOptions, reviewMyLabMenu, stockMyLabWrite,
     showMyLabFlashAccess, hasMyLabFlashAccess };
 }
@@ -5543,6 +5564,12 @@ function renderWriteContent(container, plan) {
     list.append(item);
   }
   container.replaceChildren(list);
+  if (plan.changes.length) {
+    const changes = document.createElement('div');
+    changes.className = 'write-changes';
+    changes.append(...plan.changes.map(chip => chip.cloneNode(true)));
+    container.append(changes);
+  }
 }
 
 function myLabFlashAccessText(plan) {
@@ -5743,6 +5770,42 @@ function confirmDeviceWrite(plan, image) {
   return deviceDialog('', t("Review Device Write"), t("Continue"), false, 'review');
 }
 
+function writeTargetEdition(device) {
+  if (device.info.editionIdentified !== false) return romEditionKey(device.info.edition);
+}
+
+function confirmWriteEdition(plan) {
+  const source = plan.edition?.key;
+  const target = writeTargetEdition(plan.device);
+  if (source && source === target) return true;
+  const unknown = t('Edition not detected yet');
+  const endpoint = (label, name, edition) => {
+    const card = document.createElement('div');
+    const caption = document.createElement('small');
+    const model = document.createElement('strong');
+    if (edition) card.dataset.edition = edition;
+    caption.textContent = t(label);
+    model.textContent = name;
+    markEdition(model, name, edition);
+    card.append(caption, model);
+    return card;
+  };
+  const route = document.createElement('div');
+  route.className = 'write-route write-edition-route';
+  const arrow = document.createElement('span');
+  arrow.setAttribute('aria-hidden', 'true');
+  arrow.textContent = '→';
+  route.append(endpoint('Source ROM', plan.edition?.name || unknown, source), arrow,
+    endpoint('Target device', target ? connectedEdition(plan.device) : unknown, target));
+
+  const notice = document.createElement('p');
+  notice.className = 'write-edition-notice';
+  notice.textContent = t(source && target ? 'writeEditionMismatch' : 'writeEditionUnknown');
+  const message = document.createDocumentFragment();
+  message.append(route, notice);
+  return deviceDialog(message, t('writeEditionReview'));
+}
+
 // The combined Tropical/Glacier ID and My Lab on Paradise do not identify a shell edition.
 const DEVICE_ART = {
   1: 'land', 2: 'water', 3: 'sky', 4: 'jade', 5: 'tropics', 6: 'glacier', 8: 'neon',
@@ -5757,22 +5820,37 @@ function flashToolVersion(revision) {
 
 function renderDeviceConnection() {
   const device = dv.d;
-  const info = $('devInfo');
-  const revision = device?.info.revision;
-  const toolVersion = revision ? ' · Flash Tool v' + flashToolVersion(revision) : '';
-  info.textContent = dv.connecting ? (dv.cancel ? t("Cancelling…") : t("Connecting…")) :
-    device ? t('devOn', { ed: connectedEdition(device), mb: device.info.capacity >> 20, l: dv.loaded ? t('devLoaded') : '' }) +
-    toolVersion + (device.info.readOnly ? ' · ' + t('devReadOnly') : '') :
-    dv.opening ? t("Choose a USB port…") : dv.run ? t("Connecting…") : t('devNone');
-  const rescue = device && dv.rescueTool, rescueStatus = $('devRescueToolStatus');
-  rescueStatus.hidden = !rescue;
-  if (rescue) {
-    const key = rescue.state === 'installed' ? rescue.revision ? 'Installed' : 'Legacy' :
-      { missing: 'Missing', invalid: 'Invalid', unknown: 'Unknown' }[rescue.state];
-    rescueStatus.textContent = t('flashRescueStatus' + key, { version: flashToolVersion(rescue.revision) });
-  }
-  markDeviceEdition(info, device);
+  const info = device?.info, model = $('devModel');
+  $('connectionCard').dataset.connection = device ? 'connected' : dv.connecting || dv.opening || dv.run ? 'pending' : 'disconnected';
+  $('devInfo').textContent = device ? t('connectionEstablished') :
+    dv.connecting && dv.cancel ? t("Cancelling…") : dv.opening ? t("Choose a USB port…") :
+      dv.connecting || dv.run ? t("Connecting…") : t('devNone');
+  model.hidden = $('devMeta').hidden = $('connectionTools').hidden = !device;
+  if (!device) return;
+  model.textContent = connectedEdition(device);
+  markDeviceEdition(model, device);
+  $('devCapacity').textContent = t('connectionCapacity', { mb: info.capacity >> 20 });
+  $('devReadOnly').hidden = !info.readOnly;
+  $('devLoaded').hidden = !dv.loaded;
   renderDeviceBattery();
+
+  $('devToolVersion').textContent = info.revision ? 'v' + flashToolVersion(info.revision) : t('connectionToolUnversioned');
+  const toolNote = $('devToolNote');
+  toolNote.hidden = !info.revision || currentFlashTool(info);
+  toolNote.textContent = t('connectionToolOlder');
+
+  const rescue = dv.rescueTool;
+  const checking = !rescue && dv.connecting && device.inspectStoredFlashTool;
+  $('devRescueTool').hidden = !rescue && !checking;
+  if (!rescue && !checking) return;
+  const status = $('devRescueToolStatus'), rescueNote = $('devRescueToolNote');
+  const revision = rescue?.state === 'installed' && rescue.revision;
+  const stateKey = { installed: 'Legacy', missing: 'Missing', invalid: 'Invalid', unknown: 'Unknown' }[rescue?.state];
+  status.textContent = revision ? 'v' + flashToolVersion(revision) :
+    checking ? t('Checking…') : t('flashRescueStatus' + stateKey);
+  status.dataset.warning = rescue?.state === 'invalid' || rescue?.state === 'unknown';
+  rescueNote.hidden = !revision || currentFlashTool(rescue);
+  rescueNote.textContent = t('connectionToolOlder');
 }
 
 function renderDeviceBattery() {
@@ -9324,9 +9402,16 @@ $('btnConn').onclick = async () => {
   finally { dv.opening = false; devRender(); }
   await connectDevice(port);
   const device = dv.d;
-  if (device?.inspectStoredFlashTool && !dv.rescue && !dv.stash && !dv.cancel &&
-      (!currentFlashTool(device.info) || (!device.info.readOnly && dv.rescueToolPending)))
-    await upgradeFlashTool(device, true);
+  if (device?.inspectStoredFlashTool && !dv.rescue && !dv.stash && !dv.cancel) {
+    const toolOutdated = !currentFlashTool(device.info);
+    const rescueUpdate = !device.info.readOnly && dv.rescueToolPending;
+    if (toolOutdated || rescueUpdate) {
+      const title = t(toolOutdated ? 'flashUpgradeTitle' : 'flashUpgradeRescueTitle');
+      const offer = toolOutdated ? t('flashUpgradeOffer', { version: flashToolVersion(FLASH_TOOL_REVISION) }) :
+        t('flashUpgradeRescueOffer');
+      if (await deviceDialog(offer, title)) await upgradeFlashTool(device);
+    }
+  }
   if (saveReadAfterConnect && dv.d && !dv.run && !dv.cancel &&
       $('deviceTabUart').getAttribute('aria-selected') === 'true') {
     showDestination('save-editor');
@@ -9361,11 +9446,11 @@ async function connectDevice(port, validate, minimumRevision) {
       dev.onBatteryChange = () => { if (dv.d === dev) renderDeviceBattery(); };
       dv.d = dev; dv.loaded = loaded;
       devRender(t('devReady'));
-      if (dev.inspectStoredFlashTool) devProg('checkFlashTool', 0, 0);
       if (dev.info.edition === 0xFE) {
         $('rescueBox').hidden = true;
       } else await rescueCheck(signal);
       if (dev.inspectStoredFlashTool && !dv.rescue && !dv.stash) {
+        devProg('checkFlashTool', 0, 0);
         const stored = await dev.inspectStoredFlashTool((done, total) => devProg('checkFlashTool', done, total))
           .catch(() => ({ state: 'unknown' }));
         dv.rescueTool = stored;
@@ -9392,7 +9477,7 @@ async function connectDevice(port, validate, minimumRevision) {
   });
 }
 
-async function upgradeFlashTool(device, automatic = false) {
+async function upgradeFlashTool(device) {
   const port = selectedDevicePort;
   if (!port || !dv.io || dv.rescue || dv.stash || dv.d !== device || dv.run || dv.opening) return false;
   const edition = device.info.edition;
@@ -9402,7 +9487,7 @@ async function upgradeFlashTool(device, automatic = false) {
   let update = null;
   let header;
   try {
-    await busy(t('phcheckFlashTool'), async progress => {
+    await busy(t('flashPrepareUpdate'), async progress => {
       progress('flashInspectBoot');
       if (myLab || ported) await loadMyLabMenu();
       const app = myLab || ported ? MLM.flashToolBinary(ported) : FL.embedded();
@@ -9413,9 +9498,6 @@ async function upgradeFlashTool(device, automatic = false) {
     devRender(() => t('devErr', { e: flMsg(error) }));
     return false;
   }
-  if (dv.d !== device || dv.run || dv.opening || port !== selectedDevicePort) return false;
-  if (automatic && !update && !await deviceDialog(t('flashUpgradeOffer', { version: flashToolVersion(FLASH_TOOL_REVISION) }),
-    t('flashUpgradeTitle'), t('flashUpgradeTitle'))) return false;
   if (dv.d !== device || dv.run || dv.opening || port !== selectedDevicePort) return false;
   if (update && !update.jobs.length && currentFlashTool(device.info)) {
     const supported = deviceCanFastWrite(device);
@@ -9493,7 +9575,7 @@ async function upgradeFlashTool(device, automatic = false) {
 async function upgradeMyLabRescue(device, port) {
   let plan;
   try {
-    await busy(t('phcheckFlashTool'), async progress => {
+    await busy(t('flashPrepareRescueUpdate'), async progress => {
       progress('flashReadStored');
       await loadMyLabMenu();
       plan = await device.planMyLabRescueUpdate(MLM.coldRescueSector());
@@ -9633,6 +9715,11 @@ $('devFast').onchange = () => {
 $('btnWrite').onclick = async () => {
   let plan = deviceWritePlan();
   if (!plan.device || dv.run || dv.opening || myLabRom?.menuBusy || plan.device.info.readOnly || !plan.canWrite) return;
+  const approvedSourceEdition = plan.edition?.key;
+  const approvedTargetEdition = writeTargetEdition(plan.device);
+  const selectionMatches = ({ device, source, edition }) => dv.d === device && !dv.run && !dv.opening &&
+    (myLabRom || state.ctx) === source && deviceWritePlan().edition?.key === edition?.key;
+  if (!await confirmWriteEdition(plan) || !selectionMatches(plan)) return;
   const safetyError = ({ device, myLab }) => {
     if (!FL.supportsFirmwareWrite(device.info)) return 'fl_firmwareWriteToolRequired';
     const rescue = dv.rescueTool;
@@ -9664,6 +9751,8 @@ $('btnWrite').onclick = async () => {
   }
   const { device, labImage, keep, onlyChanged, fastWrite } = plan;
   if (!device || dv.run || device.info.readOnly || !plan.canWrite) return;
+  if ((plan.edition?.key !== approvedSourceEdition || writeTargetEdition(device) !== approvedTargetEdition) &&
+      (!await confirmWriteEdition(plan) || !selectionMatches(plan))) return;
   if (plan.raw) {
     const screenFit = myLabRom?.screenFit;
     const pointsLock = myLabRom?.pointsLock;

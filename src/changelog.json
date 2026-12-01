@@ -1,7 +1,7 @@
 {
   "releases": [
     {
-      "version": "0.3.18",
+      "version": "0.3.22",
       "changes": [
         {
           "kind": "feature",
@@ -9,6 +9,14 @@
             "en": "UART firmware writes require a Flash Tool with verified writes and reset protection. Native My Lab also checks for a writable rescue tool. Matching interrupted writes can still resume.",
             "zh-Hant": "透過 UART 刷寫韌體前，會確認 Flash Tool 支援寫入校驗與重啟保護。原生 My Lab 還會確認可寫入的救援版。與目前裝置相符的中斷寫入仍可繼續。",
             "zh-Hans": "通过 UART 刷写固件前，会确认 Flash Tool 支持写入校验和重启保护。原生 My Lab 还会确认可写入的恢复版。与当前设备相符的中断写入仍可继续。"
+          }
+        },
+        {
+          "kind": "feature",
+          "text": {
+            "en": "UART writes ask for confirmation when the source ROM and target device differ in edition or cannot be confirmed to match.",
+            "zh-Hant": "透過 UART 寫入時，若來源 ROM 與目標裝置的版本不同，或無法確認版本相符，會先要求確認。",
+            "zh-Hans": "通过 UART 写入时，如果来源 ROM 与目标设备的版本不同，或无法确认版本匹配，会先要求确认。"
           }
         }
       ]
