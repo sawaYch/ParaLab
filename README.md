@@ -90,6 +90,8 @@ To update an existing v0.1.89 port, open its exported ROM in ParaLab v0.2.1 or l
 
 **Read ROM** uses 64 KiB UART batches with Flash Tool v2.2.9 or later. Each batch streams sixteen 4 KiB packets with checksums. With an older Flash Tool, ParaLab automatically reads one 4 KiB packet at a time.
 
+Writing a ROM over UART requires Flash Tool v2.2.7 or later with reset protection enabled. Standard writing is available when fast transfer is unavailable. Native My Lab also needs a verified writable rescue Flash Tool. On first installation, the supported UART bootstrap can install that rescue before writing the ROM. **Continue Writing** can use an older tool when the interrupted write and prepared ROM match the recovery token on the connected device.
+
 **Quick Read ROM** compares the connected flash with the original 16 MB ROM open in Workspace. It transfers only differing 4 KiB sectors and saves a complete `.bin` backup, including the device's current saves. Paradise editions can share a base. Native My Lab and My Lab on Paradise each require their own matching firmware family.
 
 On Paradise, **Fast UART transfer** can group eligible ROM asset writes into 64 KiB batches with Flash Tool v2.2.8 or later. A batch requires at least 11 changed sectors in one aligned 64 KiB asset block. The write confirmation lists the batch count when applicable. Web progress advances by 16 units per verified batch. Use **Flash Tool Update** if the connected device has an older Flash Tool.

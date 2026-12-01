@@ -51,6 +51,12 @@ const READ_BATCH = 26, BATCH_READ_CAPABILITY = 2048;
 const COPY_MY_LAB_RESCUE_SECTOR = 27, COPY_MY_LAB_RESCUE_CAPABILITY = 4096;
 const SECTORS_PER_BLOCK = BLOCK64 / SECTOR, BLOCK_WRITE_THRESHOLD = 11;
 const WRITE_ALLOW_LOW_BATTERY = 1;
+// The published v2.2.7 builds validate each sector before erase and read it
+// back after writing. Reset control is negotiated independently of UART speed.
+const MIN_FIRMWARE_WRITE_REVISION = 0x020207;
+function supportsFirmwareWrite(info) {
+  return !info?.readOnly && !!info?.resetControl && info.revision >= MIN_FIRMWARE_WRITE_REVISION;
+}
 // App loading: constants of the device's download protocol (needed to load our
 // own flash app, the same values as in the Paradise Flash Tool).
 /* link values of the Paradise (chunk key, download file token and mask), kept as two mixed tables (1.6.9 test35) */
@@ -86,6 +92,9 @@ async function copySaveBlocks(device, image, sectors, progress, cancel) {
 // English texts; every error and note carries .code and .p so the page can show
 // its own translation (keys "fl_<code>" in app.js).
 const MSG = {
+  firmwareWriteToolRequired: 'Update Flash Tool before writing a ROM. The connected tool does not support the required write checks.',
+  firmwareWriteRescueRequired: 'A verified writable My Lab rescue Flash Tool is required before writing a ROM.',
+  firmwareWriteResumeMismatch: 'The interrupted write could not be matched to this device and ROM.',
   timeout: 'no answer from the device ({c} {a})',
   noAck: 'the device does not answer. Is it on the download screen?',
   repeats: 'too many repeats while loading',
@@ -507,6 +516,16 @@ function bootTableSum(table) {
 }
 function sameRescueIdentity(a, b) {
   return a.every((byte, i) => (i >= 0x24 && i < 0x28) || (i >= 0x1FC && i < 0x200) || byte === b[i]);
+}
+function myLabRescueTableValid(block) {
+  const table = block.subarray(RESCUE_CODE, TOOL_MARKER_OFF);
+  return validFlashTool(block, RESCUE_OFF) && u32(block, 0) < 0x18020000 && u32(block, 4) >= 2 &&
+    u32(table, 8) === 0x12 && u32(table, 0x1F8) === 0x5A5A0033 &&
+    u32(table, 0x1FC) === bootTableSum(table);
+}
+function myLabWritableRescue(block) {
+  return myLabRescueTableValid(block) && myLabTag(String.fromCharCode(...block.subarray(8, 16)), 'SD01') &&
+    flashToolRevision(block.subarray(0, RESCUE_CODE)) >= MIN_FIRMWARE_WRITE_REVISION;
 }
 function myLabPrimaryHeader(boot) {
   return String.fromCharCode(...boot.subarray(0, 8)) === 'SONIXDEV' &&
@@ -1129,7 +1148,8 @@ class Paradise {
     const codeCRC = u32(stored, RESCUE_CODE + 0x24);
     const revision = flashToolRevision(stored.subarray(0, RESCUE_CODE)) ||
       (codeCRC === 0xFF50CA83 || codeCRC === 0xC3FB3A0C ? 0x010000 : 0);
-    return { state: 'installed', revision };
+    return { state: 'installed', revision,
+      ...(this.info.edition === 0xFE && { writableRecovery: myLabWritableRescue(stored) }) };
   }
 
   async planMyLabRescueUpdate(coldHook) {
@@ -1212,7 +1232,6 @@ class Paradise {
     const warnings = [];
     const boot = image.subarray(0, SECTOR);
     const rescue = image.subarray(RESCUE_OFF);
-    const table = rescue.subarray(RESCUE_CODE, RESCUE_CODE + SECTOR);
     const connectedBoot = await this.read(0, SECTOR);
     const nativeBoot = myLabPrimaryHeader(boot);
     let headerMatches = boot.every((byte, i) => byte === connectedBoot[i]);
@@ -1228,9 +1247,7 @@ class Paradise {
         await this.crc(SECTOR, BLOCK64) !== crc32(image, SECTOR, BLOCK64)) {
       warnings.push('myLabBootRiskPrimary');
     }
-    if (!validFlashTool(rescue, RESCUE_OFF) || u32(rescue, 0) >= 0x18020000 || u32(rescue, 4) < 2 ||
-        u32(table, 8) !== 0x12 || u32(table, 0x1F8) !== 0x5A5A0033 ||
-        u32(table, 0x1FC) !== bootTableSum(table)) {
+    if (!myLabRescueTableValid(rescue)) {
       warnings.push('myLabBootRiskRescue');
     } else if (!myLabTag(String.fromCharCode(...rescue.subarray(8, 16)), 'SD01')) {
       warnings.push('myLabBootRiskLegacyRescue');
@@ -1369,6 +1386,15 @@ class Paradise {
     }
     return out;
   }
+  async verifyFirmwareWriteResume(img, token) {
+    const imageToken = recoveryToken(img);
+    if (!token || !imageToken || token.length !== imageToken.length ||
+        !imageToken.every((byte, i) => byte === token[i])) throw fe('firmwareWriteResumeMismatch');
+    const header = await this.read(0, 8);
+    const stored = recoveryToken(await this.read(RESCUE_TOKEN_OFF, RESCUE_TOKEN_SIZE));
+    if (String.fromCharCode(...header) === 'SONIXDEV' || !stored ||
+        !stored.every((byte, i) => byte === token[i])) throw fe('firmwareWriteResumeMismatch');
+  }
   /**
    * Write img. confirmWrite(count, { small, large }) reviews the plan before writing.
    * Counts and progress use 4 KiB equivalents. committed includes temporary boot-sector writes.
@@ -1379,6 +1405,8 @@ class Paradise {
     this.ready();
     let image = img, notes = [], kept = 0, changed = null, rescue = false, moves = null, bootstrapRescue = false;
     if (this.info.readOnly) throw new Error('The connected Flash Tool is read-only');
+    if (opts.resume) await this.verifyFirmwareWriteResume(img, opts.recoveryToken);
+    else if (!supportsFirmwareWrite(this.info)) throw fe('firmwareWriteToolRequired');
     const myLab = this.info.edition === 0xFE;
     const paradiseBridge = this.info.edition === MY_LAB_ON_PARADISE;
     const ML = root.ParaLabMyLab || (typeof require !== 'undefined' ? require('./mylab.js') : null);
@@ -1401,10 +1429,9 @@ class Paradise {
       if (stockWrite) {
         const existing = await this.read(RESCUE_OFF, BLOCK64);
         const header = img.subarray(0, SECTOR);
-        const existingWritable = validFlashTool(existing, RESCUE_OFF) &&
-          myLabTag(String.fromCharCode(...existing.subarray(8, 16)), 'SD01');
+        const existingWritable = myLabWritableRescue(existing);
         if (!existingWritable && !this.info.rescueBootstrap)
-          throw new Error('The image must retain the My Lab rescue region installed on the device');
+          throw fe('firmwareWriteRescueRequired');
         const rescueBlockImage = rescueBlock(existingWritable ? existing.subarray(0, RESCUE_CODE) : opts.stockMyLabRescueApp, header);
         if (!rescueBlockImage) throw new Error('Invalid My Lab rescue image');
         const table = rescueBlockImage.subarray(RESCUE_CODE, RESCUE_CODE + SECTOR);
@@ -1423,18 +1450,20 @@ class Paradise {
         const incoming = img.subarray(RESCUE_OFF);
         const table = installed.subarray(RESCUE_CODE, TOOL_MARKER_OFF);
         const incomingTable = incoming.subarray(RESCUE_CODE, TOOL_MARKER_OFF);
-        if (sameRescueIdentity(table, incomingTable) && validFlashTool(installed, RESCUE_OFF) &&
-            u32(table, 0x1FC) === bootTableSum(table) &&
+        if (sameRescueIdentity(table, incomingTable) && myLabWritableRescue(installed) &&
             installed.subarray(TOOL_MARKER_OFF).every((byte, i) => byte === incoming[TOOL_MARKER_OFF + i]) &&
-            myLabTag(String.fromCharCode(...installed.subarray(8, 16)), 'SD01') &&
             flashToolRevision(installed.subarray(0, RESCUE_CODE)) >= flashToolRevision(incoming.subarray(0, RESCUE_CODE))) {
           image = new Uint8Array(img);
           image.set(installed, RESCUE_OFF);
         } else {
-          if (!this.info.rescueBootstrap) throw new Error('The image must retain the My Lab rescue region installed on the device');
+          if (!this.info.rescueBootstrap) {
+            if (!myLabWritableRescue(installed)) throw fe('firmwareWriteRescueRequired');
+            throw new Error('The image must retain the My Lab rescue region installed on the device');
+          }
           bootstrapRescue = true;
         }
       }
+      if (!myLabWritableRescue(image.subarray(RESCUE_OFF))) throw fe('firmwareWriteRescueRequired');
       if (myLabMenuInstalled) {
         const installed = await this.read(MY_LAB_TOOL_OFF, BLOCK64);
         if (validMyLabToolSlot(installed)) {
@@ -1691,6 +1720,10 @@ class Paradise {
       await copySaveBlocks(this, image, saveCopies, progress, cancel);
       if (cancel?.()) return cancelled;
     }
+    if (opts.resume && total) await this.verifyFirmwareWriteResume(img, opts.recoveryToken);
+    if (total && myLab && !bootstrapRescue && await this.crc(RESCUE_OFF, BLOCK64) !== crc32(image, RESCUE_OFF, BLOCK64))
+      throw fe('firmwareWriteRescueRequired');
+    if (cancel?.()) return cancelled;
     progress?.('prepare', 0, 0);
     if (rescueWrites) {
       if (opts.onImage) await opts.onImage(image);
@@ -2264,6 +2297,6 @@ async function serialOpen(port, { raw = false } = {}) {
   return io;
 }
 
-root.ParaLabFlash = { linkKey: LINK_KEY, rescueBlock, withRescue, batPic, batText, batFor, t18Relocate, RESCUE_OFF, RESCUE_TOKEN_OFF, RESCUE_TOKEN_SIZE, recoveryToken, myLabMenuToolMarker, validMyLabToolSlot, flashToolRevision, PARA_RESCUE, connect, keepPlan, Link, Paradise, serialOpen, embedded, buildPdlo, crc32, sectorOrder, EDITIONS, MY_LAB_ON_PARADISE, FLASH_SIZE, BAUD, TimeoutError };
+root.ParaLabFlash = { linkKey: LINK_KEY, rescueBlock, withRescue, batPic, batText, batFor, t18Relocate, RESCUE_OFF, RESCUE_TOKEN_OFF, RESCUE_TOKEN_SIZE, recoveryToken, myLabMenuToolMarker, validMyLabToolSlot, flashToolRevision, supportsFirmwareWrite, PARA_RESCUE, connect, keepPlan, Link, Paradise, serialOpen, embedded, buildPdlo, crc32, sectorOrder, EDITIONS, MY_LAB_ON_PARADISE, FLASH_SIZE, BAUD, TimeoutError };
 if (typeof module !== 'undefined') module.exports = root.ParaLabFlash;
 })(typeof window !== 'undefined' ? window : globalThis);

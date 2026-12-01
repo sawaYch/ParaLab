@@ -267,6 +267,9 @@ const T = {
     flashUpgradeAsk: 'The connected Flash Tool does not support fast UART transfer. Update it first or continue with standard writing.',
     flashUpgradeFirst: 'Update Flash Tool…',
     flashUpgradeStandard: 'Use Standard Writing',
+    fl_firmwareWriteToolRequired: 'Update Flash Tool before writing a ROM. The connected tool lacks the required write checks.',
+    fl_firmwareWriteRescueRequired: 'My Lab requires a verified writable rescue Flash Tool before writing a ROM. Update or repair the rescue Flash Tool first.',
+    fl_firmwareWriteResumeMismatch: 'The interrupted write could not be matched to this device and ROM.',
     flashUpgradeOnly: 'Update the stored Flash Tool over UART? This writes {count} blocks of 4 KiB. The ROM and saves outside the Flash Tool area are preserved.',
     flashUpgradeReopen: 'On the device, exit Flash Tool and reopen it from the ParaLab Menu. When the device displays READY, reconnect using the same USB adapter.',
     flashUpgradeMyLabReopen: 'On My Lab, exit Flash Tool and open Computer → ParaLab → Flash Tool. Press B to confirm. When the device displays READY, select Reconnect.',
@@ -9519,7 +9522,7 @@ async function upgradeMyLabRescue(device, port) {
   await devWriteTask(async () => {
     written = await device.writeMyLabRescueUpdate(plan, devProg, () => dv.cancel) === count;
     if (written) {
-      dv.rescueTool = { state: 'installed', revision: device.info.revision };
+      dv.rescueTool = { state: 'installed', revision: device.info.revision, writableRecovery: true };
       dv.rescueToolPending = false;
       devRender(() => t('flashUpgradeRescueDone'));
     }
@@ -9630,7 +9633,25 @@ $('devFast').onchange = () => {
 $('btnWrite').onclick = async () => {
   let plan = deviceWritePlan();
   if (!plan.device || dv.run || dv.opening || myLabRom?.menuBusy || plan.device.info.readOnly || !plan.canWrite) return;
-  if (!plan.device.info.fastWrite && dv.io && !dv.rescue && !dv.stash) {
+  const safetyError = ({ device, myLab }) => {
+    if (!FL.supportsFirmwareWrite(device.info)) return 'fl_firmwareWriteToolRequired';
+    const rescue = dv.rescueTool;
+    if (myLab && !device.info.rescueBootstrap && rescue && rescue.state !== 'unknown' && !rescue.writableRecovery)
+      return 'fl_firmwareWriteRescueRequired';
+  };
+  const required = safetyError(plan);
+  if (required) {
+    if (!dv.io || dv.rescue || dv.stash) {
+      devRender(() => t(required));
+      return;
+    }
+    const accepted = await deviceDialog(t(required), t('flashUpgradeTitle'), t('flashUpgradeFirst'));
+    if (!accepted || dv.d !== plan.device || dv.run || dv.opening ||
+        (myLabRom || state.ctx) !== plan.source || !await upgradeFlashTool(plan.device)) return;
+    const updated = deviceWritePlan();
+    if (!updated.device || updated.source !== plan.source || safetyError(updated)) return;
+    plan = updated;
+  } else if (!plan.device.info.fastWrite && dv.io && !dv.rescue && !dv.stash) {
     const choice = await deviceDialog(t('flashUpgradeAsk'), t('flashUpgradeTitle'),
       t('flashUpgradeFirst'), false, null, t('flashUpgradeStandard'));
     if (!choice || dv.d !== plan.device || dv.run || dv.opening || (myLabRom || state.ctx) !== plan.source) return;
@@ -9906,7 +9927,7 @@ $('btnResume').onclick = () => devWriteTask(async () => {
   };
   await checkTarget();
   const r = await device.write(pending.image, {
-    onlyChanged: true, keep: null, rescueApp: FL.embedded(), recoveryToken: pending.token,
+    onlyChanged: true, keep: null, rescueApp: FL.embedded(), recoveryToken: pending.token, resume: true,
     async confirmWrite(count, plan) {
       if (!await confirmFlashWriteCount(count, plan, false) || dv.cancel) return false;
       await checkTarget();
