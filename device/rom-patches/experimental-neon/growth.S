@@ -11,11 +11,7 @@
 .global neon_growth_header
 neon_growth_header:
   .word 0x5747524E             @ NRGW
-#ifdef GROWTH_CELL_ICONS
-  .word 5                      @ preserve Neon Young eyes in the cell view
-#else
-  .word 4                      @ hold A during baby growth to select the Neon route
-#endif
+  .word 6                      @ resolve the resident eye part for imported youngsters
   .word neon_growth_hook - neon_growth_header
   .word neon_growth_config - neon_growth_header
 
@@ -75,8 +71,8 @@ neon_food_hook:
 .ltorg
 #endif
 
-/* The old renderer may replace a Neon youngster's eye layer with a blank
- * resident-record eye. Keep the source animation's eye for those sprites. */
+/* Keep the original eye layer when drawing an imported youngster's own
+ * field animation. Shared animations use the resident eye sprites. */
 .org 0x90
 .thumb_func
 neon_field_eye_hook:
@@ -85,52 +81,55 @@ neon_field_eye_hook:
   ldr r0,neon_eye_range
   uxth r0,r0
   cmp r12,r0
-  blo neon_check_cell_eye
+  blo neon_cached_eye
   ldr r0,neon_eye_range
   cmp r12,r0,lsr #16
-  bhs neon_check_cell_eye
-neon_default_eye:
+  bhs neon_cached_eye
   pop {r0}
   ldr r12,=GROWTH_DEFAULT_EYE
   bx r12
-neon_check_cell_eye:
-#ifdef GROWTH_CELL_ICONS
-  b neon_cell_eye
-#endif
 neon_cached_eye:
   pop {r0}
-  ldr r12,=GROWTH_CACHED_EYE
-  bx r12
+  b neon_resident_eye
 .ltorg
 .org 0xd0
 neon_eye_range:
   .word 0
 
-#ifdef GROWTH_CELL_ICONS
-/* The cell scene draws a generic animation shared by every species. Use the
- * active Young species to keep the original eye layer in that scene as well. */
+/* The native save builder subtracts the first body sprite ID from each pose's
+ * sprite ID. Import deduplication can make these IDs nonconsecutive, while
+ * the separately copied eye sprites are still in resident parts 1 and 4.
+ * The renderer reads only the first halfword of the returned layer. */
 .thumb_func
-neon_cell_eye:
-  ldr r0,=0x18001cb4
-  ldrh r0,[r0]
-  cmp r0,#32
-  bne neon_cached_eye
-  push {r1,r2}
-  ldr r0,=0x18000cfc
-  ldrh r0,[r0]
-  ldr r1,=neon_growth_config+6 @ twelve Young species follow the three Kids
-  movs r2,#12
-1:ldrh r12,[r1],#2
-  cmp r0,r12
+neon_resident_eye:
+  push {r4,r5,r6,lr}
+  mov r4,r1                 @ native pose index
+  ldr r5,[r0]               @ resident appearance record
+  ldr r12,=GROWTH_CACHED_EYE
+  blx r12
+  cbz r0,3f
+  cmp r4,#54
+  bhs 3f
+  ldrh r5,[r5,#0xe]        @ species that supplies the resident eyes
+  ldr r1,=neon_growth_config
+  movs r2,#15              @ three Kids followed by twelve Young species
+1:ldrh r6,[r1],#2
+  cmp r5,r6
   beq 2f
   subs r2,#1
   bne 1b
-  pop {r1,r2}
-  b neon_cached_eye
-2:pop {r1,r2}
-  b neon_default_eye
+3:pop {r4,r5,r6,pc}
+2:adr r0,neon_eye_parts
+  cmp r4,#30               @ poses 30–53 use the small sprite set
+  it hs
+  addhs r0,#2
+  b 3b
+.balign 4
+neon_eye_parts:
+  .hword 1,4
 .ltorg
 
+#ifdef GROWTH_CELL_ICONS
 /* These two history renderers receive the three legacy accumulator slots.
  * The general lookup also accepts raw Neon indices from the native tables. */
 .section .cellicons,"ax"

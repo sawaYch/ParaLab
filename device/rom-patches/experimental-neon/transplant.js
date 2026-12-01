@@ -48,8 +48,7 @@ const CELL_TABLE = CELL_CODE + 0x50;
 const CELL_SPECIES = CELL_CODE + 0x88, CELL_SPECIES_END = CELL_SPECIES + 30;
 const CELL_LOOKUP = 0x1BE78, CELL_BASE_TABLE = 0xA3DE2, CELL_SOURCE_TABLE = 0xA5812;
 const CELL_HISTORY_CALLS = [0x4D79A, 0x95B30];
-const GROWTH_VERSION = 5;
-const growthVersion = kind => kind === 'gen3' ? GROWTH_VERSION : 4;
+const GROWTH_VERSION = 6;
 const FOOD_ENTRY = GROWTH_PAGE + 0x40, EYE_ENTRY = GROWTH_PAGE + 0xA0, EYE_RANGE = GROWTH_PAGE + 0xE0;
 const NATIVE_TEENS = 4, NATIVE_ADULTS = 16, MAX_ADULTS = 33;
 const GROWTH_CONFIG_SIZE = (3 + 3 * NATIVE_TEENS + 3 * NATIVE_ADULTS + 3 + 3 * MAX_ADULTS) * 2;
@@ -724,7 +723,7 @@ function growthBinary(kind) {
 function growthUpdateNeeded(rom) {
   if (!installed(rom)) return false;
   const version = u32(rom, GROWTH_PAGE + 4);
-  const current = growthVersion(growthKind(rom));
+  const current = GROWTH_VERSION;
   return version < current || (version === current && foodCellHistoryUpgradeNeeded(rom));
 }
 
@@ -746,7 +745,7 @@ function installGrowthHooks(rom, kind, records) {
 
 function upgradeGrowth(rom) {
   if (!growthUpdateNeeded(rom)) return rom;
-  const kind = growthKind(rom), version = growthVersion(kind);
+  const kind = growthKind(rom), version = GROWTH_VERSION;
   if (u32(rom, GROWTH_PAGE + 4) === version) return upgradeFoodCellHistory(rom);
   const code = growthBinary(kind), fresh = growthHeader(code);
   const old = growthHeader(rom.subarray(GROWTH_PAGE, PROFILE_STATE));

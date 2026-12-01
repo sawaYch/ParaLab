@@ -1,6 +1,19 @@
 {
   "releases": [
     {
+      "version": "0.3.17",
+      "changes": [
+        {
+          "kind": "bug",
+          "text": {
+            "en": "Imported Neon Kids and Young use their own eyes in the cell view.",
+            "zh-Hant": "移植的 Neon Kid 與 Young 會在細胞畫面顯示各自的眼睛。",
+            "zh-Hans": "移植的 Neon Kid 与 Young 会在细胞画面显示各自的眼睛。"
+          }
+        }
+      ]
+    },
+    {
       "version": "0.3.16",
       "changes": [
         {
